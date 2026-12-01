@@ -1,7 +1,7 @@
 # Bảng phân công & Kế hoạch triển khai — JobUTT (Nhóm 1)
 
 > Đồ án Cơ sở dữ liệu — Đề tài 3: **Hệ thống Tuyển dụng và Tìm việc làm trực tuyến**
-> Cập nhật lần cuối: Tuần 2
+> Cập nhật lần cuối: Tuần 3
 
 ---
 
@@ -22,7 +22,7 @@
 | :---: | --- | --- | --- | :---: |
 | **1** | Khởi tạo repo GitHub, cấu trúc thư mục, `.gitignore`, `.editorconfig`; README, CONTRIBUTING, mẫu PR; bảng phân công & lộ trình | Thanh (cả nhóm review) | Repo có nhánh `main` + `dev`, commit khởi tạo, tài liệu quản trị | ✅ **Hoàn thành** |
 | **2** | Sơ đồ Use Case 6 bước (3 tác nhân `CANDIDATE`/`HR`/`ADMIN`); sơ đồ Document Schema 7 Collection (Embedding vs. Referencing); JSON mẫu chuẩn; Docker Compose MongoDB 7.0 `rs0` + 2 tài khoản kỹ thuật (`jobutt_app_rw`, `jobutt_report_ro`) | Thanh, Thắng | `docs/diagrams/use-case.md`, `docs/diagrams/schema-7-collections.md`, `docs/schemas-sample.json`, `docker/`, `rs.status()` PRIMARY | ✅ **Hoàn thành** |
-| **3** | Khung Backend Express + TS (kết nối DB, `/health`); cài `migrate-mongo`; `$jsonSchema` strict; Unique/Partial Unique Index theo sơ đồ Tuần 2 | Thanh, Thắng, Trọng | Backend chạy được, migrations `up/down` chạy được trên `rs0` | 🗓️ Kế hoạch |
+| **3** | Khung Backend Express + TS (kết nối DB, `/api/health`); cài `migrate-mongo`; `$jsonSchema` strict; Unique/Partial Unique Index theo sơ đồ Tuần 2 | Thanh, Thắng, Trọng | `.nvmrc`, `backend/` (7 Mongoose Models, Zod, Error Middleware), `migrations/` (`up/down` pass trên `rs0`) | ✅ **Hoàn thành** |
 | **4** | Mongoose Models + Hooks (không dấu, `company_snapshot`); API CRUD đợt 1 (`users`, `companies`, `jobs`); Zod; RBAC 2 lớp; Swagger khởi tạo | Trọng, Lương, Doanh, Thanh | API CRUD cơ bản test được trên Postman | 🗓️ Kế hoạch |
 | **5** | API CRUD đợt 2 (`resumes`, `saved_jobs`, `applications`); 3 luồng ACID Transaction (Ứng tuyển → Phỏng vấn → `HIRED`) | Lương, Doanh, Trọng | Luồng nghiệp vụ 6 bước chạy end-to-end, ảnh rollback transaction | 🗓️ Kế hoạch |
 | **6** | Seeding 100K – 500K bản ghi (Batch Insert); Faceted Search `$facet`; 2 Views thống kê | Lương, Thắng | Script seed + thời gian chạy, API tìm kiếm & thống kê | 🗓️ Kế hoạch |
