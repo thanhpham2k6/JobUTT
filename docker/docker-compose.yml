@@ -1,0 +1,62 @@
+# =========================================================
+# JobUTT — MongoDB 7.0 Replica Set rs0 (single node, môi trường DEV)
+# Chạy:  docker compose -f docker/docker-compose.yml up -d
+# CẢNH BÁO: mật khẩu & keyFile bên dưới chỉ dùng cho môi trường học tập / phát triển.
+# =========================================================
+name: jobutt
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: jobutt-mongo-rs0
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: AdminPassword123
+    volumes:
+      - mongo_data:/data/db
+      - ./init-users.js:/docker-entrypoint-initdb.d/init-users.js:ro
+    # Replica Set + xác thực bắt buộc phải có keyFile (xác thực nội bộ giữa các member).
+    # keyFile được sinh trong container: chuỗi base64 >= 32 ký tự, quyền 400, chủ sở hữu mongodb (999).
+    entrypoint:
+      - bash
+      - -c
+      - |
+        echo "Sm9iVVRUTmhvbTFSZXBsaWNhU2V0UnMwS2V5RmlsZTIwMjZEZXZPbmx5VVRU" > /tmp/mongo-keyfile
+        chmod 400 /tmp/mongo-keyfile
+        chown 999:999 /tmp/mongo-keyfile
+        exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /tmp/mongo-keyfile --bind_ip_all
+    # Healthcheck kiêm bộ khởi tạo Replica Set:
+    #  - Nếu rs chưa initiate -> gọi rs.initiate với host localhost:27017 (để Backend ở máy host kết nối được)
+    #  - Chỉ báo healthy khi rs.status().ok = 1 và node là PRIMARY (myState = 1)
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - -u
+        - admin
+        - -p
+        - AdminPassword123
+        - --authenticationDatabase
+        - admin
+        - --quiet
+        - --eval
+        - >-
+          let healthy = false;
+          try {
+            const s = rs.status();
+            healthy = s.ok === 1 && s.myState === 1;
+          } catch (e) {
+            try { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] }); } catch (e2) { print(e2.message); }
+          }
+          quit(healthy ? 0 : 1);
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 40s
+
+volumes:
+  mongo_data:
+    name: jobutt_mongo_data

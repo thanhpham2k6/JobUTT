@@ -1,0 +1,915 @@
+openapi: 3.0.3
+info:
+  title: JobUTT REST API
+  version: 1.0.0
+  description: >
+    Tài liệu REST API cho **JobUTT — Hệ thống Tuyển dụng và Tìm việc làm trực tuyến**
+    (Đề tài 3, Nhóm 1 — Trường Đại học Công nghệ Giao thông Vận tải).
+    Hỗ trợ xác thực Bearer JWT và phân quyền RBAC 2 lớp (`CANDIDATE`, `HR`, `ADMIN` + cô lập doanh nghiệp).
+servers:
+  - url: http://localhost:5000/api
+    description: Local Development Server
+tags:
+  - name: Health
+    description: Kiểm tra trạng thái máy chủ và MongoDB Replica Set rs0
+  - name: Auth
+    description: Đăng ký, đăng nhập và lấy hồ sơ hiện tại (JWT)
+  - name: Users
+    description: Quản lý tài khoản người dùng (ADMIN)
+  - name: Companies
+    description: Đăng ký, cập nhật và kiểm duyệt hồ sơ doanh nghiệp
+  - name: Jobs
+    description: Quản lý tin tuyển dụng (nhúng company_snapshot, search_normalized)
+  - name: Resumes
+    description: Quản lý hồ sơ CV đa phiên bản của ứng viên
+  - name: Saved Jobs
+    description: Lưu và bỏ lưu tin tuyển dụng quan tâm
+  - name: Applications
+    description: Xem danh sách và chi tiết đơn ứng tuyển có cô lập theo vai trò & doanh nghiệp
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Nhập JWT access_token nhận từ POST /api/auth/login
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        example: 665100000000000000000001
+      description: MongoDB ObjectId (24 ký tự hex)
+    PageParam:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    LimitParam:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+  responses:
+    BadRequest:
+      description: 400 Bad Request — Lỗi validate Zod hoặc vi phạm $jsonSchema (code 121)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: 401 Unauthorized — Thiếu hoặc sai Bearer JWT token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: 403 Forbidden — Không đủ quyền RBAC, tài khoản bị khóa hoặc truy cập chéo doanh nghiệp
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: 404 Not Found — Không tìm thấy tài nguyên
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: 409 Conflict — Trùng khóa duy nhất MongoDB (E11000)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: Dữ liệu đầu vào không hợp lệ
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 10
+        total:
+          type: integer
+          example: 1
+        total_pages:
+          type: integer
+          example: 1
+    RegisterRequest:
+      type: object
+      required: [email, password, full_name, role]
+      properties:
+        email:
+          type: string
+          format: email
+          example: tuyendung@fintechviet.vn
+        password:
+          type: string
+          minLength: 6
+          example: MatKhau@123
+        full_name:
+          type: string
+          example: Trần Thị Mai
+        role:
+          type: string
+          enum: [CANDIDATE, HR]
+          example: HR
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: admin@jobutt.edu.vn
+        password:
+          type: string
+          example: Admin@123456
+    CreateCompanyRequest:
+      type: object
+      required: [tax_code, name]
+      properties:
+        tax_code:
+          type: string
+          example: '0109876543'
+        name:
+          type: string
+          example: Công ty Cổ phần Công nghệ FinTech Việt
+        logo_url:
+          type: string
+          example: https://cdn.jobutt.vn/logos/fintechviet.png
+        size:
+          type: string
+          example: 100-499
+        address:
+          type: string
+          example: Tầng 12, Tòa nhà Thành Công, 57 Láng Hạ, Đống Đa
+        city:
+          type: string
+          example: Hà Nội
+        description:
+          type: string
+          example: Doanh nghiệp phát triển nền tảng thanh toán điện tử và ngân hàng số.
+    UpdateCompanyRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Công ty Cổ phần Công nghệ FinTech Việt Nam
+        logo_url:
+          type: string
+          example: https://cdn.jobutt.vn/logos/fintechviet-v2.png
+        size:
+          type: string
+          example: 200-500
+        address:
+          type: string
+        city:
+          type: string
+          example: Hà Nội
+        description:
+          type: string
+    VerifyCompanyRequest:
+      type: object
+      required: [verified_status]
+      properties:
+        verified_status:
+          type: string
+          enum: [VERIFIED, REJECTED]
+          example: VERIFIED
+    CreateJobRequest:
+      type: object
+      required: [title, salary_range, location, work_mode, hiring_quota, max_applications, deadline]
+      properties:
+        title:
+          type: string
+          example: Lập trình viên Backend Node.js (Middle)
+        description:
+          type: string
+          example: Phát triển RESTful API bằng Node.js, Express, TypeScript và MongoDB.
+        skills:
+          type: array
+          items:
+            type: string
+          example: [Node.js, Express, TypeScript, MongoDB, Docker]
+        salary_range:
+          type: object
+          required: [min, max]
+          properties:
+            min:
+              type: number
+              minimum: 0
+              example: 20000000
+            max:
+              type: number
+              minimum: 0
+              example: 35000000
+            currency:
+              type: string
+              default: VND
+              example: VND
+        location:
+          type: object
+          required: [city]
+          properties:
+            city:
+              type: string
+              example: Hà Nội
+            address:
+              type: string
+              example: 57 Láng Hạ, Đống Đa
+        work_mode:
+          type: string
+          enum: [ONSITE, HYBRID, REMOTE]
+          example: HYBRID
+        hiring_quota:
+          type: integer
+          minimum: 1
+          example: 2
+        max_applications:
+          type: integer
+          minimum: 1
+          example: 200
+        deadline:
+          type: string
+          format: date-time
+          example: '2026-12-31T16:59:59.000Z'
+        status:
+          type: string
+          enum: [DRAFT, OPEN, CLOSED, EXPIRED]
+          default: OPEN
+          example: OPEN
+    CreateResumeRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          example: CV Backend Developer - Nguyễn Văn An
+        summary:
+          type: string
+          example: Sinh viên năm cuối ngành Hệ thống thông tin, Đại học Công nghệ Giao thông Vận tải.
+        skills:
+          type: array
+          items:
+            type: string
+          example: [Node.js, Express, MongoDB, TypeScript]
+        experiences:
+          type: array
+          items:
+            type: object
+            required: [company, position, from]
+            properties:
+              company:
+                type: string
+                example: Công ty TNHH Phần mềm Sao Mai
+              position:
+                type: string
+                example: Thực tập sinh Backend
+              from:
+                type: string
+                format: date-time
+                example: '2025-06-01T00:00:00.000Z'
+              to:
+                type: string
+                format: date-time
+                nullable: true
+                example: '2026-05-31T00:00:00.000Z'
+              description:
+                type: string
+                example: Xây dựng API Express & Mongoose.
+        educations:
+          type: array
+          items:
+            type: object
+            required: [school, major, from]
+            properties:
+              school:
+                type: string
+                example: Trường Đại học Công nghệ Giao thông Vận tải
+              major:
+                type: string
+                example: Hệ thống thông tin
+              from:
+                type: string
+                format: date-time
+                example: '2023-09-01T00:00:00.000Z'
+              to:
+                type: string
+                format: date-time
+                nullable: true
+                example: '2027-06-30T00:00:00.000Z'
+              gpa:
+                type: number
+                nullable: true
+                example: 3.45
+        is_default:
+          type: boolean
+          default: false
+          example: true
+    SaveJobRequest:
+      type: object
+      required: [job_id]
+      properties:
+        job_id:
+          type: string
+          example: 665200000000000000000001
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Kiểm tra trạng thái Server & MongoDB Replica Set rs0
+      responses:
+        '200':
+          description: Server và MongoDB kết nối ổn định
+          content:
+            application/json:
+              example:
+                status: ok
+                database: connected
+                replicaSet: rs0
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Đăng ký tài khoản CANDIDATE hoặc HR
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Đăng ký thành công
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Đăng nhập bằng email & mật khẩu
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Đăng nhập thành công, trả về access_token & user
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Lấy thông tin người dùng hiện tại (ẩn password_hash)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Thành công
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /users:
+    get:
+      tags: [Users]
+      summary: Danh sách tài khoản (ADMIN)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [CANDIDATE, HR, ADMIN]
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ACTIVE, LOCKED]
+      responses:
+        '200':
+          description: Thành công
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /users/{id}:
+    get:
+      tags: [Users]
+      summary: Xem chi tiết tài khoản (ADMIN hoặc chính chủ)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Thành công
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{id}/status:
+    patch:
+      tags: [Users]
+      summary: Khóa hoặc mở khóa tài khoản (ADMIN)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [ACTIVE, LOCKED]
+                  example: LOCKED
+      responses:
+        '200':
+          description: Cập nhật trạng thái thành công
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /companies:
+    get:
+      tags: [Companies]
+      summary: Danh sách doanh nghiệp (Public)
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: verified_status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, VERIFIED, REJECTED]
+        - name: city
+          in: query
+          schema:
+            type: string
+            example: Hà Nội
+      responses:
+        '200':
+          description: Thành công
+    post:
+      tags: [Companies]
+      summary: Đăng ký hồ sơ doanh nghiệp mới (HR)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCompanyRequest'
+      responses:
+        '201':
+          description: Tạo thành công (verified_status = PENDING)
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /companies/{id}:
+    get:
+      tags: [Companies]
+      summary: Xem chi tiết doanh nghiệp (Public)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Thành công
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Companies]
+      summary: Cập nhật hồ sơ doanh nghiệp (HR đúng công ty hoặc ADMIN)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCompanyRequest'
+      responses:
+        '200':
+          description: Cập nhật thành công
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /companies/{id}/verify:
+    patch:
+      tags: [Companies]
+      summary: Kiểm duyệt doanh nghiệp VERIFIED / REJECTED (ADMIN)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyCompanyRequest'
+      responses:
+        '200':
+          description: Duyệt thành công
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /jobs:
+    get:
+      tags: [Jobs]
+      summary: Danh sách tin tuyển dụng phân trang (Public)
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [DRAFT, OPEN, CLOSED, EXPIRED]
+        - name: city
+          in: query
+          schema:
+            type: string
+            example: Hà Nội
+        - name: work_mode
+          in: query
+          schema:
+            type: string
+            enum: [ONSITE, HYBRID, REMOTE]
+        - name: company_id
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+    post:
+      tags: [Jobs]
+      summary: Đăng tin tuyển dụng mới (HR của doanh nghiệp đã VERIFIED)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateJobRequest'
+      responses:
+        '201':
+          description: Đăng tin thành công (tự nhúng company_snapshot & search_normalized)
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /jobs/{id}:
+    get:
+      tags: [Jobs]
+      summary: Chi tiết tin tuyển dụng (Public)
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Thành công
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Jobs]
+      summary: Cập nhật tin tuyển dụng (HR đúng công ty)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  example: Lập trình viên Backend Node.js (Senior)
+                status:
+                  type: string
+                  enum: [DRAFT, OPEN, CLOSED, EXPIRED]
+                  example: OPEN
+                hiring_quota:
+                  type: integer
+                  minimum: 1
+                  example: 3
+      responses:
+        '200':
+          description: Cập nhật thành công
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Jobs]
+      summary: Xóa tin tuyển dụng (HR đúng công ty hoặc ADMIN)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Xóa thành công
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /resumes:
+    post:
+      tags: [Resumes]
+      summary: Tạo phiên bản CV mới (CANDIDATE)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateResumeRequest'
+      responses:
+        '201':
+          description: Tạo CV thành công
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /resumes/me:
+    get:
+      tags: [Resumes]
+      summary: Danh sách tất cả phiên bản CV của chính ứng viên (CANDIDATE)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Thành công
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /resumes/{id}:
+    get:
+      tags: [Resumes]
+      summary: Xem chi tiết CV (CANDIDATE chính chủ hoặc ADMIN)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Thành công
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Resumes]
+      summary: Cập nhật CV (CANDIDATE chính chủ)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateResumeRequest'
+      responses:
+        '200':
+          description: Cập nhật thành công
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Resumes]
+      summary: Xóa CV (CANDIDATE chính chủ)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Xóa thành công
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /saved-jobs:
+    get:
+      tags: [Saved Jobs]
+      summary: Danh sách tin tuyển dụng đã lưu (CANDIDATE)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Thành công
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Saved Jobs]
+      summary: Lưu tin tuyển dụng quan tâm (CANDIDATE)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveJobRequest'
+      responses:
+        '201':
+          description: Lưu thành công
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /saved-jobs/{jobId}:
+    delete:
+      tags: [Saved Jobs]
+      summary: Bỏ lưu tin tuyển dụng (CANDIDATE)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            example: 665200000000000000000001
+      responses:
+        '200':
+          description: Bỏ lưu thành công
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /applications:
+    get:
+      tags: [Applications]
+      summary: Danh sách đơn ứng tuyển (cô lập theo CANDIDATE / HR / ADMIN)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: job_id
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [APPLIED, SCREENING, INTERVIEW, OFFER, HIRED, REJECTED, WITHDRAWN]
+      responses:
+        '200':
+          description: Thành công
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /applications/{id}:
+    get:
+      tags: [Applications]
+      summary: Chi tiết đơn ứng tuyển (cô lập nghiêm ngặt — HR công ty khác / ứng viên khác trả 403)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Thành công
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
