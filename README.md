@@ -1,0 +1,154 @@
+# JobUTT — Hệ thống Tuyển dụng và Tìm việc làm trực tuyến
+
+> **Đồ án Cơ sở dữ liệu — Đề tài 3** · Nhóm 1 · Trường Đại học Công nghệ Giao thông Vận tải (UTT)
+>
+> Hệ QTCSDL: **MongoDB 7.0** (Replica Set `rs0`) · Backend: **Node.js + Express + TypeScript** · Frontend: **React + Vite + Tailwind CSS**
+
+---
+
+## Mục lục
+
+1. [Giới thiệu đề tài](#1-giới-thiệu-đề-tài)
+2. [Quy trình nghiệp vụ 6 bước](#2-quy-trình-nghiệp-vụ-6-bước)
+3. [Tech Stack](#3-tech-stack)
+4. [Tóm tắt 7 Collection](#4-tóm-tắt-7-collection)
+5. [Thành viên nhóm](#5-thành-viên-nhóm)
+6. [Cấu trúc thư mục](#6-cấu-trúc-thư-mục)
+7. [Lộ trình 10 tuần](#7-lộ-trình-10-tuần)
+8. [Quy tắc làm việc nhóm](#8-quy-tắc-làm-việc-nhóm)
+
+---
+
+## 1. Giới thiệu đề tài
+
+**JobUTT** là hệ thống tuyển dụng và tìm việc làm trực tuyến kết nối **Doanh nghiệp (Nhà tuyển dụng)** với **Ứng viên** (sinh viên, người tìm việc), dưới sự kiểm duyệt của **Quản trị viên**.
+
+Trọng tâm của đồ án là **thiết kế và khai thác CSDL NoSQL MongoDB**:
+
+- Thiết kế lược đồ 7 Collection kết hợp **Embedding / Referencing** hợp lý.
+- Ràng buộc dữ liệu chặt chẽ bằng **`$jsonSchema` (validationLevel `strict`)**, **Unique / Partial Unique Index**.
+- Đảm bảo toàn vẹn bằng **Multi-document ACID Transaction** (yêu cầu Replica Set `rs0`).
+- Tìm kiếm & lọc đa chiều bằng **Faceted Search (`$facet`)**, thống kê bằng **Views**.
+- Tối ưu hiệu năng bằng **Index** và đo đạc bằng **`explain()`** trên tập dữ liệu **100K – 500K bản ghi**.
+- Bảo mật bằng **RBAC 2 lớp** (tầng API và tầng dữ liệu).
+
+### Tác nhân (Actor)
+
+| Tác nhân | Vai trò chính |
+| --- | --- |
+| `ADMIN` | Xác thực doanh nghiệp, kiểm duyệt tin tuyển dụng, xem thống kê |
+| `EMPLOYER` | Quản lý hồ sơ công ty, đăng tin, duyệt đơn, đặt lịch phỏng vấn, chốt kết quả |
+| `CANDIDATE` | Quản lý CV, tìm & lọc việc làm, lưu tin, ứng tuyển, theo dõi trạng thái |
+
+## 2. Quy trình nghiệp vụ 6 bước
+
+```mermaid
+flowchart LR
+    A["1. Xác thực Doanh nghiệp"] --> B["2. Đăng tin tuyển dụng"]
+    B --> C["3. Tìm & lọc việc làm ($facet)"]
+    C --> D["4. Ứng tuyển"]
+    D --> E["5. Lịch phỏng vấn"]
+    E --> F["6. Chốt HIRED"]
+```
+
+| Bước | Nghiệp vụ | Collection liên quan | Kỹ thuật CSDL nổi bật |
+| --- | --- | --- | --- |
+| 1 | **Xác thực Doanh nghiệp** — Admin duyệt hồ sơ công ty (`PENDING → VERIFIED`) | `companies`, `users` | `$jsonSchema`, Unique Index (mã số thuế) |
+| 2 | **Đăng tin** — Doanh nghiệp đã xác thực đăng tin tuyển dụng | `jobs`, `companies` | Embedding `company_snapshot`, Mongoose Hooks |
+| 3 | **Tìm & lọc** — Ứng viên tìm kiếm không dấu, lọc theo ngành, địa điểm, mức lương… | `jobs`, `saved_jobs` | `$facet`, Compound / Text Index, chuẩn hóa không dấu |
+| 4 | **Ứng tuyển** — Ứng viên nộp CV vào tin tuyển dụng | `applications`, `resumes`, `jobs` | ACID Transaction, Partial Unique Index (chống nộp trùng) |
+| 5 | **Lịch phỏng vấn** — Doanh nghiệp đặt lịch phỏng vấn | `interviews`, `applications` | ACID Transaction (tạo lịch + cập nhật trạng thái đơn) |
+| 6 | **Chốt `HIRED`** — Doanh nghiệp chốt tuyển, cập nhật số lượng tuyển | `applications`, `jobs` | ACID Transaction, Views thống kê |
+
+## 3. Tech Stack
+
+| Tầng | Công nghệ | Mục đích |
+| --- | --- | --- |
+| CSDL | **MongoDB 7.0** — Replica Set `rs0` | Lưu trữ chính, hỗ trợ Multi-document Transaction |
+| Hạ tầng | **Docker Compose** | Dựng cụm MongoDB `rs0` đồng nhất cho cả nhóm |
+| Runtime | **Node.js (LTS)** | Môi trường chạy Backend |
+| Backend | **Express + TypeScript** | REST API |
+| ODM | **Mongoose** | Model, Hooks (`pre`/`post`), Transaction session |
+| Validation | **Zod** | Kiểm tra dữ liệu đầu vào tầng API |
+| Migration | **`migrate-mongo`** | Quản lý phiên bản lược đồ, `$jsonSchema`, Index, Views |
+| Seeding | **`@faker-js/faker`** | Sinh 100K – 500K bản ghi (Batch Insert) |
+| Tài liệu API | **Swagger (OpenAPI) / Postman** | Mô tả & kiểm thử thủ công API |
+| Kiểm thử | **Jest + Supertest** | Unit test & Integration test API |
+| Frontend | **React + Vite + Tailwind CSS + Axios** | Giao diện Web minh họa |
+| Sao lưu | **`mongodump` / `mongorestore`** | Backup / Restore dữ liệu |
+| Quản lý mã nguồn | **Git + GitHub** | Git Flow rút gọn (`main` / `dev` / `feature/*`) |
+
+## 4. Tóm tắt 7 Collection
+
+| # | Collection | Mô tả | Quan hệ chính |
+| --- | --- | --- | --- |
+| 1 | `users` | Tài khoản đăng nhập, vai trò `ADMIN` / `EMPLOYER` / `CANDIDATE` | Gốc của mọi quan hệ |
+| 2 | `companies` | Hồ sơ doanh nghiệp, trạng thái xác thực | Reference → `users` (chủ sở hữu) |
+| 3 | `jobs` | Tin tuyển dụng | Reference → `companies`; **Embed** `company_snapshot` |
+| 4 | `resumes` | CV / hồ sơ ứng viên (học vấn, kỹ năng, kinh nghiệm) | Reference → `users`; **Embed** mảng kỹ năng, kinh nghiệm |
+| 5 | `applications` | Đơn ứng tuyển & lịch sử trạng thái | Reference → `jobs`, `resumes`, `users` |
+| 6 | `interviews` | Lịch phỏng vấn | Reference → `applications` |
+| 7 | `saved_jobs` | Tin tuyển dụng ứng viên đã lưu | Reference → `users`, `jobs` (Unique cặp) |
+
+> Sơ đồ chi tiết (Use Case & lược đồ 7 Collection) sẽ được lưu tại [`docs/diagrams/`](docs/diagrams/) từ Tuần 2.
+
+## 5. Thành viên nhóm
+
+| STT | Họ và tên | Vai trò | Nhiệm vụ chính | Đóng góp |
+| :---: | --- | --- | --- | :---: |
+| 1 | **Phạm Văn Thanh** | Nhóm trưởng | Kiến trúc, hạ tầng DB (Docker `rs0`), khung Backend & GitHub workflow, RBAC 2 lớp, kiểm thử Jest + Supertest, báo cáo & slide | **23%** |
+| 2 | **Bùi Văn Thắng** | Thành viên | Sơ đồ 7 Collection (Embedding/Referencing), `migrate-mongo`, `$jsonSchema` (strict), Unique/Partial Unique Index, Faceted Search (`$facet`) & 2 Views thống kê | **22%** |
+| 3 | **Nguyễn Hữu Trọng** | Thành viên | 3 luồng Multi-document ACID Transaction, Mongoose Hooks (chuẩn hóa không dấu & đồng bộ `company_snapshot`), 3 nhóm Index, benchmark `explain()` 500K bản ghi & Stress Test `Promise.all()` | **22%** |
+| 4 | **Nguyễn Quang Lương** | Thành viên | API CRUD (`users`, `companies`, `resumes`, `saved_jobs`), seeding 100K–500K bản ghi (`@faker-js/faker`, Batch Insert), backup/restore | **16.5%** |
+| 5 | **Vũ Quốc Doanh** | Thành viên | API CRUD (`jobs`, danh sách `applications`), tài liệu Swagger/Postman, giao diện React + Vite + Tailwind CSS, phụ lục & demo | **16.5%** |
+| | | | **Tổng** | **100%** |
+
+Chi tiết phân công theo tuần: xem [`docs/PHAN_CONG.md`](docs/PHAN_CONG.md).
+
+## 6. Cấu trúc thư mục
+
+```text
+JobUTT/
+├── .github/
+│   └── pull_request_template.md   # Mẫu Pull Request
+├── backend/                       # API Node.js + Express + TypeScript (Tuần 2+)
+├── docker/                        # Docker Compose MongoDB 7.0 Replica Set rs0 (Tuần 2+)
+├── docs/
+│   ├── diagrams/                  # Sơ đồ Use Case & lược đồ 7 Collection
+│   ├── screenshots/               # Ảnh nghiệm thu cho Phụ lục A–C
+│   └── PHAN_CONG.md               # Bảng phân công & kế hoạch 10 tuần
+├── frontend/                      # Giao diện React + Vite + Tailwind CSS (Tuần 8+)
+├── .editorconfig                  # Chuẩn định dạng mã nguồn (UTF-8, LF, 2 spaces)
+├── .gitattributes                 # Chuẩn hóa xuống dòng LF
+├── .gitignore
+├── CONTRIBUTING.md                # Quy tắc nhánh, commit, Pull Request
+├── Nhom1_DeCuongChiTiet_DT3_JobUTT.pdf   # Đề cương chi tiết
+└── README.md
+```
+
+## 7. Lộ trình 10 tuần
+
+| Tuần | Nội dung chính | Đầu ra | Trạng thái |
+| :---: | --- | --- | :---: |
+| 1 | Khởi tạo kho mã nguồn, tài liệu quản trị, quy tắc Git, phân công | Repo GitHub, `README.md`, `CONTRIBUTING.md`, `docs/PHAN_CONG.md` | ✅ **Hoàn thành** |
+| 2 | Phân tích nghiệp vụ, Use Case; dựng Docker MongoDB 7.0 `rs0`; khung Backend Express + TS | Sơ đồ Use Case, `docker-compose.yml`, Backend chạy được `/health` | 🗓️ Kế hoạch |
+| 3 | Thiết kế lược đồ 7 Collection; `migrate-mongo`; `$jsonSchema` strict; Unique/Partial Unique Index | Sơ đồ Collection, migration chạy được trên `rs0` | 🗓️ Kế hoạch |
+| 4 | Mongoose Models + Hooks; API CRUD đợt 1 (`users`, `companies`, `jobs`); Zod; RBAC 2 lớp | API CRUD cơ bản, Swagger khởi tạo | 🗓️ Kế hoạch |
+| 5 | API CRUD đợt 2 (`resumes`, `saved_jobs`, `applications`); 3 luồng ACID Transaction | Luồng Ứng tuyển → Phỏng vấn → `HIRED` | 🗓️ Kế hoạch |
+| 6 | Seeding 100K–500K bản ghi (Batch Insert); Faceted Search `$facet`; 2 Views thống kê | Script seed, API tìm kiếm & thống kê | 🗓️ Kế hoạch |
+| 7 | 3 nhóm Index; benchmark `explain()` 500K bản ghi; Stress Test `Promise.all()` | Bảng so sánh hiệu năng trước/sau Index | 🗓️ Kế hoạch |
+| 8 | Giao diện React + Vite + Tailwind; Swagger/Postman hoàn chỉnh; backup/restore | Web demo, bộ Postman Collection, script backup | 🗓️ Kế hoạch |
+| 9 | Kiểm thử Jest + Supertest; tích hợp & sửa lỗi; chụp ảnh nghiệm thu | Báo cáo test, Phụ lục A–C | 🗓️ Kế hoạch |
+| 10 | Hoàn thiện báo cáo, slide, tổng duyệt demo, bảo vệ | Báo cáo cuối kỳ, slide, video/demo | 🗓️ Kế hoạch |
+
+## 8. Quy tắc làm việc nhóm
+
+- Nhánh `main` được **bảo vệ**, chỉ nhận merge từ `dev` khi phát hành mốc.
+- Mọi tính năng phát triển trên `feature/<ten-tinh-nang>` hoặc `fix/<ten-loi>`, mở **Pull Request vào `dev`**, cần **Nhóm trưởng review** trước khi merge.
+- Commit theo chuẩn **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`, `test:`).
+
+Xem chi tiết tại [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+---
+
+<sub>© 2026 Nhóm 1 — Đồ án Cơ sở dữ liệu, Trường Đại học Công nghệ Giao thông Vận tải.</sub>

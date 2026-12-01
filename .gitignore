@@ -1,0 +1,69 @@
+# =========================================================
+# JobUTT — .gitignore
+# =========================================================
+
+# ---------- Node.js ----------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+.npm/
+.yarn/
+.pnpm-store/
+
+# ---------- TypeScript / Build ----------
+dist/
+build/
+out/
+*.tsbuildinfo
+
+# ---------- Vite / Frontend ----------
+.vite/
+dist-ssr/
+*.local
+
+# ---------- Testing (Jest) ----------
+coverage/
+.nyc_output/
+junit.xml
+
+# ---------- Environment variables ----------
+.env
+.env.*
+!.env.example
+
+# ---------- Logs ----------
+logs/
+*.log
+
+# ---------- MongoDB data / backup (mongodump) ----------
+docker/data/
+backups/
+dump/
+*.archive
+*.bson.gz
+
+# ---------- OS ----------
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ---------- IDE / Editor ----------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.sublime-workspace
+
+# ---------- Misc ----------
+.cache/
+tmp/
+temp/
+~$*

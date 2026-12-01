@@ -1,0 +1,14 @@
+# Chuẩn hóa xuống dòng LF trong repo (đồng bộ với .editorconfig, tránh xung đột CRLF trên Windows)
+* text=auto eol=lf
+
+# File nhị phân
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.doc binary
+*.docx binary
+*.pptx binary
+*.xlsx binary
