@@ -37,7 +37,7 @@ Trọng tâm của đồ án là **thiết kế và khai thác CSDL NoSQL MongoD
 | Tác nhân | Vai trò chính |
 | --- | --- |
 | `ADMIN` | Xác thực doanh nghiệp, kiểm duyệt tin tuyển dụng, xem thống kê |
-| `EMPLOYER` | Quản lý hồ sơ công ty, đăng tin, duyệt đơn, đặt lịch phỏng vấn, chốt kết quả |
+| `HR` | Nhân sự tuyển dụng: đăng ký công ty theo `tax_code`, đăng tin, duyệt đơn, đặt lịch phỏng vấn, chốt `HIRED` |
 | `CANDIDATE` | Quản lý CV, tìm & lọc việc làm, lưu tin, ứng tuyển, theo dõi trạng thái |
 
 ## 2. Quy trình nghiệp vụ 6 bước
@@ -82,15 +82,15 @@ flowchart LR
 
 | # | Collection | Mô tả | Quan hệ chính |
 | --- | --- | --- | --- |
-| 1 | `users` | Tài khoản đăng nhập, vai trò `ADMIN` / `EMPLOYER` / `CANDIDATE` | Gốc của mọi quan hệ |
-| 2 | `companies` | Hồ sơ doanh nghiệp, trạng thái xác thực | Reference → `users` (chủ sở hữu) |
+| 1 | `users` | Tài khoản đăng nhập, vai trò `ADMIN` / `HR` / `CANDIDATE` | Reference → `companies` (`company_id`, dành cho HR) |
+| 2 | `companies` | Hồ sơ doanh nghiệp (`tax_code` Unique), trạng thái `verified_status` | Được tham chiếu bởi `users`, `jobs`, `applications`, `interviews` |
 | 3 | `jobs` | Tin tuyển dụng | Reference → `companies`; **Embed** `company_snapshot` |
 | 4 | `resumes` | CV / hồ sơ ứng viên (học vấn, kỹ năng, kinh nghiệm) | Reference → `users`; **Embed** mảng kỹ năng, kinh nghiệm |
 | 5 | `applications` | Đơn ứng tuyển & lịch sử trạng thái | Reference → `jobs`, `resumes`, `users` |
 | 6 | `interviews` | Lịch phỏng vấn | Reference → `applications` |
 | 7 | `saved_jobs` | Tin tuyển dụng ứng viên đã lưu | Reference → `users`, `jobs` (Unique cặp) |
 
-> Sơ đồ chi tiết (Use Case & lược đồ 7 Collection) sẽ được lưu tại [`docs/diagrams/`](docs/diagrams/) từ Tuần 2.
+> Sơ đồ chi tiết: [Use Case 6 bước](docs/diagrams/use-case.md) · [Document Schema 7 Collection](docs/diagrams/schema-7-collections.md) · [JSON mẫu chuẩn](docs/schemas-sample.json). Hạ tầng CSDL: [`docker/README.md`](docker/README.md).
 
 ## 5. Thành viên nhóm
 
@@ -111,18 +111,24 @@ Chi tiết phân công theo tuần: xem [`docs/PHAN_CONG.md`](docs/PHAN_CONG.md)
 JobUTT/
 ├── .github/
 │   └── pull_request_template.md   # Mẫu Pull Request
-├── backend/                       # API Node.js + Express + TypeScript (Tuần 2+)
-├── docker/                        # Docker Compose MongoDB 7.0 Replica Set rs0 (Tuần 2+)
+├── backend/                       # API Node.js + Express + TypeScript (Tuần 3+)
+├── docker/
+│   ├── docker-compose.yml         # MongoDB 7.0 Replica Set rs0 + healthcheck tự rs.initiate()
+│   ├── init-users.js              # 2 tài khoản kỹ thuật: jobutt_app_rw, jobutt_report_ro
+│   └── README.md                  # Hướng dẫn chạy, chuỗi kết nối, lệnh kiểm chứng
 ├── docs/
-│   ├── diagrams/                  # Sơ đồ Use Case & lược đồ 7 Collection
+│   ├── diagrams/
+│   │   ├── use-case.md            # Sơ đồ Use Case 6 bước + bảng quyền hạn
+│   │   └── schema-7-collections.md # Sơ đồ Document Schema 7 Collection
 │   ├── screenshots/               # Ảnh nghiệm thu cho Phụ lục A–C
-│   └── PHAN_CONG.md               # Bảng phân công & kế hoạch 10 tuần
+│   ├── Nhom1_DeCuongChiTiet_DT3_JobUTT.pdf   # Đề cương chi tiết
+│   ├── PHAN_CONG.md               # Bảng phân công & kế hoạch 10 tuần
+│   └── schemas-sample.json        # JSON mẫu chuẩn 7 Collection (hợp đồng dữ liệu)
 ├── frontend/                      # Giao diện React + Vite + Tailwind CSS (Tuần 8+)
 ├── .editorconfig                  # Chuẩn định dạng mã nguồn (UTF-8, LF, 2 spaces)
 ├── .gitattributes                 # Chuẩn hóa xuống dòng LF
 ├── .gitignore
 ├── CONTRIBUTING.md                # Quy tắc nhánh, commit, Pull Request
-├── Nhom1_DeCuongChiTiet_DT3_JobUTT.pdf   # Đề cương chi tiết
 └── README.md
 ```
 
@@ -131,8 +137,8 @@ JobUTT/
 | Tuần | Nội dung chính | Đầu ra | Trạng thái |
 | :---: | --- | --- | :---: |
 | 1 | Khởi tạo kho mã nguồn, tài liệu quản trị, quy tắc Git, phân công | Repo GitHub, `README.md`, `CONTRIBUTING.md`, `docs/PHAN_CONG.md` | ✅ **Hoàn thành** |
-| 2 | Phân tích nghiệp vụ, Use Case; dựng Docker MongoDB 7.0 `rs0`; khung Backend Express + TS | Sơ đồ Use Case, `docker-compose.yml`, Backend chạy được `/health` | 🗓️ Kế hoạch |
-| 3 | Thiết kế lược đồ 7 Collection; `migrate-mongo`; `$jsonSchema` strict; Unique/Partial Unique Index | Sơ đồ Collection, migration chạy được trên `rs0` | 🗓️ Kế hoạch |
+| 2 | Sơ đồ Use Case 6 bước; sơ đồ Document Schema 7 Collection; JSON mẫu chuẩn; Docker MongoDB 7.0 `rs0` + 2 DB user | `docs/diagrams/`, `docs/schemas-sample.json`, `docker/`, `rs.status()` PRIMARY | ✅ **Hoàn thành** |
+| 3 | Khung Backend Express + TS; `migrate-mongo`; `$jsonSchema` strict; Unique/Partial Unique Index | Backend chạy được `/health`, migration chạy được trên `rs0` | 🗓️ Kế hoạch |
 | 4 | Mongoose Models + Hooks; API CRUD đợt 1 (`users`, `companies`, `jobs`); Zod; RBAC 2 lớp | API CRUD cơ bản, Swagger khởi tạo | 🗓️ Kế hoạch |
 | 5 | API CRUD đợt 2 (`resumes`, `saved_jobs`, `applications`); 3 luồng ACID Transaction | Luồng Ứng tuyển → Phỏng vấn → `HIRED` | 🗓️ Kế hoạch |
 | 6 | Seeding 100K–500K bản ghi (Batch Insert); Faceted Search `$facet`; 2 Views thống kê | Script seed, API tìm kiếm & thống kê | 🗓️ Kế hoạch |
