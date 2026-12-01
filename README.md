@@ -140,6 +140,7 @@ JobUTT/
 ├── .gitignore
 ├── .nvmrc                         # Khóa phiên bản Node.js (v22 LTS)
 ├── CONTRIBUTING.md                # Quy tắc nhánh, commit, Pull Request
+├── LICENSE                        # Giấy phép mã nguồn mở MIT
 └── README.md
 ```
 
@@ -168,4 +169,4 @@ Xem chi tiết tại [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---
 
-<sub>© 2026 Nhóm 1 — Đồ án Cơ sở dữ liệu, Trường Đại học Công nghệ Giao thông Vận tải.</sub>
+<sub>© 2026 Nhóm 1 — Đồ án Cơ sở dữ liệu, Trường Đại học Công nghệ Giao thông Vận tải. Phát hành theo giấy phép [MIT](LICENSE).</sub>
