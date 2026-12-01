@@ -1,0 +1,273 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 715" width="1120" height="715" font-family="'Segoe UI', Arial, sans-serif">
+  <defs>
+    <!-- Crow's Foot Markers -->
+    <marker id="cf-many" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="11" markerHeight="11" orient="auto">
+      <path d="M 1 7 L 13 2 M 1 7 L 13 7 M 1 7 L 13 12 M 3 2 L 3 12" fill="none" stroke="#1E4E79" stroke-width="1.5"/>
+    </marker>
+    <marker id="cf-one" viewBox="0 0 10 14" refX="2" refY="7" markerWidth="8" markerHeight="11" orient="auto">
+      <path d="M 3 2 L 3 12 M 7 2 L 7 12" fill="none" stroke="#1E4E79" stroke-width="1.5"/>
+    </marker>
+    <filter id="sh" x="-2%" y="-2%" width="104%" height="106%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.4" flood-color="#0F2942" flood-opacity="0.09"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect x="0" y="0" width="1120" height="715" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+
+  <!-- ==================== RELATIONSHIP CONNECTORS (ORTHOGONAL CORRIDORS) ==================== -->
+  <g fill="none" stroke="#1E4E79" stroke-width="1.6">
+    <!-- 1. companies (1) -> users (N) -->
+    <line x1="334" y1="138" x2="402" y2="138" marker-start="url(#cf-one)" marker-end="url(#cf-many)"/>
+    <!-- 2. users (1) -> resumes (N) -->
+    <line x1="726" y1="88" x2="788" y2="88" marker-start="url(#cf-one)" marker-end="url(#cf-many)"/>
+    <!-- 3. companies (1) -> jobs (N) -->
+    <line x1="160" y1="226" x2="160" y2="276" marker-start="url(#cf-one)" marker-end="url(#cf-many)"/>
+    <!-- 4. users (1) -> jobs (N) via corridor y=248 -->
+    <path d="M 455 226 L 455 248 L 285 248 L 285 276" marker-start="url(#cf-one)" marker-end="url(#cf-many)"/>
+    <!-- 5. users (1) -> applications (N) straight down -->
+    <line x1="560" y1="226" x2="560" y2="276" marker-start="url(#cf-one)" marker-end="url(#cf-many)"/>
+    <!-- 6. resumes (1) -> applications (N) via corridor y=252 -->
+    <path d="M 855 226 L 855 252 L 665 252 L 665 276" marker-start="url(#cf-one)" marker-end="url(#cf-many)"/>
+    <!-- 7. jobs (1) -> applications (N) across corridor -->
+    <line x1="354" y1="364" x2="402" y2="364" marker-start="url(#cf-one)" marker-end="url(#cf-many)"/>
+    <!-- 8. applications (1) -> interviews (N) across corridor -->
+    <line x1="734" y1="364" x2="780" y2="364" marker-start="url(#cf-one)" marker-end="url(#cf-many)"/>
+    <!-- 9. users (1) -> interviews (N) via upper corridor y=239 -->
+    <path d="M 675 226 L 675 239 L 945 239 L 945 276" marker-start="url(#cf-one)" marker-end="url(#cf-many)"/>
+    <!-- 10. jobs (1) -> saved_jobs (N) -->
+    <line x1="354" y1="562" x2="402" y2="562" marker-start="url(#cf-one)" marker-end="url(#cf-many)"/>
+    <!-- 11. users (1) -> saved_jobs (N) routed cleanly along x=756 -->
+    <path d="M 702 226 L 702 264 L 758 264 L 758 588 L 736 588" stroke="#0D9488" stroke-dasharray="4 3" marker-start="url(#cf-one)" marker-end="url(#cf-many)"/>
+  </g>
+
+  <!-- Subtle Cardinality Labels -->
+  <g font-size="9.5" font-weight="700" fill="#1E4E79">
+    <rect x="342" y="121" width="52" height="14" rx="3" fill="#FFFFFF"/>
+    <text x="368" y="131" text-anchor="middle">1 : N (HR)</text>
+    <rect x="734" y="71" width="46" height="14" rx="3" fill="#FFFFFF"/>
+    <text x="757" y="81" text-anchor="middle">1 : N</text>
+    <rect x="115" y="242" width="90" height="14" rx="3" fill="#FFFFFF"/>
+    <text x="160" y="252" text-anchor="middle">1 : N (snapshot)</text>
+    <rect x="315" y="239" width="94" height="14" rx="3" fill="#FFFFFF"/>
+    <text x="362" y="249" text-anchor="middle">1 : N (created_by)</text>
+    <rect x="525" y="244" width="70" height="14" rx="3" fill="#FFFFFF"/>
+    <text x="560" y="254" text-anchor="middle">1 : N (cand.)</text>
+    <rect x="716" y="245" width="76" height="14" rx="3" fill="#FFFFFF"/>
+    <text x="754" y="255" text-anchor="middle">1 : N (resume)</text>
+    <rect x="361" y="348" width="34" height="13" rx="3" fill="#FFFFFF"/>
+    <text x="378" y="358" text-anchor="middle">1:N</text>
+    <rect x="741" y="348" width="34" height="13" rx="3" fill="#FFFFFF"/>
+    <text x="758" y="358" text-anchor="middle">1:N</text>
+    <rect x="361" y="546" width="34" height="13" rx="3" fill="#FFFFFF"/>
+    <text x="378" y="556" text-anchor="middle">1:N</text>
+    <rect x="860" y="232" width="128" height="14" rx="3" fill="#FFFFFF"/>
+    <text x="924" y="242" text-anchor="middle">1 : N (HR &amp; Cand.)</text>
+  </g>
+
+  <!-- ==================== 1. companies ==================== -->
+  <g filter="url(#sh)">
+    <rect x="18" y="16" width="314" height="208" rx="7" fill="#FFFFFF" stroke="#0F2942" stroke-width="1.6"/>
+    <rect x="18" y="16" width="314" height="28" rx="7" fill="#0F2942"/>
+    <rect x="18" y="32" width="314" height="12" fill="#0F2942"/>
+    <text x="30" y="35" fill="#FFFFFF" font-size="12" font-weight="700">companies</text>
+    <text x="320" y="34" text-anchor="end" fill="#99F6E4" font-size="9.5" font-weight="600">Hồ sơ doanh nghiệp</text>
+    <g font-family="'Consolas', monospace" font-size="10.2" fill="#0F172A">
+      <rect x="26" y="52" width="24" height="14" rx="3" fill="#0F2942"/><text x="38" y="62" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">PK</text>
+      <text x="56" y="63">_id : ObjectId</text>
+      <rect x="26" y="72" width="24" height="14" rx="3" fill="#B91C1C"/><text x="38" y="82" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">UQ</text>
+      <text x="56" y="83" font-weight="700">tax_code : string</text>
+      <text x="56" y="102">name : string</text>
+      <text x="56" y="120">logo_url, size : string</text>
+      <text x="56" y="138">address, city : string</text>
+      <text x="56" y="156">description : string</text>
+      <text x="56" y="175" fill="#0D9488" font-weight="700">verified_status : enum</text>
+      <text x="56" y="191" fill="#475569" font-size="9.2">PENDING | VERIFIED | REJECTED</text>
+      <text x="56" y="210" fill="#64748B" font-size="9.4">created_at, updated_at : Date</text>
+    </g>
+  </g>
+
+  <!-- ==================== 2. users ==================== -->
+  <g filter="url(#sh)">
+    <rect x="404" y="16" width="320" height="208" rx="7" fill="#FFFFFF" stroke="#0F2942" stroke-width="1.6"/>
+    <rect x="404" y="16" width="320" height="28" rx="7" fill="#0F2942"/>
+    <rect x="404" y="32" width="320" height="12" fill="#0F2942"/>
+    <text x="416" y="35" fill="#FFFFFF" font-size="12" font-weight="700">users</text>
+    <text x="712" y="34" text-anchor="end" fill="#99F6E4" font-size="9.5" font-weight="600">Tài khoản &amp; Phân quyền</text>
+    <g font-family="'Consolas', monospace" font-size="10.2" fill="#0F172A">
+      <rect x="412" y="52" width="24" height="14" rx="3" fill="#0F2942"/><text x="424" y="62" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">PK</text>
+      <text x="442" y="63">_id : ObjectId</text>
+      <rect x="412" y="72" width="24" height="14" rx="3" fill="#B91C1C"/><text x="424" y="82" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">UQ</text>
+      <text x="442" y="83" font-weight="700">email : string</text>
+      <text x="442" y="102">password_hash : string (bcrypt)</text>
+      <text x="442" y="120">full_name : string</text>
+      <text x="442" y="139" fill="#0D9488" font-weight="700">role : CANDIDATE | HR | ADMIN</text>
+      <text x="442" y="158" fill="#0D9488" font-weight="700">status : ACTIVE | LOCKED</text>
+      <rect x="412" y="167" width="24" height="14" rx="3" fill="#1E4E79"/><text x="424" y="177" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">FK</text>
+      <text x="442" y="178">company_id : ObjectId | null</text>
+      <text x="442" y="208" fill="#64748B" font-size="9.4">created_at, updated_at : Date</text>
+    </g>
+  </g>
+
+  <!-- ==================== 3. resumes ==================== -->
+  <g filter="url(#sh)">
+    <rect x="790" y="16" width="312" height="208" rx="7" fill="#FFFFFF" stroke="#0F2942" stroke-width="1.6"/>
+    <rect x="790" y="16" width="312" height="28" rx="7" fill="#0F2942"/>
+    <rect x="790" y="32" width="312" height="12" fill="#0F2942"/>
+    <text x="802" y="35" fill="#FFFFFF" font-size="12" font-weight="700">resumes</text>
+    <text x="1090" y="34" text-anchor="end" fill="#99F6E4" font-size="9.5" font-weight="600">CV đa phiên bản</text>
+    <g font-family="'Consolas', monospace" font-size="10.2" fill="#0F172A">
+      <rect x="798" y="52" width="24" height="14" rx="3" fill="#0F2942"/><text x="810" y="62" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">PK</text>
+      <text x="832" y="63">_id : ObjectId</text>
+      <rect x="798" y="72" width="24" height="14" rx="3" fill="#1E4E79"/><text x="810" y="82" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">FK</text>
+      <text x="832" y="83">candidate_id : ObjectId</text>
+      <text x="832" y="102">title, summary : string</text>
+      <text x="832" y="120">search_normalized : string</text>
+      <rect x="796" y="128" width="28" height="14" rx="3" fill="#B45309"/><text x="810" y="138" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">EMB</text>
+      <text x="832" y="139">skills[] : string[]</text>
+      <rect x="796" y="148" width="28" height="14" rx="3" fill="#B45309"/><text x="810" y="158" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">EMB</text>
+      <text x="832" y="159">experiences[] : object[]</text>
+      <rect x="796" y="168" width="28" height="14" rx="3" fill="#B45309"/><text x="810" y="178" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">EMB</text>
+      <text x="832" y="179">educations[] : object[] (gpa)</text>
+      <text x="832" y="198">is_default : boolean</text>
+      <text x="832" y="214" fill="#64748B" font-size="9.4">created_at, updated_at : Date</text>
+    </g>
+  </g>
+
+  <!-- ==================== 4. jobs ==================== -->
+  <g filter="url(#sh)">
+    <rect x="18" y="278" width="334" height="318" rx="7" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.8"/>
+    <rect x="18" y="278" width="334" height="28" rx="7" fill="#0D9488"/>
+    <rect x="18" y="294" width="334" height="12" fill="#0D9488"/>
+    <text x="30" y="297" fill="#FFFFFF" font-size="12" font-weight="700">jobs</text>
+    <text x="340" y="296" text-anchor="end" fill="#CCFBF1" font-size="9.5" font-weight="600">Tin tuyển dụng (Extended Ref.)</text>
+    <g font-family="'Consolas', monospace" font-size="10.0" fill="#0F172A">
+      <rect x="26" y="314" width="24" height="14" rx="3" fill="#0F2942"/><text x="38" y="324" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">PK</text>
+      <text x="60" y="325">_id : ObjectId</text>
+      <text x="60" y="344">title, description : string</text>
+      <text x="60" y="362">search_normalized : string</text>
+      <rect x="25" y="370" width="28" height="14" rx="3" fill="#B45309"/><text x="39" y="380" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">EMB</text>
+      <text x="60" y="381" font-weight="700">company_snapshot : object</text>
+      <text x="60" y="395" fill="#475569" font-size="9.0">{company_id(FK), name, logo, city}</text>
+      <rect x="25" y="405" width="28" height="14" rx="3" fill="#B45309"/><text x="39" y="415" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">EMB</text>
+      <text x="60" y="416">skills[] : string[] (&lt; 15)</text>
+      <rect x="25" y="425" width="28" height="14" rx="3" fill="#B45309"/><text x="39" y="435" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">EMB</text>
+      <text x="60" y="436">salary_range : {min&gt;=0, max&gt;=0}</text>
+      <rect x="25" y="445" width="28" height="14" rx="3" fill="#B45309"/><text x="39" y="455" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">EMB</text>
+      <text x="60" y="456">location : {city, address}</text>
+      <text x="60" y="476" fill="#0D9488" font-weight="700">work_mode : ONSITE|HYBRID|REMOTE</text>
+      <text x="60" y="495">hiring_quota &gt;= 1, max_apps &gt;= 1</text>
+      <text x="60" y="514">applied_count &gt;= 0, hired_count &gt;= 0</text>
+      <text x="60" y="533">deadline : Date</text>
+      <text x="60" y="551" fill="#0D9488" font-weight="700">status : DRAFT|OPEN|CLOSED|EXPIRED</text>
+      <rect x="26" y="560" width="24" height="14" rx="3" fill="#1E4E79"/><text x="38" y="570" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">FK</text>
+      <text x="60" y="571">created_by : ObjectId (HR)</text>
+      <text x="60" y="588" fill="#64748B" font-size="9.2">created_at, updated_at : Date</text>
+    </g>
+  </g>
+
+  <!-- ==================== 5. applications ==================== -->
+  <g filter="url(#sh)">
+    <rect x="404" y="278" width="328" height="232" rx="7" fill="#FFFFFF" stroke="#1E4E79" stroke-width="1.6"/>
+    <rect x="404" y="278" width="328" height="28" rx="7" fill="#1E4E79"/>
+    <rect x="404" y="294" width="328" height="12" fill="#1E4E79"/>
+    <text x="416" y="297" fill="#FFFFFF" font-size="12" font-weight="700">applications</text>
+    <text x="720" y="296" text-anchor="end" fill="#DBEAFE" font-size="9.5" font-weight="600">Đơn ứng tuyển (Compound UQ)</text>
+    <g font-family="'Consolas', monospace" font-size="10.0" fill="#0F172A">
+      <rect x="412" y="314" width="24" height="14" rx="3" fill="#0F2942"/><text x="424" y="324" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">PK</text>
+      <text x="468" y="325">_id : ObjectId</text>
+      <rect x="412" y="334" width="22" height="14" rx="3" fill="#1E4E79"/><text x="423" y="344" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">FK</text>
+      <rect x="437" y="334" width="24" height="14" rx="3" fill="#B91C1C"/><text x="449" y="344" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">UQ</text>
+      <text x="468" y="345" font-weight="700">candidate_id : ObjectId</text>
+      <rect x="412" y="354" width="22" height="14" rx="3" fill="#1E4E79"/><text x="423" y="364" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">FK</text>
+      <rect x="437" y="354" width="24" height="14" rx="3" fill="#B91C1C"/><text x="449" y="364" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">UQ</text>
+      <text x="468" y="365" font-weight="700">job_id : ObjectId</text>
+      <rect x="412" y="374" width="24" height="14" rx="3" fill="#1E4E79"/><text x="424" y="384" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">FK</text>
+      <text x="468" y="385">resume_id : ObjectId</text>
+      <rect x="412" y="394" width="24" height="14" rx="3" fill="#1E4E79"/><text x="424" y="404" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">FK</text>
+      <text x="468" y="405">company_id : ObjectId</text>
+      <text x="468" y="424">cover_letter : string</text>
+      <text x="468" y="443" fill="#0D9488" font-weight="700">status : APPLIED..HIRED|REJECTED</text>
+      <rect x="412" y="453" width="28" height="14" rx="3" fill="#B45309"/><text x="426" y="463" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">EMB</text>
+      <text x="468" y="464">status_history[] : object[]</text>
+      <text x="468" y="479" fill="#475569" font-size="9.0">{status, changed_by, note, changed_at}</text>
+      <text x="468" y="498" fill="#64748B" font-size="9.2">created_at, updated_at : Date</text>
+    </g>
+  </g>
+
+  <!-- ==================== 6. interviews ==================== -->
+  <g filter="url(#sh)">
+    <rect x="782" y="278" width="320" height="318" rx="7" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.6"/>
+    <rect x="782" y="278" width="320" height="28" rx="7" fill="#1E4E79"/>
+    <rect x="782" y="294" width="320" height="12" fill="#1E4E79"/>
+    <text x="794" y="297" fill="#FFFFFF" font-size="12" font-weight="700">interviews</text>
+    <text x="1092" y="296" text-anchor="end" fill="#FDE68A" font-size="9.5" font-weight="700">2 Partial Unique (SCHEDULED)</text>
+    <g font-family="'Consolas', monospace" font-size="10.0" fill="#0F172A">
+      <rect x="790" y="314" width="24" height="14" rx="3" fill="#0F2942"/><text x="802" y="324" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">PK</text>
+      <text x="854" y="325">_id : ObjectId</text>
+      <rect x="790" y="334" width="24" height="14" rx="3" fill="#1E4E79"/><text x="802" y="344" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">FK</text>
+      <text x="854" y="345">application_id : ObjectId</text>
+      <rect x="790" y="354" width="24" height="14" rx="3" fill="#1E4E79"/><text x="802" y="364" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">FK</text>
+      <text x="854" y="365">job_id, company_id : ObjectId</text>
+      <rect x="790" y="374" width="22" height="14" rx="3" fill="#1E4E79"/><text x="801" y="384" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">FK</text>
+      <rect x="815" y="374" width="33" height="14" rx="3" fill="#B91C1C"/><text x="831" y="384" text-anchor="middle" fill="#FFFFFF" font-size="7.8" font-weight="700" font-family="'Segoe UI',sans-serif">PUQ1</text>
+      <text x="854" y="385" font-weight="700">interviewer_id : ObjectId</text>
+      <rect x="790" y="394" width="22" height="14" rx="3" fill="#1E4E79"/><text x="801" y="404" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">FK</text>
+      <rect x="815" y="394" width="33" height="14" rx="3" fill="#B91C1C"/><text x="831" y="404" text-anchor="middle" fill="#FFFFFF" font-size="7.8" font-weight="700" font-family="'Segoe UI',sans-serif">PUQ2</text>
+      <text x="854" y="405" font-weight="700">candidate_id : ObjectId</text>
+      <rect x="790" y="414" width="56" height="14" rx="3" fill="#FEF2F2" stroke="#B91C1C" stroke-width="0.8"/><text x="818" y="424" text-anchor="middle" fill="#B91C1C" font-size="7.8" font-weight="700" font-family="'Segoe UI',sans-serif">PUQ1 &amp; 2</text>
+      <text x="854" y="425" font-weight="700">interview_date : Date</text>
+      <rect x="790" y="434" width="56" height="14" rx="3" fill="#FEF2F2" stroke="#B91C1C" stroke-width="0.8"/><text x="818" y="444" text-anchor="middle" fill="#B91C1C" font-size="7.8" font-weight="700" font-family="'Segoe UI',sans-serif">PUQ1 &amp; 2</text>
+      <text x="854" y="445" font-weight="700">time_slot : string</text>
+      <text x="854" y="466">mode : ONLINE | OFFLINE</text>
+      <text x="854" y="485">location_or_link : string</text>
+      <text x="854" y="504">result : PENDING | PASS | FAIL</text>
+      <text x="854" y="523">notes : string</text>
+      <text x="854" y="544" fill="#B91C1C" font-size="9.0" font-weight="700">status: SCHEDULED|COMPLETED|CANCELLED</text>
+      <text x="854" y="564" fill="#475569" font-size="9.0">partialFilter: {status:"SCHEDULED"}</text>
+      <text x="854" y="584" fill="#64748B" font-size="9.2">created_at, updated_at : Date</text>
+    </g>
+  </g>
+
+  <!-- ==================== 7. saved_jobs ==================== -->
+  <g filter="url(#sh)">
+    <rect x="404" y="528" width="328" height="112" rx="7" fill="#FFFFFF" stroke="#0F2942" stroke-width="1.6"/>
+    <rect x="404" y="528" width="328" height="26" rx="7" fill="#0F2942"/>
+    <rect x="404" y="542" width="328" height="12" fill="#0F2942"/>
+    <text x="416" y="545" fill="#FFFFFF" font-size="12" font-weight="700">saved_jobs</text>
+    <text x="720" y="545" text-anchor="end" fill="#99F6E4" font-size="9.5" font-weight="600">Tin đã lưu (Compound UQ)</text>
+    <g font-family="'Consolas', monospace" font-size="10.0" fill="#0F172A">
+      <rect x="412" y="562" width="24" height="14" rx="3" fill="#0F2942"/><text x="424" y="572" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700" font-family="'Segoe UI',sans-serif">PK</text>
+      <text x="468" y="573">_id : ObjectId</text>
+      <rect x="412" y="581" width="22" height="14" rx="3" fill="#1E4E79"/><text x="423" y="591" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">FK</text>
+      <rect x="437" y="581" width="24" height="14" rx="3" fill="#B91C1C"/><text x="449" y="591" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">UQ</text>
+      <text x="468" y="592" font-weight="700">candidate_id : ObjectId</text>
+      <rect x="412" y="600" width="22" height="14" rx="3" fill="#1E4E79"/><text x="423" y="610" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">FK</text>
+      <rect x="437" y="600" width="24" height="14" rx="3" fill="#B91C1C"/><text x="449" y="610" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700" font-family="'Segoe UI',sans-serif">UQ</text>
+      <text x="468" y="611" font-weight="700">job_id : ObjectId</text>
+      <text x="468" y="630" fill="#64748B" font-size="9.2">created_at : Date (chỉ lưu ngày tạo)</text>
+    </g>
+  </g>
+
+  <!-- ==================== LEGEND BAR ==================== -->
+  <rect x="18" y="658" width="1084" height="42" rx="6" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="32" y="683" fill="#0F2942" font-size="11" font-weight="700">CHÚ GIẢI:</text>
+
+  <rect x="108" y="671" width="26" height="16" rx="3" fill="#0F2942"/><text x="121" y="683" text-anchor="middle" fill="#FFFFFF" font-size="9" font-weight="700">PK</text>
+  <text x="140" y="683" fill="#1E293B" font-size="10.2">Khóa chính (_id)</text>
+
+  <rect x="242" y="671" width="26" height="16" rx="3" fill="#1E4E79"/><text x="255" y="683" text-anchor="middle" fill="#FFFFFF" font-size="9" font-weight="700">FK</text>
+  <text x="274" y="683" fill="#1E293B" font-size="10.2">Tham chiếu ObjectId</text>
+
+  <rect x="404" y="671" width="32" height="16" rx="3" fill="#B45309"/><text x="420" y="683" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700">EMB</text>
+  <text x="442" y="683" fill="#1E293B" font-size="10.2">Trường nhúng (Embedded)</text>
+
+  <rect x="602" y="671" width="26" height="16" rx="3" fill="#B91C1C"/><text x="615" y="683" text-anchor="middle" fill="#FFFFFF" font-size="9" font-weight="700">UQ</text>
+  <text x="634" y="683" fill="#1E293B" font-size="10.2">Unique / Compound Unique</text>
+
+  <rect x="794" y="671" width="34" height="16" rx="3" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1"/><text x="811" y="683" text-anchor="middle" fill="#B91C1C" font-size="8.5" font-weight="700">PUQ</text>
+  <text x="834" y="683" fill="#1E293B" font-size="10.2">Partial Unique (SCHEDULED)</text>
+
+  <line x1="998" y1="679" x2="1040" y2="679" stroke="#1E4E79" stroke-width="1.6" marker-start="url(#cf-one)" marker-end="url(#cf-many)"/>
+  <text x="1048" y="683" fill="#1E4E79" font-size="10.2" font-weight="700">1 : N</text>
+</svg>

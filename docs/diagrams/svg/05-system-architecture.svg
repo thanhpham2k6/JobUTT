@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 480" width="1120" height="480" font-family="'Segoe UI', Arial, sans-serif">
+  <defs>
+    <marker id="ar-navy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#0F2942"/>
+    </marker>
+    <marker id="ar-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#0D9488"/>
+    </marker>
+    <marker id="ar-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#1E4E79"/>
+    </marker>
+    <marker id="ar-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#B45309"/>
+    </marker>
+    <filter id="ash" x="-2%" y="-2%" width="104%" height="106%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.4" flood-color="#0F2942" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="1120" height="480" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+
+  <!-- ==================== BLOCK 1: CLIENTS & CLI ==================== -->
+  <g filter="url(#ash)">
+    <rect x="16" y="18" width="234" height="392" rx="9" fill="#F8FAFC" stroke="#1E4E79" stroke-width="1.8"/>
+    <rect x="16" y="18" width="234" height="32" rx="9" fill="#0F2942"/>
+    <rect x="16" y="36" width="234" height="14" fill="#0F2942"/>
+    <text x="133" y="39" text-anchor="middle" fill="#FFFFFF" font-size="11.8" font-weight="700">1. KHỐI CLIENT &amp; CLI</text>
+
+    <!-- Card 1a: Swagger / Postman -->
+    <rect x="30" y="66" width="206" height="82" rx="7" fill="#FFFFFF" stroke="#1E4E79" stroke-width="1.3"/>
+    <text x="133" y="86" text-anchor="middle" fill="#0F2942" font-size="11.0" font-weight="700">Swagger UI &amp; Postman v2.1</text>
+    <text x="133" y="104" text-anchor="middle" fill="#0D9488" font-size="9.6" font-family="'Consolas', monospace">GET /api/docs · /api/docs.json</text>
+    <text x="133" y="121" text-anchor="middle" fill="#475569" font-size="9.5">OpenAPI 3.0.3 · Auto-save JWT</text>
+    <text x="133" y="137" text-anchor="middle" fill="#475569" font-size="9.5">Kiểm thử RBAC (401/403/409)</text>
+
+    <!-- Card 1b: Web Frontend -->
+    <rect x="30" y="164" width="206" height="76" rx="7" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.3"/>
+    <text x="133" y="184" text-anchor="middle" fill="#0F2942" font-size="11.0" font-weight="700">Web App (React + Vite)</text>
+    <text x="133" y="202" text-anchor="middle" fill="#475569" font-size="9.5">Tailwind CSS + Axios (Tuần 8)</text>
+    <text x="133" y="218" text-anchor="middle" fill="#475569" font-size="9.5">CANDIDATE · HR · ADMIN</text>
+    <text x="133" y="232" text-anchor="middle" fill="#0D9488" font-size="9.2" font-weight="600">HTTP/JSON + Bearer JWT</text>
+
+    <!-- Card 1c: DevOps / Migration CLI -->
+    <rect x="30" y="286" width="206" height="108" rx="7" fill="#FFFBEB" stroke="#B45309" stroke-width="1.5"/>
+    <text x="133" y="306" text-anchor="middle" fill="#92400E" font-size="11.0" font-weight="700">Quản trị CSDL (CLI)</text>
+    <text x="133" y="325" text-anchor="middle" fill="#0F172A" font-size="9.6" font-family="'Consolas', monospace">migrate-mongo up / down</text>
+    <text x="133" y="342" text-anchor="middle" fill="#475569" font-size="9.4">Khởi tạo 7 Collection, $jsonSchema,</text>
+    <text x="133" y="356" text-anchor="middle" fill="#475569" font-size="9.4">6 Unique/PUQ Index &amp; 2 Views</text>
+    <rect x="48" y="366" width="170" height="20" rx="4" fill="#FEF3C7" stroke="#B45309" stroke-width="0.9"/>
+    <text x="133" y="380" text-anchor="middle" fill="#92400E" font-size="9.2" font-weight="700">Chỉ dùng MONGO_ADMIN_URI</text>
+  </g>
+
+  <!-- ==================== BLOCK 2: BACKEND 5 LAYERS ==================== -->
+  <g filter="url(#ash)">
+    <rect x="294" y="18" width="404" height="392" rx="9" fill="#F8FAFC" stroke="#0F2942" stroke-width="1.8"/>
+    <rect x="294" y="18" width="404" height="32" rx="9" fill="#1E4E79"/>
+    <rect x="294" y="36" width="404" height="14" fill="#1E4E79"/>
+    <text x="496" y="39" text-anchor="middle" fill="#FFFFFF" font-size="11.8" font-weight="700">2. BACKEND NODE.JS + EXPRESS + TS (5 TẦNG)</text>
+
+    <!-- Layer 1 -->
+    <rect x="310" y="62" width="372" height="50" rx="6" fill="#FFFFFF" stroke="#0F2942" stroke-width="1.3"/>
+    <rect x="310" y="62" width="24" height="50" rx="4" fill="#0F2942"/>
+    <text x="322" y="92" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700">1</text>
+    <text x="342" y="81" fill="#0F2942" font-size="10.4" font-weight="700">Tầng Routes &amp; Bảo mật HTTP (app.ts · routes/)</text>
+    <text x="342" y="98" fill="#475569" font-size="8.4">Helmet · CORS · /health · /auth · /users · /companies · /jobs · /resumes · /applications</text>
+
+    <line x1="496" y1="112" x2="496" y2="124" stroke="#0F2942" stroke-width="1.5" marker-end="url(#ar-navy)"/>
+
+    <!-- Layer 2 -->
+    <rect x="310" y="126" width="372" height="56" rx="6" fill="#EFF6FF" stroke="#1E4E79" stroke-width="1.3"/>
+    <rect x="310" y="126" width="24" height="56" rx="4" fill="#1E4E79"/>
+    <text x="322" y="159" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700">2</text>
+    <text x="342" y="145" fill="#0F2942" font-size="10.4" font-weight="700">Tầng Middlewares — RBAC Lớp 1 &amp; Zod Validation</text>
+    <text x="342" y="161" fill="#1E293B" font-size="8.6">authenticate (JWT + ACTIVE) · authorizeRoles · requireCompanyOwnership</text>
+    <text x="342" y="175" fill="#B91C1C" font-size="8.6" font-weight="600">errorMiddleware: Zod→400 · Code 121→400 · RBAC/Lock→403 · E11000→409</text>
+
+    <line x1="496" y1="182" x2="496" y2="194" stroke="#0F2942" stroke-width="1.5" marker-end="url(#ar-navy)"/>
+
+    <!-- Layer 3 -->
+    <rect x="310" y="196" width="372" height="48" rx="6" fill="#FFFFFF" stroke="#1E4E79" stroke-width="1.3"/>
+    <rect x="310" y="196" width="24" height="48" rx="4" fill="#1E4E79"/>
+    <text x="322" y="224" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700">3</text>
+    <text x="342" y="215" fill="#0F2942" font-size="10.4" font-weight="700">Tầng Controllers (*.controller.ts)</text>
+    <text x="342" y="232" fill="#475569" font-size="8.6">Tiếp nhận req.user &amp; dữ liệu đã qua Zod, gọi Service, trả JSON chuẩn hóa</text>
+
+    <line x1="496" y1="244" x2="496" y2="256" stroke="#0F2942" stroke-width="1.5" marker-end="url(#ar-navy)"/>
+
+    <!-- Layer 4 -->
+    <rect x="310" y="258" width="372" height="58" rx="6" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.3"/>
+    <rect x="310" y="258" width="24" height="58" rx="4" fill="#0D9488"/>
+    <text x="322" y="292" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700">4</text>
+    <text x="342" y="277" fill="#0F2942" font-size="10.4" font-weight="700">Tầng Services (*.service.ts)</text>
+    <text x="342" y="293" fill="#1E293B" font-size="8.6">Nghiệp vụ 6 bước, cô lập company_id, nhúng snapshot, normalizeVietnamese</text>
+    <text x="342" y="308" fill="#0D9488" font-size="8.6" font-weight="600">Tuần 5–6: Faceted Search ($facet) · 2 Views Analytics · 3 ACID Transactions</text>
+
+    <line x1="496" y1="316" x2="496" y2="328" stroke="#0F2942" stroke-width="1.5" marker-end="url(#ar-navy)"/>
+
+    <!-- Layer 5 -->
+    <rect x="310" y="330" width="372" height="66" rx="6" fill="#FFFFFF" stroke="#0F2942" stroke-width="1.4"/>
+    <rect x="310" y="330" width="24" height="66" rx="4" fill="#0F2942"/>
+    <text x="322" y="368" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700">5</text>
+    <text x="342" y="349" fill="#0F2942" font-size="10.4" font-weight="700">Tầng Mongoose ODM — 7 Models (src/models/)</text>
+    <text x="342" y="366" fill="#1E293B" font-size="8.1" font-family="'Consolas', monospace">users · companies · jobs · resumes · applications · interviews · saved_jobs</text>
+    <text x="342" y="383" fill="#475569" font-size="8.6">Tắt autoCreate / autoIndex (tránh ghi đè migrate-mongo) · snake_case 100%</text>
+  </g>
+
+  <!-- ==================== BLOCK 3: DOCKER MONGODB 7.0 rs0 ==================== -->
+  <g filter="url(#ash)">
+    <rect x="816" y="18" width="288" height="392" rx="9" fill="#F8FAFC" stroke="#0D9488" stroke-width="2"/>
+    <rect x="816" y="18" width="288" height="32" rx="9" fill="#0D9488"/>
+    <rect x="816" y="36" width="288" height="14" fill="#0D9488"/>
+    <text x="960" y="39" text-anchor="middle" fill="#FFFFFF" font-size="11.6" font-weight="700">3. DOCKER MONGODB 7.0 rs0</text>
+
+    <!-- Container header box -->
+    <rect x="830" y="62" width="260" height="68" rx="6" fill="#0F2942"/>
+    <text x="960" y="81" text-anchor="middle" fill="#5EEAD4" font-size="10.8" font-weight="700">Container: jobutt-mongo-rs0</text>
+    <text x="960" y="98" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-family="'Consolas', monospace">mongo:7.0 · :27017 · PRIMARY</text>
+    <text x="960" y="116" text-anchor="middle" fill="#CBD5E1" font-size="9.2">keyFile Auth · Healthcheck rs.initiate() · Oplog</text>
+
+    <!-- DB jobutt_db: 7 Collections -->
+    <rect x="830" y="144" width="260" height="106" rx="6" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.5"/>
+    <text x="960" y="163" text-anchor="middle" fill="#0F2942" font-size="10.8" font-weight="700">Database: jobutt_db (7 Collections)</text>
+    <text x="842" y="182" fill="#1E293B" font-size="9.5">• $jsonSchema (validationLevel: strict)</text>
+    <text x="842" y="199" fill="#1E293B" font-size="9.5">• 6 Unique &amp; Partial Unique Indexes</text>
+    <text x="842" y="216" fill="#0D9488" font-size="9.5" font-weight="700">• User: jobutt_app_rw (readWrite)</text>
+    <text x="842" y="233" fill="#475569" font-size="9.2">• Bảng lịch sử: changelog (migrate-mongo)</text>
+
+    <!-- 2 Read-only Views -->
+    <rect x="830" y="264" width="260" height="72" rx="6" fill="#EFF6FF" stroke="#1E4E79" stroke-width="1.4"/>
+    <text x="960" y="283" text-anchor="middle" fill="#1E4E79" font-size="10.5" font-weight="700">2 Read-only Views (Tuần 5)</text>
+    <text x="960" y="301" text-anchor="middle" fill="#0F172A" font-size="9.4" font-family="'Consolas', monospace">v_recruitment_funnel · v_hot_skills_stats</text>
+    <text x="960" y="320" text-anchor="middle" fill="#1E4E79" font-size="9.3" font-weight="700">User: jobutt_report_ro (chỉ find, chặn ghi)</text>
+
+    <!-- Persistent Volume -->
+    <rect x="830" y="350" width="260" height="46" rx="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.2"/>
+    <text x="960" y="370" text-anchor="middle" fill="#0F2942" font-size="10.2" font-weight="700">Docker Volume: jobutt_mongo_data</text>
+    <text x="960" y="386" text-anchor="middle" fill="#475569" font-size="9.2">Lưu bền vững /data/db · init-users.js</text>
+  </g>
+
+  <!-- ==================== CONNECTING CHANNELS ==================== -->
+  <!-- Client -> Backend -->
+  <line x1="250" y1="104" x2="292" y2="104" stroke="#0F2942" stroke-width="1.8" marker-end="url(#ar-navy)"/>
+  <line x1="250" y1="200" x2="292" y2="200" stroke="#0D9488" stroke-width="1.8" marker-end="url(#ar-teal)"/>
+
+  <!-- Channel 1: jobutt_app_rw (Backend -> 7 Collections) -->
+  <path d="M 698 352 L 758 352 L 758 198 L 826 198" fill="none" stroke="#0D9488" stroke-width="2.2" marker-end="url(#ar-teal)"/>
+  <rect x="706" y="176" width="106" height="36" rx="5" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.2"/>
+  <text x="759" y="191" text-anchor="middle" fill="#065F46" font-size="9.3" font-weight="700">Kênh 1 (RW)</text>
+  <text x="759" y="205" text-anchor="middle" fill="#0F2942" font-size="8.8" font-family="'Consolas', monospace">jobutt_app_rw</text>
+
+  <!-- Channel 2: jobutt_report_ro (Services -> 2 Views) -->
+  <path d="M 698 294 L 826 294" fill="none" stroke="#1E4E79" stroke-width="2.0" stroke-dasharray="5 3" marker-end="url(#ar-slate)"/>
+  <rect x="706" y="274" width="106" height="36" rx="5" fill="#EFF6FF" stroke="#1E4E79" stroke-width="1.2"/>
+  <text x="759" y="289" text-anchor="middle" fill="#1E4E79" font-size="9.3" font-weight="700">Kênh 2 (RO)</text>
+  <text x="759" y="303" text-anchor="middle" fill="#0F2942" font-size="8.6" font-family="'Consolas', monospace">jobutt_report_ro</text>
+
+  <!-- Channel 3: admin (CLI ONLY -> MongoDB, bypassing Express!) -->
+  <path d="M 133 410 L 133 446 L 960 446 L 960 412" fill="none" stroke="#B45309" stroke-width="2.2" stroke-dasharray="7 3" marker-end="url(#ar-amber)"/>
+  <rect x="336" y="432" width="448" height="28" rx="5" fill="#FFFBEB" stroke="#B45309" stroke-width="1.3"/>
+  <text x="560" y="450" text-anchor="middle" fill="#92400E" font-size="10.0" font-weight="700">Kênh 3 (Quản trị): admin (root) — CHỈ dùng cho migrate-mongo, cách ly khỏi Express App</text>
+</svg>
