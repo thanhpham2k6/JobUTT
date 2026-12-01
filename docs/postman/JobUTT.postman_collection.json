@@ -1,0 +1,531 @@
+{
+  "info": {
+    "_postman_id": "8f3c7e1a-4b2d-4c89-9a10-202604010001",
+    "name": "JobUTT REST API (Week 4)",
+    "description": "Bộ Postman Collection v2.1 cho dự án JobUTT — Hệ thống Tuyển dụng và Tìm việc làm trực tuyến (Đề tài 3, Nhóm 1 UTT). Bao gồm luồng Auth JWT, phân quyền RBAC 2 lớp, cô lập doanh nghiệp và toàn bộ CRUD cơ bản.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api", "type": "string" },
+    { "key": "adminToken", "value": "", "type": "string" },
+    { "key": "hrAToken", "value": "", "type": "string" },
+    { "key": "hrBToken", "value": "", "type": "string" },
+    { "key": "candidateToken", "value": "", "type": "string" },
+    { "key": "companyAId", "value": "", "type": "string" },
+    { "key": "jobAId", "value": "", "type": "string" },
+    { "key": "resumeId", "value": "", "type": "string" },
+    { "key": "applicationId", "value": "", "type": "string" },
+    { "key": "targetUserId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          }
+        },
+        {
+          "name": "Login ADMIN (Auto-save adminToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (pm.response.code === 200 && json.data && json.data.access_token) {",
+                  "  pm.collectionVariables.set('adminToken', json.data.access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@jobutt.edu.vn\",\n  \"password\": \"Admin@123456\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Register HR A",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"tuyendung@fintechviet.vn\",\n  \"password\": \"HrPass@123\",\n  \"full_name\": \"Trần Thị Mai\",\n  \"role\": \"HR\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login HR A (Auto-save hrAToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (pm.response.code === 200 && json.data && json.data.access_token) {",
+                  "  pm.collectionVariables.set('hrAToken', json.data.access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"tuyendung@fintechviet.vn\",\n  \"password\": \"HrPass@123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Register HR B",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"hr@hpxanh.vn\",\n  \"password\": \"HrPass@123\",\n  \"full_name\": \"Lê Minh Tuấn\",\n  \"role\": \"HR\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login HR B (Auto-save hrBToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (pm.response.code === 200 && json.data && json.data.access_token) {",
+                  "  pm.collectionVariables.set('hrBToken', json.data.access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"hr@hpxanh.vn\",\n  \"password\": \"HrPass@123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Register CANDIDATE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (pm.response.code === 201 && json.data && json.data.user) {",
+                  "  pm.collectionVariables.set('targetUserId', json.data.user._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nguyenvanan.utt@gmail.com\",\n  \"password\": \"CandPass@123\",\n  \"full_name\": \"Nguyễn Văn An\",\n  \"role\": \"CANDIDATE\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login CANDIDATE (Auto-save candidateToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (pm.response.code === 200 && json.data && json.data.access_token) {",
+                  "  pm.collectionVariables.set('candidateToken', json.data.access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nguyenvanan.utt@gmail.com\",\n  \"password\": \"CandPass@123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Get Current User (Me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "List Users (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/users?page=1&limit=10"
+          }
+        },
+        {
+          "name": "Get User By ID (ADMIN or Self)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/users/{{targetUserId}}"
+          }
+        },
+        {
+          "name": "Update User Status — LOCKED / ACTIVE (ADMIN)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": "{{baseUrl}}/users/{{targetUserId}}/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Companies",
+      "item": [
+        {
+          "name": "Create Company A (HR A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (pm.response.code === 201 && json.data && json.data._id) {",
+                  "  pm.collectionVariables.set('companyAId', json.data._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tax_code\": \"0109876543\",\n  \"name\": \"Công ty Cổ phần Công nghệ FinTech Việt\",\n  \"logo_url\": \"https://cdn.jobutt.vn/logos/fintechviet.png\",\n  \"size\": \"100-499\",\n  \"address\": \"Tầng 12, 57 Láng Hạ, Đống Đa\",\n  \"city\": \"Hà Nội\",\n  \"description\": \"Doanh nghiệp phát triển nền tảng thanh toán điện tử.\"\n}"
+            },
+            "url": "{{baseUrl}}/companies"
+          }
+        },
+        {
+          "name": "List Companies (Public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/companies?page=1&limit=10"
+          }
+        },
+        {
+          "name": "Get Company Detail (Public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/companies/{{companyAId}}"
+          }
+        },
+        {
+          "name": "Update Company A (HR A)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"size\": \"200-500\"\n}"
+            },
+            "url": "{{baseUrl}}/companies/{{companyAId}}"
+          }
+        },
+        {
+          "name": "Verify Company A (ADMIN)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"verified_status\": \"VERIFIED\"\n}"
+            },
+            "url": "{{baseUrl}}/companies/{{companyAId}}/verify"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Jobs",
+      "item": [
+        {
+          "name": "Create Job A (HR A — VERIFIED Company)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (pm.response.code === 201 && json.data && json.data._id) {",
+                  "  pm.collectionVariables.set('jobAId', json.data._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Lập trình viên Backend Node.js (Middle)\",\n  \"description\": \"Phát triển RESTful API bằng Node.js, Express, TypeScript và MongoDB.\",\n  \"skills\": [\"Node.js\", \"Express\", \"TypeScript\", \"MongoDB\", \"Docker\"],\n  \"salary_range\": {\n    \"min\": 20000000,\n    \"max\": 35000000,\n    \"currency\": \"VND\"\n  },\n  \"location\": {\n    \"city\": \"Hà Nội\",\n    \"address\": \"57 Láng Hạ, Đống Đa\"\n  },\n  \"work_mode\": \"HYBRID\",\n  \"hiring_quota\": 2,\n  \"max_applications\": 200,\n  \"deadline\": \"2026-12-31T16:59:59.000Z\",\n  \"status\": \"OPEN\"\n}"
+            },
+            "url": "{{baseUrl}}/jobs"
+          }
+        },
+        {
+          "name": "List Jobs (Public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/jobs?page=1&limit=10&status=OPEN"
+          }
+        },
+        {
+          "name": "Get Job Detail (Public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/jobs/{{jobAId}}"
+          }
+        },
+        {
+          "name": "Update Job A (HR A)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hiring_quota\": 3\n}"
+            },
+            "url": "{{baseUrl}}/jobs/{{jobAId}}"
+          }
+        },
+        {
+          "name": "Cross-Company Update Job A (HR B -> Expect 403)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hrBToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Sửa trái phép\"\n}"
+            },
+            "url": "{{baseUrl}}/jobs/{{jobAId}}"
+          }
+        },
+        {
+          "name": "Delete Job A (HR A or ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
+            "url": "{{baseUrl}}/jobs/{{jobAId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Resumes",
+      "item": [
+        {
+          "name": "Create Resume (CANDIDATE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (pm.response.code === 201 && json.data && json.data._id) {",
+                  "  pm.collectionVariables.set('resumeId', json.data._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{candidateToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"CV Backend Developer - Nguyễn Văn An\",\n  \"summary\": \"Sinh viên năm cuối ngành Hệ thống thông tin, UTT.\",\n  \"skills\": [\"Node.js\", \"Express\", \"MongoDB\", \"TypeScript\"],\n  \"experiences\": [\n    {\n      \"company\": \"Công ty TNHH Phần mềm Sao Mai\",\n      \"position\": \"Thực tập sinh Backend\",\n      \"from\": \"2025-06-01T00:00:00.000Z\",\n      \"to\": \"2026-05-31T00:00:00.000Z\",\n      \"description\": \"Xây dựng API Express và Mongoose.\"\n    }\n  ],\n  \"educations\": [\n    {\n      \"school\": \"Trường Đại học Công nghệ Giao thông Vận tải\",\n      \"major\": \"Hệ thống thông tin\",\n      \"from\": \"2023-09-01T00:00:00.000Z\",\n      \"to\": \"2027-06-30T00:00:00.000Z\",\n      \"gpa\": 3.45\n    }\n  ],\n  \"is_default\": true\n}"
+            },
+            "url": "{{baseUrl}}/resumes"
+          }
+        },
+        {
+          "name": "List My Resumes (CANDIDATE)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
+            "url": "{{baseUrl}}/resumes/me"
+          }
+        },
+        {
+          "name": "Get Resume By ID (Owner or ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
+            "url": "{{baseUrl}}/resumes/{{resumeId}}"
+          }
+        },
+        {
+          "name": "Update Resume (Owner)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{candidateToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"CV Backend Node.js - Nguyễn Văn An (v2)\"\n}"
+            },
+            "url": "{{baseUrl}}/resumes/{{resumeId}}"
+          }
+        },
+        {
+          "name": "Delete Resume (Owner)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
+            "url": "{{baseUrl}}/resumes/{{resumeId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Saved Jobs",
+      "item": [
+        {
+          "name": "Save Job (CANDIDATE)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{candidateToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"{{jobAId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/saved-jobs"
+          }
+        },
+        {
+          "name": "List Saved Jobs (CANDIDATE)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
+            "url": "{{baseUrl}}/saved-jobs?page=1&limit=10"
+          }
+        },
+        {
+          "name": "Unsave Job (CANDIDATE)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
+            "url": "{{baseUrl}}/saved-jobs/{{jobAId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Applications",
+      "item": [
+        {
+          "name": "List Applications (Scoped by Role)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
+            "url": "{{baseUrl}}/applications?page=1&limit=10"
+          }
+        },
+        {
+          "name": "Get Application Detail (HR A -> 200 / HR B -> 403)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
+            "url": "{{baseUrl}}/applications/{{applicationId}}"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -112,13 +112,14 @@ JobUTT/
 ├── .github/
 │   └── pull_request_template.md   # Mẫu Pull Request
 ├── backend/                       # API Node.js + Express + TypeScript + Zod + Mongoose
+│   ├── docs/openapi.yaml          # Đặc tả OpenAPI 3.0 cho Swagger UI (/api/docs)
 │   ├── migrations/                # migrate-mongo v1 (7 Collection + $jsonSchema + Index)
-│   ├── src/                       # config, controllers, middlewares, models, routes, services, utils
+│   ├── src/                       # config, middlewares (JWT/RBAC/Zod), models, modules (CRUD), scripts
 │   ├── .env.example               # Mẫu biến môi trường (MONGO_APP_URI, MONGO_ADMIN_URI)
 │   ├── migrate-mongo-config.js    # Cấu hình migrate-mongo (dùng MONGO_ADMIN_URI)
 │   ├── package.json
 │   ├── tsconfig.json
-│   └── README.md                  # Hướng dẫn cài đặt, migrate và chạy server
+│   └── README.md                  # Hướng dẫn cài đặt, migrate, seed admin và chạy server
 ├── docker/
 │   ├── docker-compose.yml         # MongoDB 7.0 Replica Set rs0 + healthcheck tự rs.initiate()
 │   ├── init-users.js              # 2 tài khoản kỹ thuật: jobutt_app_rw, jobutt_report_ro
@@ -127,6 +128,8 @@ JobUTT/
 │   ├── diagrams/
 │   │   ├── use-case.md            # Sơ đồ Use Case 6 bước + bảng quyền hạn
 │   │   └── schema-7-collections.md # Sơ đồ Document Schema 7 Collection
+│   ├── postman/
+│   │   └── JobUTT.postman_collection.json   # Postman Collection v2.1 (auto-save token)
 │   ├── screenshots/               # Ảnh nghiệm thu cho Phụ lục A–C
 │   ├── Nhom1_DeCuongChiTiet_DT3_JobUTT.pdf   # Đề cương chi tiết
 │   ├── PHAN_CONG.md               # Bảng phân công & kế hoạch 10 tuần
@@ -147,7 +150,7 @@ JobUTT/
 | 1 | Khởi tạo kho mã nguồn, tài liệu quản trị, quy tắc Git, phân công | Repo GitHub, `README.md`, `CONTRIBUTING.md`, `docs/PHAN_CONG.md` | ✅ **Hoàn thành** |
 | 2 | Sơ đồ Use Case 6 bước; sơ đồ Document Schema 7 Collection; JSON mẫu chuẩn; Docker MongoDB 7.0 `rs0` + 2 DB user | `docs/diagrams/`, `docs/schemas-sample.json`, `docker/`, `rs.status()` PRIMARY | ✅ **Hoàn thành** |
 | 3 | Khung Backend Express + TS; `migrate-mongo`; `$jsonSchema` strict; Unique/Partial Unique Index | Backend chạy được `/api/health`, migration v1 chạy được trên `rs0` | ✅ **Hoàn thành** |
-| 4 | Mongoose Models + Hooks; API CRUD đợt 1 (`users`, `companies`, `jobs`); Zod; RBAC 2 lớp | API CRUD cơ bản, Swagger khởi tạo | 🗓️ Kế hoạch |
+| 4 | Auth JWT & RBAC 2 lớp; API CRUD (`users`, `companies`, `jobs`, `resumes`, `saved_jobs`, danh sách `applications`); Swagger UI & Postman | API CRUD + cô lập doanh nghiệp (`403`), `/api/docs`, `JobUTT.postman_collection.json` | ✅ **Hoàn thành** |
 | 5 | API CRUD đợt 2 (`resumes`, `saved_jobs`, `applications`); 3 luồng ACID Transaction | Luồng Ứng tuyển → Phỏng vấn → `HIRED` | 🗓️ Kế hoạch |
 | 6 | Seeding 100K–500K bản ghi (Batch Insert); Faceted Search `$facet`; 2 Views thống kê | Script seed, API tìm kiếm & thống kê | 🗓️ Kế hoạch |
 | 7 | 3 nhóm Index; benchmark `explain()` 500K bản ghi; Stress Test `Promise.all()` | Bảng so sánh hiệu năng trước/sau Index | 🗓️ Kế hoạch |
