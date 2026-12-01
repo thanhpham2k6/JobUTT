@@ -2,6 +2,7 @@
   "name": "jobutt-backend",
   "version": "1.0.0",
   "description": "JobUTT Backend API — Node.js + Express + TypeScript + Mongoose + Zod",
+  "license": "MIT",
   "private": true,
   "engines": {
     "node": ">=22.0.0"
