@@ -1,0 +1,223 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" width="1120" height="620" font-family="'Segoe UI', Arial, sans-serif">
+  <defs>
+    <marker id="arrow-dashed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#1E4E79" stroke-width="1.6"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#0D9488" stroke-width="1.6"/>
+    </marker>
+    <filter id="card-shadow" x="-3%" y="-3%" width="106%" height="106%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#0F2942" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <!-- White Background -->
+  <rect x="0" y="0" width="1120" height="620" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+
+  <!-- System Boundary -->
+  <rect x="172" y="16" width="760" height="588" rx="10" fill="#F8FAFC" stroke="#1E4E79" stroke-width="2"/>
+  <rect x="172" y="16" width="760" height="36" rx="10" fill="#0F2942"/>
+  <rect x="172" y="38" width="760" height="14" fill="#0F2942"/>
+  <text x="552" y="40" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">«system» Hệ thống Tuyển dụng JobUTT — Quy trình 6 bước &amp; RBAC 2 Lớp</text>
+
+  <!-- Subtle Subsystem Band Backgrounds -->
+  <rect x="188" y="64" width="728" height="256" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="200" y="81" fill="#0D9488" font-size="11" font-weight="700">PHÂN HỆ ỨNG VIÊN, XÁC THỰC &amp; QUẢN TRỊ</text>
+
+  <rect x="188" y="332" width="728" height="258" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="200" y="349" fill="#1E4E79" font-size="11" font-weight="700">PHÂN HỆ DOANH NGHIỆP, TUYỂN DỤNG &amp; PHỎNG VẤN</text>
+
+  <!-- ==================== LEFT ACTORS ==================== -->
+  <!-- Actor 1: CANDIDATE -->
+  <g id="actor-candidate" transform="translate(76, 155)">
+    <circle cx="0" cy="0" r="16" fill="#EFF6FF" stroke="#0F2942" stroke-width="2.2"/>
+    <line x1="0" y1="16" x2="0" y2="54" stroke="#0F2942" stroke-width="2.2"/>
+    <line x1="-22" y1="30" x2="22" y2="30" stroke="#0F2942" stroke-width="2.2"/>
+    <line x1="0" y1="54" x2="-18" y2="82" stroke="#0F2942" stroke-width="2.2"/>
+    <line x1="0" y1="54" x2="18" y2="82" stroke="#0F2942" stroke-width="2.2"/>
+    <rect x="-54" y="89" width="108" height="34" rx="5" fill="#0F2942"/>
+    <text x="0" y="104" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">CANDIDATE</text>
+    <text x="0" y="118" text-anchor="middle" fill="#CBD5E1" font-size="10">(Ứng viên)</text>
+  </g>
+
+  <!-- Actor 2: HR -->
+  <g id="actor-hr" transform="translate(76, 428)">
+    <circle cx="0" cy="0" r="16" fill="#F0FDFA" stroke="#0D9488" stroke-width="2.2"/>
+    <line x1="0" y1="16" x2="0" y2="54" stroke="#0D9488" stroke-width="2.2"/>
+    <line x1="-22" y1="30" x2="22" y2="30" stroke="#0D9488" stroke-width="2.2"/>
+    <line x1="0" y1="54" x2="-18" y2="82" stroke="#0D9488" stroke-width="2.2"/>
+    <line x1="0" y1="54" x2="18" y2="82" stroke="#0D9488" stroke-width="2.2"/>
+    <rect x="-58" y="89" width="116" height="34" rx="5" fill="#0D9488"/>
+    <text x="0" y="104" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">HR</text>
+    <text x="0" y="118" text-anchor="middle" fill="#CCFBF1" font-size="10">(Nhà tuyển dụng)</text>
+  </g>
+
+  <!-- ==================== RIGHT ACTORS ==================== -->
+  <!-- Actor 3: ADMIN -->
+  <g id="actor-admin" transform="translate(1036, 155)">
+    <circle cx="0" cy="0" r="16" fill="#FEF2F2" stroke="#1E4E79" stroke-width="2.2"/>
+    <line x1="0" y1="16" x2="0" y2="54" stroke="#1E4E79" stroke-width="2.2"/>
+    <line x1="-22" y1="30" x2="22" y2="30" stroke="#1E4E79" stroke-width="2.2"/>
+    <line x1="0" y1="54" x2="-18" y2="82" stroke="#1E4E79" stroke-width="2.2"/>
+    <line x1="0" y1="54" x2="18" y2="82" stroke="#1E4E79" stroke-width="2.2"/>
+    <rect x="-56" y="89" width="112" height="34" rx="5" fill="#1E4E79"/>
+    <text x="0" y="104" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">ADMIN</text>
+    <text x="0" y="118" text-anchor="middle" fill="#DBEAFE" font-size="10">(Quản trị viên)</text>
+  </g>
+
+  <!-- Actor 4: System Actor MongoDB 7.0 rs0 -->
+  <g id="actor-mongo" transform="translate(960, 412)">
+    <rect x="0" y="0" width="144" height="128" rx="8" fill="#0F2942" stroke="#0D9488" stroke-width="2"/>
+    <text x="72" y="20" text-anchor="middle" fill="#5EEAD4" font-size="10" font-weight="700">«system actor»</text>
+    <!-- Cylinder Icon -->
+    <ellipse cx="72" cy="40" rx="24" ry="7" fill="#0D9488" stroke="#FFFFFF" stroke-width="1.3"/>
+    <path d="M 48 40 L 48 64 A 24 7 0 0 0 96 64 L 96 40" fill="#1E4E79" stroke="#FFFFFF" stroke-width="1.3"/>
+    <ellipse cx="72" cy="40" rx="24" ry="7" fill="#0D9488" stroke="#FFFFFF" stroke-width="1.3"/>
+    <text x="72" y="89" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">MongoDB 7.0 rs0</text>
+    <text x="72" y="104" text-anchor="middle" fill="#CBD5E1" font-size="9.5">$jsonSchema strict</text>
+    <text x="72" y="118" text-anchor="middle" fill="#99F6E4" font-size="9.5">6 Unique/PUQ · Oplog</text>
+  </g>
+
+  <!-- ==================== ASSOCIATION LINES (DRAWN UNDER OVALS) ==================== -->
+  <!-- CANDIDATE lines -->
+  <g stroke="#0F2942" stroke-width="1.6" fill="none">
+    <line x1="102" y1="185" x2="218" y2="112"/>
+    <line x1="102" y1="188" x2="218" y2="170"/>
+    <line x1="102" y1="194" x2="218" y2="228"/>
+    <line x1="102" y1="202" x2="218" y2="286"/>
+  </g>
+
+  <!-- HR lines -->
+  <g stroke="#0D9488" stroke-width="1.6" fill="none">
+    <line x1="102" y1="454" x2="218" y2="386"/>
+    <line x1="102" y1="458" x2="218" y2="444"/>
+    <line x1="102" y1="464" x2="218" y2="502"/>
+    <line x1="102" y1="472" x2="218" y2="560"/>
+  </g>
+
+  <!-- ADMIN lines -->
+  <g stroke="#1E4E79" stroke-width="1.6" fill="none">
+    <line x1="1010" y1="184" x2="884" y2="116"/>
+    <line x1="1010" y1="190" x2="884" y2="176"/>
+    <path d="M 1010 202 L 950 202 L 950 386 L 884 386"/>
+  </g>
+
+  <!-- MongoDB rs0 System Actor lines -->
+  <g stroke="#0D9488" stroke-width="1.5" stroke-dasharray="5 3" fill="none">
+    <line x1="960" y1="455" x2="884" y2="455"/>
+    <line x1="960" y1="495" x2="884" y2="532"/>
+  </g>
+  <!-- Persistence connector box inside right-bottom -->
+  <rect x="612" y="428" width="272" height="142" rx="8" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <text x="748" y="447" text-anchor="middle" fill="#0F2942" font-size="11" font-weight="700">Thực thi toàn vẹn tại MongoDB rs0</text>
+  <text x="626" y="468" fill="#1E293B" font-size="10.2">• $jsonSchema (strict) → chặn mã 121</text>
+  <text x="626" y="486" fill="#1E293B" font-size="10.2">• Unique Index email / tax_code → 409</text>
+  <text x="626" y="504" fill="#1E293B" font-size="10.2">• Compound Unique đơn &amp; saved_jobs</text>
+  <text x="626" y="522" fill="#1E293B" font-size="10.2">• 2 Partial Unique (status=SCHEDULED)</text>
+  <text x="626" y="540" fill="#0D9488" font-size="10.2" font-weight="700">• jobutt_app_rw (RW) / jobutt_report_ro (RO)</text>
+  <text x="626" y="558" fill="#475569" font-size="9.8" font-style="italic">• Sẵn sàng ACID Transaction qua Oplog</text>
+
+  <!-- ==================== INCLUDE / EXTEND / PRECEDE ARROWS ==================== -->
+  <!-- UC04 -> UC02 (include) via clean right-side bracket -->
+  <path d="M 480 286 L 516 286 L 516 170 L 484 170" fill="none" stroke="#1E4E79" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arrow-dashed)"/>
+  <rect x="486" y="190" width="60" height="18" rx="9" fill="#FFFFFF" stroke="#1E4E79" stroke-width="1"/>
+  <text x="516" y="203" text-anchor="middle" fill="#1E4E79" font-size="9.5" font-weight="700">«include»</text>
+
+  <!-- UC05 -> UC03 (extend) horizontal -->
+  <line x1="612" y1="242" x2="484" y2="230" stroke="#0D9488" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arrow-teal)"/>
+  <rect x="532" y="246" width="58" height="18" rx="9" fill="#FFFFFF" stroke="#0D9488" stroke-width="1"/>
+  <text x="561" y="259" text-anchor="middle" fill="#0D9488" font-size="9.5" font-weight="700">«extend»</text>
+
+  <!-- UC06 -> UC10 (precede) horizontal -->
+  <line x1="480" y1="386" x2="608" y2="386" stroke="#1E4E79" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arrow-dashed)"/>
+  <rect x="512" y="376" width="64" height="18" rx="9" fill="#FFFFFF" stroke="#1E4E79" stroke-width="1"/>
+  <text x="544" y="389" text-anchor="middle" fill="#1E4E79" font-size="9.5" font-weight="700">«precede»</text>
+
+  <!-- UC10 -> UC07 (VERIFIED required) clean stepped path -->
+  <path d="M 612 400 L 546 400 L 546 444 L 484 444" fill="none" stroke="#0D9488" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arrow-teal)"/>
+  <rect x="507" y="415" width="76" height="18" rx="9" fill="#F0FDFA" stroke="#0D9488" stroke-width="1"/>
+  <text x="545" y="428" text-anchor="middle" fill="#0D9488" font-size="9.2" font-weight="700">«VERIFIED»</text>
+
+  <!-- UC09 -> UC08 (extend) clean right-side bracket -->
+  <path d="M 480 560 L 538 560 L 538 502 L 484 502" fill="none" stroke="#0D9488" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arrow-teal)"/>
+  <rect x="508" y="522" width="60" height="18" rx="9" fill="#FFFFFF" stroke="#0D9488" stroke-width="1"/>
+  <text x="538" y="535" text-anchor="middle" fill="#0D9488" font-size="9.5" font-weight="700">«extend»</text>
+
+  <!-- ==================== 12 USE CASE OVALS ==================== -->
+  <!-- Column 1 (cx = 349, rx = 131, ry = 22) -->
+  <!-- UC01 -->
+  <g filter="url(#card-shadow)">
+    <ellipse cx="349" cy="112" rx="131" ry="22" fill="#EFF6FF" stroke="#0F2942" stroke-width="1.6"/>
+    <text x="349" y="109" text-anchor="middle" fill="#0F2942" font-size="10.8" font-weight="700">UC01. Đăng ký / Đăng nhập JWT</text>
+    <text x="349" y="123" text-anchor="middle" fill="#475569" font-size="9.2">(CANDIDATE · HR · ADMIN)</text>
+  </g>
+  <!-- UC02 -->
+  <g filter="url(#card-shadow)">
+    <ellipse cx="349" cy="170" rx="131" ry="22" fill="#EFF6FF" stroke="#0F2942" stroke-width="1.6"/>
+    <text x="349" y="167" text-anchor="middle" fill="#0F2942" font-size="10.8" font-weight="700">UC02. Quản lý CV đa phiên bản</text>
+    <text x="349" y="181" text-anchor="middle" fill="#475569" font-size="9.2">(resumes · is_default)</text>
+  </g>
+  <!-- UC03 -->
+  <g filter="url(#card-shadow)">
+    <ellipse cx="349" cy="228" rx="131" ry="22" fill="#EFF6FF" stroke="#0F2942" stroke-width="1.6"/>
+    <text x="349" y="225" text-anchor="middle" fill="#0F2942" font-size="10.8" font-weight="700">UC03. Tìm kiếm &amp; lọc việc ($facet)</text>
+    <text x="349" y="239" text-anchor="middle" fill="#475569" font-size="9.2">(tiếng Việt không dấu · đa tiêu chí)</text>
+  </g>
+  <!-- UC04 -->
+  <g filter="url(#card-shadow)">
+    <ellipse cx="349" cy="286" rx="131" ry="22" fill="#EFF6FF" stroke="#0F2942" stroke-width="1.6"/>
+    <text x="349" y="283" text-anchor="middle" fill="#0F2942" font-size="10.8" font-weight="700">UC04. Nộp đơn ứng tuyển CV</text>
+    <text x="349" y="297" text-anchor="middle" fill="#475569" font-size="9.2">(applications · chặn trùng E11000)</text>
+  </g>
+
+  <!-- UC06 -->
+  <g filter="url(#card-shadow)">
+    <ellipse cx="349" cy="386" rx="131" ry="22" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.6"/>
+    <text x="349" y="383" text-anchor="middle" fill="#0F2942" font-size="10.8" font-weight="700">UC06. Đăng ký doanh nghiệp</text>
+    <text x="349" y="397" text-anchor="middle" fill="#475569" font-size="9.2">(tax_code Unique · PENDING)</text>
+  </g>
+  <!-- UC07 -->
+  <g filter="url(#card-shadow)">
+    <ellipse cx="349" cy="444" rx="131" ry="22" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.6"/>
+    <text x="349" y="441" text-anchor="middle" fill="#0F2942" font-size="10.8" font-weight="700">UC07. Đăng / sửa / xóa tin tuyển dụng</text>
+    <text x="349" y="455" text-anchor="middle" fill="#475569" font-size="9.2">(company_snapshot · cô lập 403)</text>
+  </g>
+  <!-- UC08 -->
+  <g filter="url(#card-shadow)">
+    <ellipse cx="349" cy="502" rx="131" ry="22" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.6"/>
+    <text x="349" y="499" text-anchor="middle" fill="#0F2942" font-size="10.8" font-weight="700">UC08. Xem đơn &amp; xếp lịch phỏng vấn</text>
+    <text x="349" y="513" text-anchor="middle" fill="#475569" font-size="9.2">(2 Partial Unique SCHEDULED)</text>
+  </g>
+  <!-- UC09 -->
+  <g filter="url(#card-shadow)">
+    <ellipse cx="349" cy="560" rx="131" ry="22" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.6"/>
+    <text x="349" y="557" text-anchor="middle" fill="#0F2942" font-size="10.8" font-weight="700">UC09. Chốt tuyển dụng HIRED</text>
+    <text x="349" y="571" text-anchor="middle" fill="#475569" font-size="9.2">(đủ hiring_quota → CLOSED)</text>
+  </g>
+
+  <!-- Column 2 (cx = 748, rx = 136, ry = 22) -->
+  <!-- UC11 -->
+  <g filter="url(#card-shadow)">
+    <ellipse cx="748" cy="116" rx="136" ry="22" fill="#F1F5F9" stroke="#1E4E79" stroke-width="1.6"/>
+    <text x="748" y="113" text-anchor="middle" fill="#0F2942" font-size="10.8" font-weight="700">UC11. Quản lý &amp; khóa tài khoản</text>
+    <text x="748" y="127" text-anchor="middle" fill="#475569" font-size="9.2">(ACTIVE / LOCKED · chặn 403)</text>
+  </g>
+  <!-- UC12 -->
+  <g filter="url(#card-shadow)">
+    <ellipse cx="748" cy="176" rx="136" ry="22" fill="#F1F5F9" stroke="#1E4E79" stroke-width="1.6"/>
+    <text x="748" y="173" text-anchor="middle" fill="#0F2942" font-size="10.8" font-weight="700">UC12. Xem thống kê thị trường</text>
+    <text x="748" y="187" text-anchor="middle" fill="#475569" font-size="9.2">(2 Read-only Views · jobutt_report_ro)</text>
+  </g>
+  <!-- UC05 -->
+  <g filter="url(#card-shadow)">
+    <ellipse cx="748" cy="242" rx="136" ry="22" fill="#EFF6FF" stroke="#0F2942" stroke-width="1.6"/>
+    <text x="748" y="239" text-anchor="middle" fill="#0F2942" font-size="10.8" font-weight="700">UC05. Lưu / bỏ lưu tin quan tâm</text>
+    <text x="748" y="253" text-anchor="middle" fill="#475569" font-size="9.2">(saved_jobs · Compound Unique)</text>
+  </g>
+  <!-- UC10 -->
+  <g filter="url(#card-shadow)">
+    <ellipse cx="748" cy="386" rx="136" ry="22" fill="#F1F5F9" stroke="#1E4E79" stroke-width="1.6"/>
+    <text x="748" y="383" text-anchor="middle" fill="#0F2942" font-size="10.8" font-weight="700">UC10. Kiểm duyệt doanh nghiệp</text>
+    <text x="748" y="397" text-anchor="middle" fill="#475569" font-size="9.2">(PENDING → VERIFIED / REJECTED)</text>
+  </g>
+</svg>
