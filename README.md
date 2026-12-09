@@ -56,8 +56,8 @@ flowchart LR
 | 1 | **Xác thực Doanh nghiệp** — Admin duyệt hồ sơ công ty (`PENDING → VERIFIED`) | `companies`, `users` | `$jsonSchema`, Unique Index (mã số thuế) |
 | 2 | **Đăng tin** — Doanh nghiệp đã xác thực đăng tin tuyển dụng | `jobs`, `companies` | Embedding `company_snapshot`, Mongoose Hooks |
 | 3 | **Tìm & lọc** — Ứng viên tìm kiếm không dấu, lọc theo ngành, địa điểm, mức lương… | `jobs`, `saved_jobs` | `$facet`, Compound / Text Index, chuẩn hóa không dấu |
-| 4 | **Ứng tuyển** — Ứng viên nộp CV vào tin tuyển dụng | `applications`, `resumes`, `jobs` | ACID Transaction, Partial Unique Index (chống nộp trùng) |
-| 5 | **Lịch phỏng vấn** — Doanh nghiệp đặt lịch phỏng vấn | `interviews`, `applications` | ACID Transaction (tạo lịch + cập nhật trạng thái đơn) |
+| 4 | **Ứng tuyển** — Ứng viên nộp CV vào tin tuyển dụng | `applications`, `resumes`, `jobs` | ACID Transaction, **Compound Unique Index** (`uq_applications_candidate_job`) chống nộp trùng |
+| 5 | **Lịch phỏng vấn** — Doanh nghiệp đặt lịch phỏng vấn | `interviews`, `applications` | ACID Transaction (tạo lịch + cập nhật trạng thái đơn), **2 Partial Unique Index** (`status: "SCHEDULED"`) chống trùng ca |
 | 6 | **Chốt `HIRED`** — Doanh nghiệp chốt tuyển, cập nhật số lượng tuyển | `applications`, `jobs` | ACID Transaction, Views thống kê |
 
 ## 3. Tech Stack
@@ -98,8 +98,8 @@ flowchart LR
 | :---: | --- | --- | --- | :---: |
 | 1 | **Phạm Văn Thanh** | Nhóm trưởng | Kiến trúc, hạ tầng DB (Docker `rs0`), khung Backend & GitHub workflow, RBAC 2 lớp, kiểm thử Jest + Supertest, báo cáo & slide | **23%** |
 | 2 | **Bùi Văn Thắng** | Thành viên | Sơ đồ 7 Collection (Embedding/Referencing), `migrate-mongo`, `$jsonSchema` (strict), Unique/Partial Unique Index, Faceted Search (`$facet`) & 2 Views thống kê | **22%** |
-| 3 | **Nguyễn Hữu Trọng** | Thành viên | 3 luồng Multi-document ACID Transaction, Mongoose Hooks (chuẩn hóa không dấu & đồng bộ `company_snapshot`), 3 nhóm Index, benchmark `explain()` 500K bản ghi & Stress Test `Promise.all()` | **22%** |
-| 4 | **Nguyễn Quang Lương** | Thành viên | API CRUD (`users`, `companies`, `resumes`, `saved_jobs`), seeding 100K–500K bản ghi (`@faker-js/faker`, Batch Insert), backup/restore | **16.5%** |
+| 3 | **Nguyễn Hữu Trọng** | Thành viên | 3 luồng Multi-document ACID Transaction, Mongoose Hooks (chuẩn hóa không dấu & đồng bộ `company_snapshot`), 3 nhóm Index, benchmark `explain()` trên 100K–500K bản ghi (thực tế đã seed 191,001 bản ghi) & Stress Test `Promise.all()` | **22%** |
+| 4 | **Nguyễn Quang Lương** | Thành viên | API CRUD (`users`, `companies`, `resumes`, `saved_jobs`), seeding 100K–500K bản ghi (thực tế 191,001 bản ghi, `@faker-js/faker`, Batch Insert), backup/restore | **16.5%** |
 | 5 | **Vũ Quốc Doanh** | Thành viên | API CRUD (`jobs`, danh sách `applications`), tài liệu Swagger/Postman, giao diện React + Vite + Tailwind CSS, phụ lục & demo | **16.5%** |
 | | | | **Tổng** | **100%** |
 
@@ -111,25 +111,37 @@ Chi tiết phân công theo tuần: xem [`docs/PHAN_CONG.md`](docs/PHAN_CONG.md)
 JobUTT/
 ├── .github/
 │   └── pull_request_template.md   # Mẫu Pull Request
-├── backend/                       # API Node.js + Express + TypeScript + Zod + Mongoose
-│   ├── docs/openapi.yaml          # Đặc tả OpenAPI 3.0 cho Swagger UI (/api/docs)
-│   ├── migrations/                # migrate-mongo v1 (7 Collection + $jsonSchema + Index)
-│   ├── src/                       # config, middlewares (JWT/RBAC/Zod), models, modules (CRUD), scripts
-│   ├── .env.example               # Mẫu biến môi trường (MONGO_APP_URI, MONGO_ADMIN_URI)
+├── backend/                       # API Node.js + Express + TypeScript + Zod + Mongoose (25 paths / 35 ops)
+│   ├── docs/openapi.yaml          # Đặc tả OpenAPI 3.0.3 cho Swagger UI (/api/docs)
+│   ├── migrations/                # migrate-mongo v1 (7 bảng + $jsonSchema + 6 UQ/PUQ), v2 (2 Views), v3 (12 Index)
+│   ├── src/
+│   │   ├── config/                # env.ts (Zod), db.ts (jobutt_app_rw + reportConnection jobutt_report_ro)
+│   │   ├── middlewares/           # JWT/RBAC 2 lớp, Zod validation, Global Error Handler
+│   │   ├── models/                # 7 Mongoose Model TypeScript + Hooks chuẩn hóa & đồng bộ company_snapshot
+│   │   ├── modules/               # 9 module API (auth, users, companies, jobs, resumes, saved-jobs, applications, interviews, analytics)
+│   │   ├── scripts/               # seed-admin.ts, seed-scale.ts, benchmark-explain.ts, stress-test.ts
+│   │   └── utils/                 # app-error.ts, normalize.ts, pagination.ts, transaction.ts (ACID rs0)
+│   ├── .env.example               # Mẫu biến môi trường (MONGO_APP_URI, MONGO_REPORT_URI, MONGO_ADMIN_URI)
 │   ├── migrate-mongo-config.js    # Cấu hình migrate-mongo (dùng MONGO_ADMIN_URI)
 │   ├── package.json
 │   ├── tsconfig.json
-│   └── README.md                  # Hướng dẫn cài đặt, migrate, seed admin và chạy server
+│   └── README.md                  # Hướng dẫn cài đặt, migrate v1–v3, seed, benchmark và stress test
 ├── docker/
 │   ├── docker-compose.yml         # MongoDB 7.0 Replica Set rs0 + healthcheck tự rs.initiate()
 │   ├── init-users.js              # 2 tài khoản kỹ thuật: jobutt_app_rw, jobutt_report_ro
 │   └── README.md                  # Hướng dẫn chạy, chuỗi kết nối, lệnh kiểm chứng
 ├── docs/
+│   ├── benchmarks/
+│   │   └── week7-explain-results.json       # Kết quả benchmark .explain("executionStats") Trước/Sau (191K docs)
 │   ├── diagrams/
-│   │   ├── use-case.md            # Sơ đồ Use Case 6 bước + bảng quyền hạn
-│   │   └── schema-7-collections.md # Sơ đồ Document Schema 7 Collection
+│   │   ├── svg/                             # 5 sơ đồ vector SVG (Use Case, ERD, 2 Sequence, Architecture)
+│   │   ├── JobUTT_Bo_So_Do_Thiet_Ke_A4.pdf  # Bộ 5 sơ đồ thiết kế chuẩn in A4 (7 trang)
+│   │   ├── use-case.md                      # Sơ đồ Use Case 6 bước + bảng quyền hạn
+│   │   └── schema-7-collections.md          # Sơ đồ Document Schema 7 Collection
 │   ├── postman/
-│   │   └── JobUTT.postman_collection.json   # Postman Collection v2.1 (auto-save token)
+│   │   └── JobUTT.postman_collection.json   # Postman Collection v2.1 (9 folders, 41 requests)
+│   ├── reports/
+│   │   └── JobUTT_BaoCao_TienDo_Tuan1_4_Nhom1.docx # Báo cáo sơ kết tiến độ Tuần 1–4
 │   ├── screenshots/               # Ảnh nghiệm thu cho Phụ lục A–C
 │   ├── Nhom1_DeCuongChiTiet_DT3_JobUTT.pdf   # Đề cương chi tiết
 │   ├── PHAN_CONG.md               # Bảng phân công & kế hoạch 10 tuần
@@ -155,8 +167,8 @@ JobUTT/
 | 5 | Migration v2 (2 Read-only Views `v_recruitment_funnel`, `v_hot_skills_stats` + `jobutt_report_ro` cho `/api/analytics`); Faceted Search (`GET /api/jobs/search` dùng `$facet`); Mongoose Hooks (chuẩn hóa `search_normalized`/`skills[]`, đồng bộ `company_snapshot` bằng `updateMany()`) | Migration v2 (2 Views RO), `/api/analytics` (`jobutt_report_ro`), Hooks & `$facet` | ✅ **Hoàn thành** |
 | 6 | Module `interviews` và 3 luồng Multi-Document ACID Transaction (`session.withTransaction()` trên `rs0`: Ứng tuyển → Phỏng vấn → `HIRED`) kèm kiểm thử đồng thời (Concurrency/Rollback) | Module `interviews`, 3 luồng ACID (`POST /applications`, `POST /interviews`, `PATCH /applications/:id/hire`) & kiểm chứng Concurrency/Rollback | ✅ **Hoàn thành** |
 | 7 | Seeding 191K bản ghi (`@faker-js/faker`, Batch Insert); Migration v3 (3 nhóm Index: Compound ESR, Multikey `skills[]`, Text tiếng Việt); benchmark `explain("executionStats")` Trước/Sau; Stress Test `Promise.all()` | `seed:scale` (191,001 docs / 7.50s), `docs/benchmarks/week7-explain-results.json` (6/6 `COLLSCAN → IXSCAN`, tăng tốc 3.6x–18.6x), Pass 4/4 Stress Test | ✅ **Hoàn thành** |
-| 8 | Giao diện React + Vite + Tailwind; Swagger/Postman hoàn chỉnh; backup/restore | Web demo, bộ Postman Collection, script backup | 🗓️ Kế hoạch |
-| 9 | Kiểm thử Jest + Supertest; tích hợp & sửa lỗi; chụp ảnh nghiệm thu | Báo cáo test, Phụ lục A–C | 🗓️ Kế hoạch |
+| 8 | Giao diện Web minh họa `React + Vite + Tailwind CSS + Axios` (tìm kiếm tiếng Việt, sidebar `$facet`, nộp CV, duyệt đơn HR, biểu đồ Views) & Bộ kiểm thử tự động `Jest + Supertest` | App end-to-end (`frontend/`) + Bộ test `Jest + Supertest` pass 100% | 🗓️ Kế hoạch |
+| 9 | Script sao lưu nóng (`mongodump --oplog`), diễn tập xóa nhầm Collection & khôi phục (`mongorestore --drop`), lập biên bản đối chiếu & chụp ảnh nghiệm thu | Script Backup/Restore, biên bản đối chiếu phục hồi, ảnh nghiệm thu Phụ lục A–C | 🗓️ Kế hoạch |
 | 10 | Hoàn thiện báo cáo, slide, tổng duyệt demo, bảo vệ | Báo cáo cuối kỳ, slide, video/demo | 🗓️ Kế hoạch |
 
 ## 8. Quy tắc làm việc nhóm
