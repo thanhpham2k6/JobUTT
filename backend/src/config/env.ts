@@ -8,6 +8,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(5000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   MONGO_APP_URI: z.string().min(1, 'MONGO_APP_URI is required'),
+  MONGO_REPORT_URI: z.string().min(1, 'MONGO_REPORT_URI is required'),
   MONGO_ADMIN_URI: z.string().optional(),
   JWT_SECRET: z.string().min(8, 'JWT_SECRET must be at least 8 characters'),
 });

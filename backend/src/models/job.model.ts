@@ -1,4 +1,5 @@
-import { Document, Model, Schema, Types, model } from 'mongoose';
+import { Document, Model, Schema, Types, UpdateQuery, model } from 'mongoose';
+import { normalizeSkills, normalizeVietnamese } from '../utils/normalize';
 
 export const JOB_WORK_MODES = ['ONSITE', 'HYBRID', 'REMOTE'] as const;
 export type JobWorkMode = (typeof JOB_WORK_MODES)[number];
@@ -45,6 +46,26 @@ export interface IJob {
 }
 
 export interface IJobDocument extends IJob, Document {}
+
+export function buildJobSearchNormalized(params: {
+  title?: string;
+  description?: string;
+  company_snapshot?: { name?: string };
+  skills?: string[];
+  location?: { city?: string };
+}): string {
+  return normalizeVietnamese(
+    [
+      params.title ?? '',
+      params.description ?? '',
+      params.company_snapshot?.name ?? '',
+      ...(params.skills ?? []),
+      params.location?.city ?? '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+  );
+}
 
 const companySnapshotSchema = new Schema<ICompanySnapshot>(
   {
@@ -184,5 +205,86 @@ const jobSchema = new Schema<IJobDocument>(
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
   }
 );
+
+// Mongoose Hook 1: Tự chuẩn hóa skills[] và sinh search_normalized trước khi lưu (.save / .create)
+jobSchema.pre('save', function (next) {
+  if (Array.isArray(this.skills)) {
+    this.skills = normalizeSkills(this.skills);
+  }
+  this.search_normalized = buildJobSearchNormalized(this);
+  next();
+});
+
+// Mongoose Hook 2: Tự chuẩn hóa skills[] và cập nhật search_normalized khi dùng findOneAndUpdate / findByIdAndUpdate
+jobSchema.pre('findOneAndUpdate', async function (next) {
+  const update = this.getUpdate() as UpdateQuery<IJobDocument> | null;
+  if (!update || Array.isArray(update)) {
+    next();
+    return;
+  }
+
+  const setObj = (update.$set ?? {}) as Record<string, unknown>;
+  const rawSkills = setObj.skills ?? update.skills;
+  if (Array.isArray(rawSkills)) {
+    const cleaned = normalizeSkills(rawSkills as string[]);
+    if (update.$set && 'skills' in update.$set) {
+      setObj.skills = cleaned;
+    } else {
+      update.skills = cleaned;
+    }
+  }
+
+  const relevantKeys = [
+    'title',
+    'description',
+    'skills',
+    'location',
+    'location.city',
+    'company_snapshot',
+    'company_snapshot.name',
+  ];
+  const touchesSearchFields = relevantKeys.some(
+    (k) => k in update || k in setObj
+  );
+
+  if (touchesSearchFields) {
+    const existing = await this.model.findOne(this.getQuery()).lean<IJob | null>();
+    if (existing) {
+      const nextTitle = (setObj.title ?? update.title ?? existing.title) as string;
+      const nextDescription = (setObj.description ??
+        update.description ??
+        existing.description) as string;
+      const nextSkills = (setObj.skills ?? update.skills ?? existing.skills) as string[];
+      const nextLocation = (setObj.location ?? update.location ?? existing.location) as {
+        city?: string;
+      };
+      const nextCity =
+        (setObj['location.city'] as string | undefined) ??
+        (update['location.city'] as string | undefined) ??
+        nextLocation?.city;
+      const nextSnapshot = (setObj.company_snapshot ??
+        update.company_snapshot ??
+        existing.company_snapshot) as { name?: string };
+      const nextCompanyName =
+        (setObj['company_snapshot.name'] as string | undefined) ??
+        (update['company_snapshot.name'] as string | undefined) ??
+        nextSnapshot?.name;
+
+      update.$set = {
+        ...setObj,
+        search_normalized: buildJobSearchNormalized({
+          title: nextTitle,
+          description: nextDescription,
+          company_snapshot: { name: nextCompanyName },
+          skills: nextSkills,
+          location: { city: nextCity },
+        }),
+      };
+      this.setUpdate(update);
+    }
+  }
+
+  next();
+});
 
 export const JobModel: Model<IJobDocument> = model<IJobDocument>('Job', jobSchema);

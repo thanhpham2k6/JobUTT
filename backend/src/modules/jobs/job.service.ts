@@ -1,25 +1,32 @@
-import { FilterQuery, Types } from 'mongoose';
+import { FilterQuery, PipelineStage, Types } from 'mongoose';
 import { assertCompanyOwnership } from '../../middlewares/auth.middleware';
 import { CompanyModel } from '../../models/company.model';
-import { IJobDocument, JobModel } from '../../models/job.model';
+import { IJob, IJobDocument, JobModel } from '../../models/job.model';
 import { AuthUser } from '../../types/express';
 import { AppError } from '../../utils/app-error';
-import { normalizeVietnamese } from '../../utils/normalize';
+import { escapeRegex, normalizeVietnamese } from '../../utils/normalize';
 import { buildPaginationMeta } from '../../utils/pagination';
-import { CreateJobInput, ListJobsQuery, UpdateJobInput } from './job.schema';
+import {
+  CreateJobInput,
+  ListJobsQuery,
+  SearchJobsQuery,
+  UpdateJobInput,
+} from './job.schema';
 
-function buildJobSearchNormalized(params: {
-  title: string;
-  description?: string;
-  companyName: string;
-  skills: string[];
-  city: string;
-}): string {
-  return normalizeVietnamese(
-    [params.title, params.description ?? '', params.companyName, ...params.skills, params.city]
-      .filter(Boolean)
-      .join(' ')
-  );
+const SALARY_BUCKET_LABELS: Record<string, string> = {
+  '0': '< 15 triệu',
+  '15000000': '15 - 30 triệu',
+  '30000000': '30 - 50 triệu',
+  '50000000+': '>= 50 triệu',
+};
+
+interface JobSearchFacetResult {
+  results: Array<IJob & { _id: Types.ObjectId }>;
+  total_count: Array<{ total: number }>;
+  by_city: Array<{ city: string; count: number }>;
+  by_work_mode: Array<{ work_mode: string; count: number }>;
+  by_salary_bucket: Array<{ _id: number | string; count: number }>;
+  by_skills: Array<{ skill: string; count: number }>;
 }
 
 export async function createJob(input: CreateJobInput, requester: AuthUser) {
@@ -44,18 +51,10 @@ export async function createJob(input: CreateJobInput, requester: AuthUser) {
     );
   }
 
-  const searchNormalized = buildJobSearchNormalized({
-    title: input.title,
-    description: input.description,
-    companyName: company.name,
-    skills: input.skills,
-    city: input.location.city,
-  });
-
+  // Mongoose pre('save') hook trên JobModel tự chuẩn hóa skills[] & sinh search_normalized
   const created = await JobModel.create({
     title: input.title,
     description: input.description,
-    search_normalized: searchNormalized,
     company_snapshot: {
       company_id: company._id,
       name: company.name,
@@ -104,6 +103,116 @@ export async function listJobs(query: ListJobsQuery) {
   };
 }
 
+export async function searchJobs(query: SearchJobsQuery) {
+  const matchConditions: Record<string, unknown>[] = [{ status: query.status }];
+
+  if (query.q) {
+    const normalizedQuery = normalizeVietnamese(query.q);
+    const tokens = normalizedQuery.split(' ').filter(Boolean);
+    for (const token of tokens) {
+      matchConditions.push({
+        search_normalized: { $regex: escapeRegex(token), $options: 'i' },
+      });
+    }
+  }
+
+  if (query.city) {
+    matchConditions.push({
+      'location.city': { $regex: `^${escapeRegex(query.city)}$`, $options: 'i' },
+    });
+  }
+
+  if (query.work_mode) {
+    matchConditions.push({ work_mode: query.work_mode });
+  }
+
+  if (query.skill) {
+    const skillTokens = query.skill
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (skillTokens.length > 0) {
+      matchConditions.push({
+        skills: {
+          $all: skillTokens.map((s) => new RegExp(`^${escapeRegex(s)}$`, 'i')),
+        },
+      });
+    }
+  }
+
+  if (query.salary_min !== undefined) {
+    matchConditions.push({ 'salary_range.max': { $gte: query.salary_min } });
+  }
+
+  if (query.salary_max !== undefined) {
+    matchConditions.push({ 'salary_range.min': { $lte: query.salary_max } });
+  }
+
+  const matchStage: Record<string, unknown> =
+    matchConditions.length === 1 ? matchConditions[0] : { $and: matchConditions };
+
+  const skip = (query.page - 1) * query.limit;
+
+  const pipeline: PipelineStage[] = [
+    // Bước 1: Đặt $match ở ngay đầu pipeline để tận dụng Index & thu gọn tập dữ liệu trước khi $facet
+    { $match: matchStage },
+    // Bước 2: $facet trả về đồng thời 5 nhánh thống kê + kết quả phân trang trong 1 truy vấn
+    {
+      $facet: {
+        results: [
+          { $sort: { created_at: -1 } },
+          { $skip: skip },
+          { $limit: query.limit },
+        ],
+        total_count: [{ $count: 'total' }],
+        by_city: [
+          { $sortByCount: '$location.city' },
+          { $project: { _id: 0, city: '$_id', count: 1 } },
+        ],
+        by_work_mode: [
+          { $sortByCount: '$work_mode' },
+          { $project: { _id: 0, work_mode: '$_id', count: 1 } },
+        ],
+        by_salary_bucket: [
+          {
+            $bucket: {
+              groupBy: '$salary_range.max',
+              boundaries: [0, 15000000, 30000000, 50000000],
+              default: '50000000+',
+              output: { count: { $sum: 1 } },
+            },
+          },
+        ],
+        by_skills: [
+          { $unwind: '$skills' },
+          { $sortByCount: '$skills' },
+          { $limit: 15 },
+          { $project: { _id: 0, skill: '$_id', count: 1 } },
+        ],
+      },
+    },
+  ];
+
+  const [facetDoc] = await JobModel.aggregate<JobSearchFacetResult>(pipeline);
+  const total = facetDoc?.total_count?.[0]?.total ?? 0;
+
+  return {
+    results: {
+      items: facetDoc?.results ?? [],
+      total,
+    },
+    by_city: facetDoc?.by_city ?? [],
+    by_work_mode: facetDoc?.by_work_mode ?? [],
+    by_salary_bucket: (facetDoc?.by_salary_bucket ?? []).map((b) => ({
+      bucket: b._id,
+      label: SALARY_BUCKET_LABELS[String(b._id)] ?? String(b._id),
+      count: b.count,
+    })),
+    by_skills: facetDoc?.by_skills ?? [],
+    pagination: buildPaginationMeta(total, query.page, query.limit),
+  };
+}
+
 export async function getJobById(jobId: string) {
   const job = await JobModel.findById(jobId).lean();
   if (!job) {
@@ -135,21 +244,7 @@ export async function updateJob(
   if (input.deadline !== undefined) job.deadline = input.deadline;
   if (input.status !== undefined) job.status = input.status;
 
-  if (
-    input.title !== undefined ||
-    input.description !== undefined ||
-    input.skills !== undefined ||
-    input.location !== undefined
-  ) {
-    job.search_normalized = buildJobSearchNormalized({
-      title: job.title,
-      description: job.description,
-      companyName: job.company_snapshot.name,
-      skills: job.skills,
-      city: job.location.city,
-    });
-  }
-
+  // Mongoose pre('save') hook tự chuẩn hóa skills[] & cập nhật lại search_normalized
   await job.save();
   return job;
 }

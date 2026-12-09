@@ -1,4 +1,5 @@
-import { Document, Model, Schema, Types, model } from 'mongoose';
+import { Document, Model, Schema, Types, UpdateQuery, model } from 'mongoose';
+import { normalizeSkills, normalizeVietnamese } from '../utils/normalize';
 
 export interface IResumeExperience {
   company: string;
@@ -30,6 +31,23 @@ export interface IResume {
 }
 
 export interface IResumeDocument extends IResume, Document {}
+
+export function buildResumeSearchNormalized(params: {
+  title?: string;
+  summary?: string;
+  skills?: string[];
+  experiences?: Array<{ company?: string; position?: string }>;
+  educations?: Array<{ school?: string; major?: string }>;
+}): string {
+  const parts = [
+    params.title ?? '',
+    params.summary ?? '',
+    ...(params.skills ?? []),
+    ...(params.experiences ?? []).flatMap((e) => [e.company ?? '', e.position ?? '']),
+    ...(params.educations ?? []).flatMap((e) => [e.school ?? '', e.major ?? '']),
+  ];
+  return normalizeVietnamese(parts.filter(Boolean).join(' '));
+}
 
 const experienceSchema = new Schema<IResumeExperience>(
   {
@@ -128,5 +146,60 @@ const resumeSchema = new Schema<IResumeDocument>(
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
   }
 );
+
+// Mongoose Hook 1: Tự chuẩn hóa skills[] và sinh search_normalized trước khi lưu (.save / .create)
+resumeSchema.pre('save', function (next) {
+  if (Array.isArray(this.skills)) {
+    this.skills = normalizeSkills(this.skills);
+  }
+  this.search_normalized = buildResumeSearchNormalized(this);
+  next();
+});
+
+// Mongoose Hook 2: Tự chuẩn hóa skills[] và cập nhật search_normalized khi dùng findOneAndUpdate
+resumeSchema.pre('findOneAndUpdate', async function (next) {
+  const update = this.getUpdate() as UpdateQuery<IResumeDocument> | null;
+  if (!update || Array.isArray(update)) {
+    next();
+    return;
+  }
+
+  const setObj = (update.$set ?? {}) as Record<string, unknown>;
+  const rawSkills = setObj.skills ?? update.skills;
+  if (Array.isArray(rawSkills)) {
+    const cleaned = normalizeSkills(rawSkills as string[]);
+    if (update.$set && 'skills' in update.$set) {
+      setObj.skills = cleaned;
+    } else {
+      update.skills = cleaned;
+    }
+  }
+
+  const relevantKeys = ['title', 'summary', 'skills', 'experiences', 'educations'];
+  const touchesSearchFields = relevantKeys.some((k) => k in update || k in setObj);
+
+  if (touchesSearchFields) {
+    const existing = await this.model.findOne(this.getQuery()).lean<IResume | null>();
+    if (existing) {
+      update.$set = {
+        ...setObj,
+        search_normalized: buildResumeSearchNormalized({
+          title: (setObj.title ?? update.title ?? existing.title) as string,
+          summary: (setObj.summary ?? update.summary ?? existing.summary) as string,
+          skills: (setObj.skills ?? update.skills ?? existing.skills) as string[],
+          experiences: (setObj.experiences ??
+            update.experiences ??
+            existing.experiences) as IResumeExperience[],
+          educations: (setObj.educations ??
+            update.educations ??
+            existing.educations) as IResumeEducation[],
+        }),
+      };
+      this.setUpdate(update);
+    }
+  }
+
+  next();
+});
 
 export const ResumeModel: Model<IResumeDocument> = model<IResumeDocument>('Resume', resumeSchema);

@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { AppError } from '../../utils/app-error';
-import { ListJobsQuery } from './job.schema';
+import { ListJobsQuery, SearchJobsQuery } from './job.schema';
 import * as jobService from './job.service';
 
 export async function createJob(
@@ -33,6 +33,29 @@ export async function listJobs(
     res.status(200).json({
       success: true,
       data: result.items,
+      pagination: result.pagination,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function searchJobs(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const result = await jobService.searchJobs(req.query as unknown as SearchJobsQuery);
+    res.status(200).json({
+      success: true,
+      data: {
+        results: result.results,
+        by_city: result.by_city,
+        by_work_mode: result.by_work_mode,
+        by_salary_bucket: result.by_salary_bucket,
+        by_skills: result.by_skills,
+      },
       pagination: result.pagination,
     });
   } catch (err) {

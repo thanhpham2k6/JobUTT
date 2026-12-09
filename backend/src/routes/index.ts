@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { healthCheck } from '../controllers/health.controller';
+import analyticsRoutes from '../modules/analytics/analytics.route';
 import applicationRoutes from '../modules/applications/application.route';
 import authRoutes from '../modules/auth/auth.route';
 import companyRoutes from '../modules/companies/company.route';
@@ -19,5 +20,6 @@ router.use('/jobs', jobRoutes);
 router.use('/resumes', resumeRoutes);
 router.use('/saved-jobs', savedJobRoutes);
 router.use('/applications', applicationRoutes);
+router.use('/analytics', analyticsRoutes);
 
 export default router;
