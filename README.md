@@ -151,10 +151,10 @@ JobUTT/
 | 1 | Khởi tạo kho mã nguồn, tài liệu quản trị, quy tắc Git, phân công | Repo GitHub, `README.md`, `CONTRIBUTING.md`, `docs/PHAN_CONG.md` | ✅ **Hoàn thành** |
 | 2 | Sơ đồ Use Case 6 bước; sơ đồ Document Schema 7 Collection; JSON mẫu chuẩn; Docker MongoDB 7.0 `rs0` + 2 DB user | `docs/diagrams/`, `docs/schemas-sample.json`, `docker/`, `rs.status()` PRIMARY | ✅ **Hoàn thành** |
 | 3 | Khung Backend Express + TS; `migrate-mongo`; `$jsonSchema` strict; Unique/Partial Unique Index | Backend chạy được `/api/health`, migration v1 chạy được trên `rs0` | ✅ **Hoàn thành** |
-| 4 | Auth JWT & RBAC 2 lớp; API CRUD (`users`, `companies`, `jobs`, `resumes`, `saved_jobs`, danh sách `applications`); Swagger UI & Postman | API CRUD + cô lập doanh nghiệp (`403`), `/api/docs`, `JobUTT.postman_collection.json` | ✅ **Hoàn thành** |
-| 5 | API CRUD đợt 2 (`resumes`, `saved_jobs`, `applications`); 3 luồng ACID Transaction | Luồng Ứng tuyển → Phỏng vấn → `HIRED` | 🗓️ Kế hoạch |
-| 6 | Seeding 100K–500K bản ghi (Batch Insert); Faceted Search `$facet`; 2 Views thống kê | Script seed, API tìm kiếm & thống kê | 🗓️ Kế hoạch |
-| 7 | 3 nhóm Index; benchmark `explain()` 500K bản ghi; Stress Test `Promise.all()` | Bảng so sánh hiệu năng trước/sau Index | 🗓️ Kế hoạch |
+| 4 | Auth JWT & RBAC 2 lớp; đủ 7 nhóm API CRUD (`auth`, `users`, `companies`, `jobs`, `resumes`, `saved-jobs`, `applications`); Swagger UI & Postman v2.1 | API CRUD + cô lập doanh nghiệp (`403`), `/api/docs`, `JobUTT.postman_collection.json` | ✅ **Hoàn thành** |
+| 5 | Migration v2 (2 Read-only Views `v_recruitment_funnel`, `v_hot_skills_stats` + `jobutt_report_ro` cho `/api/analytics`); Faceted Search (`GET /api/jobs/search` dùng `$facet`); Mongoose Hooks (chuẩn hóa `search_normalized`/`skills[]`, đồng bộ `company_snapshot` bằng `updateMany()`) | Migration v2, API `$facet`, `/api/analytics` (RO) & Hooks đồng bộ snapshot | 🗓️ Kế hoạch |
+| 6 | Module `interviews` và 3 luồng Multi-Document ACID Transaction (`session.withTransaction()` trên `rs0`: Ứng tuyển → Phỏng vấn → `HIRED`) kèm kiểm thử đồng thời (Concurrency/Rollback) | Luồng 6 bước ACID end-to-end, kiểm chứng Concurrency & Rollback | 🗓️ Kế hoạch |
+| 7 | Seeding 100K–500K bản ghi (`@faker-js/faker`, Batch Insert); 3 nhóm Index; benchmark `explain()` 500K bản ghi; Stress Test `Promise.all()` | Script seed 500K, bảng so sánh hiệu năng trước/sau Index | 🗓️ Kế hoạch |
 | 8 | Giao diện React + Vite + Tailwind; Swagger/Postman hoàn chỉnh; backup/restore | Web demo, bộ Postman Collection, script backup | 🗓️ Kế hoạch |
 | 9 | Kiểm thử Jest + Supertest; tích hợp & sửa lỗi; chụp ảnh nghiệm thu | Báo cáo test, Phụ lục A–C | 🗓️ Kế hoạch |
 | 10 | Hoàn thiện báo cáo, slide, tổng duyệt demo, bảo vệ | Báo cáo cuối kỳ, slide, video/demo | 🗓️ Kế hoạch |
