@@ -14,7 +14,11 @@
     "migrate:up": "migrate-mongo up",
     "migrate:down": "migrate-mongo down",
     "migrate:status": "migrate-mongo status",
-    "seed:admin": "tsx src/scripts/seed-admin.ts"
+    "seed:admin": "tsx src/scripts/seed-admin.ts",
+    "seed:scale": "tsx src/scripts/seed-scale.ts",
+    "seed:clear": "tsx src/scripts/seed-scale.ts --clear",
+    "benchmark:explain": "tsx src/scripts/benchmark-explain.ts",
+    "test:stress": "tsx src/scripts/stress-test.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -29,6 +33,7 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@faker-js/faker": "^10.6.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",

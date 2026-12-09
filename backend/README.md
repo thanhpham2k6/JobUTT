@@ -74,6 +74,18 @@ npm run migrate:down
 
 # Khởi tạo tài khoản ADMIN mặc định (admin@jobutt.edu.vn / Admin@123456)
 npm run seed:admin
+
+# Seeding dữ liệu quy mô lớn (~191,000 bản ghi bằng Batch Insert, giữ nguyên ADMIN)
+npm run seed:scale
+
+# Dọn sạch dữ liệu seed (giữ nguyên tài khoản ADMIN)
+npm run seed:clear
+
+# Chạy Benchmark .explain("executionStats") Trước/Sau đánh Index
+npm run benchmark:explain
+
+# Chạy Stress Test đồng thời Promise.all() (3 luồng ACID + $facet trên 40K jobs)
+npm run test:stress
 ```
 
 ## 5. Kiểm tra kiểu, Build & Khởi chạy Server

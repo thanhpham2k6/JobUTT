@@ -6,6 +6,37 @@ import { AuthUser } from '../../types/express';
 import { AppError } from '../../utils/app-error';
 import { escapeRegex, normalizeVietnamese } from '../../utils/normalize';
 import { buildPaginationMeta } from '../../utils/pagination';
+
+// Các từ chức danh/giới từ tiếng Việt có tần suất rất cao trên toàn tập tin tuyển dụng.
+// Khi truy vấn nhiều từ, chỉ đưa các từ khóa đặc trưng vào $text để tránh TEXT_OR quét diện rộng,
+// đồng thời vẫn kiểm tra đủ mọi token trên tập ứng viên nhỏ đã được Text Index thu gọn.
+const VN_COMMON_TITLE_STOPWORDS = new Set([
+  'ky',
+  'su',
+  'lap',
+  'trinh',
+  'vien',
+  'chuyen',
+  'nhan',
+  'quan',
+  'tri',
+  'he',
+  'thong',
+  'phan',
+  'mem',
+  'du',
+  'lieu',
+  'cong',
+  'ty',
+  'va',
+  'tai',
+  'cho',
+  'cua',
+  'co',
+  'so',
+  'tuyen',
+  'dung',
+]);
 import {
   CreateJobInput,
   ListJobsQuery,
@@ -103,27 +134,63 @@ export async function listJobs(query: ListJobsQuery) {
   };
 }
 
-export async function searchJobs(query: SearchJobsQuery) {
-  const matchConditions: Record<string, unknown>[] = [{ status: query.status }];
+export interface BuildSearchPipelineOptions {
+  useTextIndex?: boolean;
+}
+
+export function buildSearchJobsPipeline(
+  query: SearchJobsQuery,
+  options: BuildSearchPipelineOptions = {}
+): PipelineStage[] {
+  const useTextIndex = options.useTextIndex ?? true;
+  const matchStage: Record<string, unknown> = {
+    status: query.status,
+  };
+  const extraAnd: Record<string, unknown>[] = [];
 
   if (query.q) {
     const normalizedQuery = normalizeVietnamese(query.q);
-    const tokens = normalizedQuery.split(' ').filter(Boolean);
-    for (const token of tokens) {
-      matchConditions.push({
-        search_normalized: { $regex: escapeRegex(token), $options: 'i' },
-      });
+    const tokens = normalizedQuery
+      .split(' ')
+      .map((t) => t.replace(/"/g, '').trim())
+      .filter(Boolean);
+
+    if (tokens.length > 0) {
+      if (useTextIndex) {
+        const selective = tokens.filter((t) => !VN_COMMON_TITLE_STOPWORDS.has(t));
+        const textProbeTokens = selective.length > 0 ? selective : tokens;
+        // Tận dụng trực tiếp Text Index idx_jobs_text_search (TEXT_MATCH / IXSCAN)
+        matchStage.$text = {
+          $search: textProbeTokens.map((t) => `"${t}"`).join(' '),
+        };
+        // Xác minh đủ mọi token (kể cả từ chức danh đã bỏ khỏi probe) trên tập ứng viên nhỏ
+        if (tokens.length > textProbeTokens.length) {
+          for (const token of tokens) {
+            if (!textProbeTokens.includes(token)) {
+              extraAnd.push({
+                search_normalized: { $regex: escapeRegex(token) },
+              });
+            }
+          }
+        }
+      } else {
+        for (const token of tokens) {
+          extraAnd.push({
+            search_normalized: { $regex: escapeRegex(token), $options: 'i' },
+          });
+        }
+      }
     }
   }
 
   if (query.city) {
-    matchConditions.push({
-      'location.city': { $regex: `^${escapeRegex(query.city)}$`, $options: 'i' },
-    });
+    matchStage['location.city'] = useTextIndex
+      ? query.city.trim()
+      : { $regex: `^${escapeRegex(query.city.trim())}$`, $options: 'i' };
   }
 
   if (query.work_mode) {
-    matchConditions.push({ work_mode: query.work_mode });
+    matchStage.work_mode = query.work_mode;
   }
 
   if (query.skill) {
@@ -131,29 +198,32 @@ export async function searchJobs(query: SearchJobsQuery) {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    if (skillTokens.length > 0) {
-      matchConditions.push({
-        skills: {
-          $all: skillTokens.map((s) => new RegExp(`^${escapeRegex(s)}$`, 'i')),
-        },
-      });
+    if (skillTokens.length === 1) {
+      matchStage.skills = useTextIndex
+        ? skillTokens[0]
+        : { $regex: `^${escapeRegex(skillTokens[0])}$`, $options: 'i' };
+    } else if (skillTokens.length > 1) {
+      matchStage.skills = useTextIndex
+        ? { $all: skillTokens }
+        : { $all: skillTokens.map((s) => new RegExp(`^${escapeRegex(s)}$`, 'i')) };
     }
   }
 
   if (query.salary_min !== undefined) {
-    matchConditions.push({ 'salary_range.max': { $gte: query.salary_min } });
+    matchStage['salary_range.max'] = { $gte: query.salary_min };
   }
 
   if (query.salary_max !== undefined) {
-    matchConditions.push({ 'salary_range.min': { $lte: query.salary_max } });
+    matchStage['salary_range.min'] = { $lte: query.salary_max };
   }
 
-  const matchStage: Record<string, unknown> =
-    matchConditions.length === 1 ? matchConditions[0] : { $and: matchConditions };
+  if (extraAnd.length > 0) {
+    matchStage.$and = extraAnd;
+  }
 
   const skip = (query.page - 1) * query.limit;
 
-  const pipeline: PipelineStage[] = [
+  return [
     // Bước 1: Đặt $match ở ngay đầu pipeline để tận dụng Index & thu gọn tập dữ liệu trước khi $facet
     { $match: matchStage },
     // Bước 2: $facet trả về đồng thời 5 nhánh thống kê + kết quả phân trang trong 1 truy vấn
@@ -192,6 +262,10 @@ export async function searchJobs(query: SearchJobsQuery) {
       },
     },
   ];
+}
+
+export async function searchJobs(query: SearchJobsQuery) {
+  const pipeline = buildSearchJobsPipeline(query);
 
   const [facetDoc] = await JobModel.aggregate<JobSearchFacetResult>(pipeline);
   const total = facetDoc?.total_count?.[0]?.total ?? 0;
