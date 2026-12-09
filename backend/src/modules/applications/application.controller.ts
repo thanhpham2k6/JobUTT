@@ -3,6 +3,52 @@ import { AppError } from '../../utils/app-error';
 import { ListApplicationsQuery } from './application.schema';
 import * as applicationService from './application.service';
 
+export async function applyToJob(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.user) {
+      throw new AppError('Chưa xác thực người dùng', 401, 'UNAUTHORIZED');
+    }
+    const result = await applicationService.applyToJob(req.body, req.user);
+    res.status(201).json({
+      success: true,
+      message: 'Nộp đơn ứng tuyển thành công (ACID Transaction)',
+      data: result,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function hireApplication(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.user) {
+      throw new AppError('Chưa xác thực người dùng', 401, 'UNAUTHORIZED');
+    }
+    const result = await applicationService.hireApplication(
+      req.params.id,
+      req.body ?? {},
+      req.user
+    );
+    res.status(200).json({
+      success: true,
+      message: result.auto_closed
+        ? 'Chốt trúng tuyển HIRED thành công — tin tuyển dụng đã tự động đóng (CLOSED)'
+        : 'Chốt trúng tuyển HIRED thành công',
+      data: result,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function listApplications(
   req: Request,
   res: Response,

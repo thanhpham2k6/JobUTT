@@ -25,7 +25,9 @@ tags:
   - name: Saved Jobs
     description: Lưu và bỏ lưu tin tuyển dụng quan tâm
   - name: Applications
-    description: Xem danh sách và chi tiết đơn ứng tuyển có cô lập theo vai trò & doanh nghiệp
+    description: Nộp đơn ứng tuyển (ACID), xem danh sách/chi tiết có cô lập và chốt HIRED tự đóng tin (ACID)
+  - name: Interviews
+    description: Đặt lịch phỏng vấn chống trùng ca bằng 2 Partial Unique Index (ACID) và hủy/hoàn tất lịch
   - name: Analytics
     description: Thống kê phễu tuyển dụng & top kỹ năng đọc từ 2 Read-only Views qua tài khoản jobutt_report_ro (RBAC Lớp 2)
 
@@ -347,6 +349,61 @@ components:
         job_id:
           type: string
           example: 665200000000000000000001
+    ApplyJobRequest:
+      type: object
+      required: [job_id, resume_id]
+      properties:
+        job_id:
+          type: string
+          example: 665200000000000000000001
+        resume_id:
+          type: string
+          example: 665300000000000000000001
+        cover_letter:
+          type: string
+          example: Kính gửi Quý công ty, em rất mong muốn ứng tuyển vị trí Backend Node.js.
+    CreateInterviewRequest:
+      type: object
+      required: [application_id, interview_date, time_slot, mode]
+      properties:
+        application_id:
+          type: string
+          example: 665400000000000000000001
+        interviewer_id:
+          type: string
+          description: Tùy chọn — mặc định lấy ID của HR đang đăng nhập
+        interview_date:
+          type: string
+          format: date-time
+          example: '2026-12-15T00:00:00.000Z'
+        time_slot:
+          type: string
+          example: 09:00-10:00
+        mode:
+          type: string
+          enum: [ONLINE, OFFLINE]
+          example: ONLINE
+        location_or_link:
+          type: string
+          example: https://meet.google.com/utt-job-123
+        notes:
+          type: string
+          example: Phỏng vấn kỹ thuật vòng 1 MongoDB & TypeScript.
+    UpdateInterviewStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [COMPLETED, CANCELLED]
+          example: CANCELLED
+        result:
+          type: string
+          enum: [PENDING, PASS, FAIL]
+          example: PASS
+        notes:
+          type: string
+          example: Ứng viên đổi lịch / Đạt yêu cầu kỹ thuật.
 
 paths:
   /health:
@@ -927,6 +984,31 @@ paths:
           $ref: '#/components/responses/NotFound'
 
   /applications:
+    post:
+      tags: [Applications]
+      summary: Nộp đơn ứng tuyển CV (ACID Transaction — Luồng 1)
+      description: Kiểm tra CV chính chủ, job OPEN còn hạn, tăng nguyên tử applied_count < max_applications và chèn đơn; rollback toàn bộ nếu trùng (E11000) hoặc hết suất (409).
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplyJobRequest'
+      responses:
+        '201':
+          description: Nộp đơn thành công và tăng applied_count
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
     get:
       tags: [Applications]
       summary: Danh sách đơn ứng tuyển (cô lập theo CANDIDATE / HR / ADMIN)
@@ -963,6 +1045,125 @@ paths:
       responses:
         '200':
           description: Thành công
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /applications/{id}/hire:
+    patch:
+      tags: [Applications]
+      summary: Chốt trúng tuyển HIRED & tự đóng tin khi đủ hiring_quota (ACID Transaction — Luồng 3)
+      description: Cập nhật đơn sang HIRED + status_history[], tăng nguyên tử hired_count < hiring_quota và tự chuyển jobs.status = CLOSED khi đủ chỉ tiêu. Vượt quota rollback toàn bộ trả 409.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                  example: Chốt tuyển dụng sau phỏng vấn kỹ thuật đạt yêu cầu
+      responses:
+        '200':
+          description: Chốt HIRED thành công (kèm cờ auto_closed nếu tin đã tự chuyển CLOSED)
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /interviews:
+    post:
+      tags: [Interviews]
+      summary: Đặt lịch phỏng vấn chống trùng ca (ACID Transaction — Luồng 2)
+      description: Chèn lịch SCHEDULED (2 Partial Unique Index chặn trùng HR & ứng viên) và chuyển applications.status = INTERVIEW + status_history[] trong 1 transaction; trùng ca (E11000) rollback sạch và trả 409.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInterviewRequest'
+      responses:
+        '201':
+          description: Đặt lịch thành công
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags: [Interviews]
+      summary: Danh sách lịch phỏng vấn (CANDIDATE chỉ xem mình, HR xem công ty mình, ADMIN xem tất cả)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: company_id
+          in: query
+          schema:
+            type: string
+        - name: job_id
+          in: query
+          schema:
+            type: string
+        - name: application_id
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [SCHEDULED, COMPLETED, CANCELLED]
+      responses:
+        '200':
+          description: Thành công
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /interviews/{id}/status:
+    patch:
+      tags: [Interviews]
+      summary: Chuyển trạng thái lịch phỏng vấn sang COMPLETED hoặc CANCELLED (HR công ty / ADMIN)
+      description: Khi hủy sang CANCELLED, 2 Partial Unique Index (status = SCHEDULED) tự động giải phóng khung giờ cho phép đặt lại.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateInterviewStatusRequest'
+      responses:
+        '200':
+          description: Cập nhật trạng thái thành công
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

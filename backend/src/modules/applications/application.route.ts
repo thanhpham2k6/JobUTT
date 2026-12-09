@@ -1,11 +1,23 @@
 import { Router } from 'express';
-import { authenticate } from '../../middlewares/auth.middleware';
+import { authenticate, authorizeRoles } from '../../middlewares/auth.middleware';
 import { validate } from '../../middlewares/validate.middleware';
 import { idParamSchema } from '../../utils/pagination';
 import * as applicationController from './application.controller';
-import { listApplicationsQuerySchema } from './application.schema';
+import {
+  applyJobBodySchema,
+  hireApplicationBodySchema,
+  listApplicationsQuerySchema,
+} from './application.schema';
 
 const router = Router();
+
+router.post(
+  '/',
+  authenticate,
+  authorizeRoles('CANDIDATE'),
+  validate({ body: applyJobBodySchema }),
+  applicationController.applyToJob
+);
 
 router.get(
   '/',
@@ -19,6 +31,14 @@ router.get(
   authenticate,
   validate({ params: idParamSchema }),
   applicationController.getApplicationById
+);
+
+router.patch(
+  '/:id/hire',
+  authenticate,
+  authorizeRoles('HR'),
+  validate({ params: idParamSchema, body: hireApplicationBodySchema }),
+  applicationController.hireApplication
 );
 
 export default router;

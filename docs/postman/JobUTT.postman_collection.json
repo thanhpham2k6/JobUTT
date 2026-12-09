@@ -15,6 +15,7 @@
     { "key": "jobAId", "value": "", "type": "string" },
     { "key": "resumeId", "value": "", "type": "string" },
     { "key": "applicationId", "value": "", "type": "string" },
+    { "key": "interviewId", "value": "", "type": "string" },
     { "key": "targetUserId", "value": "", "type": "string" }
   ],
   "item": [
@@ -518,6 +519,35 @@
       "name": "Applications",
       "item": [
         {
+          "name": "Apply Job — ACID Transaction (CANDIDATE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (pm.response.code === 201 && json.data && json.data.application) {",
+                  "  pm.collectionVariables.set('applicationId', json.data.application._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{candidateToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"{{jobAId}}\",\n  \"resume_id\": \"{{resumeId}}\",\n  \"cover_letter\": \"Em xin ứng tuyển vị trí Backend Node.js.\"\n}"
+            },
+            "url": "{{baseUrl}}/applications"
+          }
+        },
+        {
           "name": "List Applications (Scoped by Role)",
           "request": {
             "method": "GET",
@@ -531,6 +561,78 @@
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
             "url": "{{baseUrl}}/applications/{{applicationId}}"
+          }
+        },
+        {
+          "name": "Hire Application — ACID Transaction (HR A)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Chốt trúng tuyển HIRED sau vòng phỏng vấn kỹ thuật\"\n}"
+            },
+            "url": "{{baseUrl}}/applications/{{applicationId}}/hire"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Interviews",
+      "item": [
+        {
+          "name": "Schedule Interview — ACID Transaction (HR A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (pm.response.code === 201 && json.data && json.data.interview) {",
+                  "  pm.collectionVariables.set('interviewId', json.data.interview._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"application_id\": \"{{applicationId}}\",\n  \"interview_date\": \"2026-12-20T00:00:00.000Z\",\n  \"time_slot\": \"09:00-10:00\",\n  \"mode\": \"ONLINE\",\n  \"location_or_link\": \"https://meet.google.com/utt-w6\",\n  \"notes\": \"Phỏng vấn kỹ thuật vòng 1\"\n}"
+            },
+            "url": "{{baseUrl}}/interviews"
+          }
+        },
+        {
+          "name": "List Interviews (Scoped by Role)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
+            "url": "{{baseUrl}}/interviews?page=1&limit=10"
+          }
+        },
+        {
+          "name": "Update Interview Status — CANCELLED / COMPLETED (HR A)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\",\n  \"notes\": \"Hủy ca để giải phóng khung giờ\"\n}"
+            },
+            "url": "{{baseUrl}}/interviews/{{interviewId}}/status"
           }
         }
       ]
