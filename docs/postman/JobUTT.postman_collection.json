@@ -350,6 +350,14 @@
           }
         },
         {
+          "name": "Search Jobs — Faceted Search ($facet)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/jobs/search?q=lap trinh vien&page=1&limit=10"
+          }
+        },
+        {
           "name": "Get Job Detail (Public)",
           "request": {
             "method": "GET",
@@ -523,6 +531,27 @@
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
             "url": "{{baseUrl}}/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Analytics",
+      "item": [
+        {
+          "name": "Recruitment Funnel (HR/ADMIN — v_recruitment_funnel)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
+            "url": "{{baseUrl}}/analytics/recruitment-funnel?page=1&limit=10"
+          }
+        },
+        {
+          "name": "Hot Skills Stats (Public — v_hot_skills_stats)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/analytics/hot-skills?limit=15"
           }
         }
       ]

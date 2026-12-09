@@ -1,7 +1,7 @@
 # Bảng phân công & Kế hoạch triển khai — JobUTT (Nhóm 1)
 
 > Đồ án Cơ sở dữ liệu — Đề tài 3: **Hệ thống Tuyển dụng và Tìm việc làm trực tuyến**
-> Cập nhật lần cuối: Tuần 4
+> Cập nhật lần cuối: Tuần 5
 
 ---
 
@@ -24,7 +24,7 @@
 | **2** | Sơ đồ Use Case 6 bước (3 tác nhân `CANDIDATE`/`HR`/`ADMIN`); sơ đồ Document Schema 7 Collection (Embedding vs. Referencing); JSON mẫu chuẩn; Docker Compose MongoDB 7.0 `rs0` + 2 tài khoản kỹ thuật (`jobutt_app_rw`, `jobutt_report_ro`) | Thanh, Thắng | `docs/diagrams/use-case.md`, `docs/diagrams/schema-7-collections.md`, `docs/schemas-sample.json`, `docker/`, `rs.status()` PRIMARY | ✅ **Hoàn thành** |
 | **3** | Khung Backend Express + TS (kết nối DB, `/api/health`); cài `migrate-mongo`; `$jsonSchema` strict; Unique/Partial Unique Index theo sơ đồ Tuần 2 | Thanh, Thắng, Trọng | `.nvmrc`, `backend/` (7 Mongoose Models, Zod, Error Middleware), `migrations/` (`up/down` pass trên `rs0`) | ✅ **Hoàn thành** |
 | **4** | Xác thực JWT & RBAC 2 lớp (cô lập doanh nghiệp `403`); đủ 7 nhóm API CRUD (`auth`, `users`, `companies`, `jobs`, `resumes`, `saved-jobs`, `applications`); Swagger UI (`/api/docs`) & Postman Collection v2.1 | Thanh, Lương, Doanh | `backend/src/modules/`, `backend/docs/openapi.yaml`, `docs/postman/JobUTT.postman_collection.json` | ✅ **Hoàn thành** |
-| **5** | Migration v2 (2 Read-only Views `v_recruitment_funnel`, `v_hot_skills_stats` + kết nối `jobutt_report_ro` cho `/api/analytics`); Faceted Search (`GET /api/jobs/search` dùng `$facet`); Mongoose Hooks (chuẩn hóa `search_normalized`/`skills[]`, đồng bộ `company_snapshot` bằng `updateMany()`) | Thắng, Trọng | Migration v2, API `$facet`, `/api/analytics` (RO), Hooks đồng bộ `company_snapshot` | 🗓️ Kế hoạch |
+| **5** | Migration v2 (2 Read-only Views `v_recruitment_funnel`, `v_hot_skills_stats` + kết nối `jobutt_report_ro` cho `/api/analytics`); Faceted Search (`GET /api/jobs/search` dùng `$facet`); Mongoose Hooks (chuẩn hóa `search_normalized`/`skills[]`, đồng bộ `company_snapshot` bằng `updateMany()`) | Thắng, Trọng | Migration v2 (2 Views RO), `jobutt_report_ro` + `/api/analytics`, Hooks đồng bộ `company_snapshot` & `$facet` | ✅ **Hoàn thành** |
 | **6** | Module `interviews` và 3 luồng Multi-Document ACID Transaction (`session.withTransaction()` trên `rs0`: Ứng tuyển → Đặt lịch phỏng vấn → Chốt `HIRED`) kèm kiểm thử đồng thời (Concurrency/Rollback) | Trọng, Thanh | Service Transaction + `interviews`, kiểm thử Concurrency & ảnh rollback transaction | 🗓️ Kế hoạch |
 | **7** | Seeding 100K – 500K bản ghi (`@faker-js/faker`, Batch Insert); 3 nhóm Index; benchmark `explain("executionStats")` trên 500K bản ghi; Stress Test `Promise.all()` | Lương, Trọng | Script seed + thời gian chạy, bảng so sánh COLLSCAN → IXSCAN, kết quả stress test | 🗓️ Kế hoạch |
 | **8** | Giao diện React + Vite + Tailwind; hoàn thiện Swagger & Postman; backup/restore | Doanh, Lương | Web demo, Postman Collection, script `mongodump`/`mongorestore` | 🗓️ Kế hoạch |

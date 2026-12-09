@@ -26,6 +26,8 @@ tags:
     description: Lưu và bỏ lưu tin tuyển dụng quan tâm
   - name: Applications
     description: Xem danh sách và chi tiết đơn ứng tuyển có cô lập theo vai trò & doanh nghiệp
+  - name: Analytics
+    description: Thống kê phễu tuyển dụng & top kỹ năng đọc từ 2 Read-only Views qua tài khoản jobutt_report_ro (RBAC Lớp 2)
 
 components:
   securitySchemes:
@@ -359,6 +361,7 @@ paths:
               example:
                 status: ok
                 database: connected
+                reportDatabase: connected
                 replicaSet: rs0
 
   /auth/register:
@@ -645,6 +648,59 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /jobs/search:
+    get:
+      tags: [Jobs]
+      summary: Tìm kiếm tiếng Việt & lọc đa tiêu chí Faceted Search ($facet 5 nhánh)
+      parameters:
+        - name: q
+          in: query
+          description: Từ khóa tiếng Việt có dấu hoặc không dấu (khớp search_normalized)
+          schema:
+            type: string
+            example: lap trinh vien ha noi
+        - name: city
+          in: query
+          schema:
+            type: string
+            example: Hà Nội
+        - name: work_mode
+          in: query
+          schema:
+            type: string
+            enum: [ONSITE, HYBRID, REMOTE]
+        - name: skill
+          in: query
+          description: Một kỹ năng hoặc danh sách phân cách bằng dấu phẩy (vd Node.js,MongoDB)
+          schema:
+            type: string
+            example: Node.js
+        - name: salary_min
+          in: query
+          schema:
+            type: number
+            minimum: 0
+            example: 15000000
+        - name: salary_max
+          in: query
+          schema:
+            type: number
+            minimum: 0
+            example: 40000000
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [DRAFT, OPEN, CLOSED, EXPIRED]
+            default: OPEN
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Trả về đồng thời results (items + total), by_city, by_work_mode, by_salary_bucket và by_skills trong 1 truy vấn $facet
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
   /jobs/{id}:
     get:
       tags: [Jobs]
@@ -913,3 +969,47 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /analytics/recruitment-funnel:
+    get:
+      tags: [Analytics]
+      summary: Báo cáo phễu tuyển dụng đọc từ View v_recruitment_funnel (jobutt_report_ro)
+      description: HR chỉ xem thống kê công ty mình; ADMIN xem toàn hệ thống và lọc thêm theo company_id.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: company_id
+          in: query
+          schema:
+            type: string
+        - name: job_id
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công — tổng đơn, phân bố theo trạng thái, số lịch phỏng vấn & tỷ lệ chuyển đổi (%)
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /analytics/hot-skills:
+    get:
+      tags: [Analytics]
+      summary: Top kỹ năng săn đón & mức lương trung bình đọc từ View v_hot_skills_stats (jobutt_report_ro)
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Thành công — danh sách kỹ năng đã chuẩn hóa, số lượng tin OPEN & lương trung bình
+        '400':
+          $ref: '#/components/responses/BadRequest'
