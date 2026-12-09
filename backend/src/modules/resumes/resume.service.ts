@@ -1,31 +1,13 @@
 import { Types } from 'mongoose';
-import { IResumeEducation, IResumeExperience, ResumeModel } from '../../models/resume.model';
+import { ResumeModel } from '../../models/resume.model';
 import { AuthUser } from '../../types/express';
 import { AppError } from '../../utils/app-error';
-import { normalizeVietnamese } from '../../utils/normalize';
 import { buildPaginationMeta } from '../../utils/pagination';
 import {
   CreateResumeInput,
   ListMyResumesQuery,
   UpdateResumeInput,
 } from './resume.schema';
-
-function buildResumeSearchNormalized(params: {
-  title: string;
-  summary: string;
-  skills: string[];
-  experiences: IResumeExperience[];
-  educations: IResumeEducation[];
-}): string {
-  const parts = [
-    params.title,
-    params.summary,
-    ...params.skills,
-    ...params.experiences.flatMap((e) => [e.company, e.position]),
-    ...params.educations.flatMap((e) => [e.school, e.major]),
-  ];
-  return normalizeVietnamese(parts.filter(Boolean).join(' '));
-}
 
 export async function createResume(input: CreateResumeInput, requester: AuthUser) {
   const candidateObjectId = new Types.ObjectId(requester.id);
@@ -37,19 +19,11 @@ export async function createResume(input: CreateResumeInput, requester: AuthUser
     );
   }
 
-  const searchNormalized = buildResumeSearchNormalized({
-    title: input.title,
-    summary: input.summary,
-    skills: input.skills,
-    experiences: input.experiences,
-    educations: input.educations,
-  });
-
+  // Mongoose pre('save') hook trên ResumeModel tự chuẩn hóa skills[] & sinh search_normalized
   const created = await ResumeModel.create({
     candidate_id: candidateObjectId,
     title: input.title,
     summary: input.summary,
-    search_normalized: searchNormalized,
     skills: input.skills,
     experiences: input.experiences,
     educations: input.educations,
@@ -130,14 +104,7 @@ export async function updateResume(
   if (input.educations !== undefined) resume.educations = input.educations;
   if (input.is_default !== undefined) resume.is_default = input.is_default;
 
-  resume.search_normalized = buildResumeSearchNormalized({
-    title: resume.title,
-    summary: resume.summary,
-    skills: resume.skills,
-    experiences: resume.experiences,
-    educations: resume.educations,
-  });
-
+  // Mongoose pre('save') hook tự chuẩn hóa skills[] & cập nhật lại search_normalized
   await resume.save();
   return resume;
 }

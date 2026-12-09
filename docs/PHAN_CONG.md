@@ -1,7 +1,7 @@
 # Bảng phân công & Kế hoạch triển khai — JobUTT (Nhóm 1)
 
 > Đồ án Cơ sở dữ liệu — Đề tài 3: **Hệ thống Tuyển dụng và Tìm việc làm trực tuyến**
-> Cập nhật lần cuối: Tuần 4
+> Cập nhật lần cuối: Tuần 7
 
 ---
 
@@ -11,8 +11,8 @@
 | :---: | --- | --- | --- | --- | :---: |
 | 1 | **Phạm Văn Thanh** | Nhóm trưởng · Kiến trúc sư | • Thiết kế kiến trúc tổng thể hệ thống<br>• Hạ tầng CSDL: Docker Compose MongoDB 7.0 Replica Set `rs0`<br>• Khung Backend Express + TypeScript (cấu trúc thư mục, kết nối DB, xử lý lỗi)<br>• GitHub workflow: bảo vệ nhánh, review & merge PR<br>• RBAC 2 lớp (tầng API middleware + tầng dữ liệu/MongoDB role)<br>• Kiểm thử Jest + Supertest<br>• Tổng hợp báo cáo & slide | `docker/docker-compose.yml`, khung `backend/`, middleware RBAC, bộ test, báo cáo, slide | **23%** |
 | 2 | **Bùi Văn Thắng** | Thiết kế CSDL | • Sơ đồ 7 Collection (quyết định Embedding / Referencing)<br>• Quản lý phiên bản lược đồ bằng `migrate-mongo`<br>• `$jsonSchema` với `validationLevel: strict`<br>• Unique Index & Partial Unique Index<br>• Faceted Search (`$facet`) cho tìm & lọc việc làm<br>• 2 Views thống kê | `docs/diagrams/`, thư mục migrations, pipeline `$facet`, 2 Views | **22%** |
-| 3 | **Nguyễn Hữu Trọng** | Toàn vẹn & Hiệu năng | • 3 luồng Multi-document ACID Transaction (Ứng tuyển, Đặt lịch phỏng vấn, Chốt `HIRED`)<br>• Mongoose Hooks: chuẩn hóa tiếng Việt không dấu, đồng bộ `company_snapshot`<br>• Thiết kế 3 nhóm Index<br>• Benchmark `explain()` trên 500K bản ghi<br>• Stress Test đồng thời bằng `Promise.all()` | Service transaction, hooks, migration index, báo cáo benchmark | **22%** |
-| 4 | **Nguyễn Quang Lương** | Backend API · Dữ liệu | • API CRUD: `users`, `companies`, `resumes`, `saved_jobs`<br>• Script seeding 100K – 500K bản ghi bằng `@faker-js/faker` (Batch Insert)<br>• Sao lưu / phục hồi bằng `mongodump` / `mongorestore` | Router/Controller 4 collection, script seed, script backup/restore | **16.5%** |
+| 3 | **Nguyễn Hữu Trọng** | Toàn vẹn & Hiệu năng | • 3 luồng Multi-document ACID Transaction (Ứng tuyển, Đặt lịch phỏng vấn, Chốt `HIRED`)<br>• Mongoose Hooks: chuẩn hóa tiếng Việt không dấu, đồng bộ `company_snapshot`<br>• Thiết kế 3 nhóm Index<br>• Benchmark `explain()` trên 100K–500K bản ghi (thực tế đã seed 191,001 bản ghi)<br>• Stress Test đồng thời bằng `Promise.all()` | Service transaction, hooks, migration index, báo cáo benchmark | **22%** |
+| 4 | **Nguyễn Quang Lương** | Backend API · Dữ liệu | • API CRUD: `users`, `companies`, `resumes`, `saved_jobs`<br>• Script seeding 100K–500K bản ghi (thực tế 191,001 bản ghi) bằng `@faker-js/faker` (Batch Insert)<br>• Sao lưu / phục hồi bằng `mongodump` / `mongorestore` | Router/Controller 4 collection, script seed, script backup/restore | **16.5%** |
 | 5 | **Vũ Quốc Doanh** | Backend API · Frontend | • API CRUD: `jobs`, danh sách `applications`<br>• Tài liệu API Swagger (OpenAPI) & Postman Collection<br>• Giao diện Web minh họa React + Vite + Tailwind CSS + Axios<br>• Phụ lục & kịch bản demo | Router/Controller `jobs`/`applications`, Swagger, Postman, `frontend/`, Phụ lục A–C | **16.5%** |
 | | | | | **Tổng** | **100%** |
 
@@ -23,12 +23,12 @@
 | **1** | Khởi tạo repo GitHub, cấu trúc thư mục, `.gitignore`, `.editorconfig`; README, CONTRIBUTING, mẫu PR; bảng phân công & lộ trình | Thanh (cả nhóm review) | Repo có nhánh `main` + `dev`, commit khởi tạo, tài liệu quản trị | ✅ **Hoàn thành** |
 | **2** | Sơ đồ Use Case 6 bước (3 tác nhân `CANDIDATE`/`HR`/`ADMIN`); sơ đồ Document Schema 7 Collection (Embedding vs. Referencing); JSON mẫu chuẩn; Docker Compose MongoDB 7.0 `rs0` + 2 tài khoản kỹ thuật (`jobutt_app_rw`, `jobutt_report_ro`) | Thanh, Thắng | `docs/diagrams/use-case.md`, `docs/diagrams/schema-7-collections.md`, `docs/schemas-sample.json`, `docker/`, `rs.status()` PRIMARY | ✅ **Hoàn thành** |
 | **3** | Khung Backend Express + TS (kết nối DB, `/api/health`); cài `migrate-mongo`; `$jsonSchema` strict; Unique/Partial Unique Index theo sơ đồ Tuần 2 | Thanh, Thắng, Trọng | `.nvmrc`, `backend/` (7 Mongoose Models, Zod, Error Middleware), `migrations/` (`up/down` pass trên `rs0`) | ✅ **Hoàn thành** |
-| **4** | Xác thực JWT & RBAC 2 lớp (cô lập doanh nghiệp `403`); API CRUD (`auth`, `users`, `companies`, `jobs`, `resumes`, `saved-jobs`, đọc `applications`); Swagger UI (`/api/docs`) & Postman Collection | Thanh, Lương, Doanh | `backend/src/modules/`, `backend/docs/openapi.yaml`, `docs/postman/JobUTT.postman_collection.json` | ✅ **Hoàn thành** |
-| **5** | API CRUD đợt 2 (`resumes`, `saved_jobs`, `applications`); 3 luồng ACID Transaction (Ứng tuyển → Phỏng vấn → `HIRED`) | Lương, Doanh, Trọng | Luồng nghiệp vụ 6 bước chạy end-to-end, ảnh rollback transaction | 🗓️ Kế hoạch |
-| **6** | Seeding 100K – 500K bản ghi (Batch Insert); Faceted Search `$facet`; 2 Views thống kê | Lương, Thắng | Script seed + thời gian chạy, API tìm kiếm & thống kê | 🗓️ Kế hoạch |
-| **7** | 3 nhóm Index; benchmark `explain("executionStats")` trên 500K bản ghi; Stress Test `Promise.all()` | Trọng | Bảng so sánh trước/sau Index (COLLSCAN → IXSCAN), kết quả stress test | 🗓️ Kế hoạch |
-| **8** | Giao diện React + Vite + Tailwind; hoàn thiện Swagger & Postman; backup/restore | Doanh, Lương | Web demo, Postman Collection, script `mongodump`/`mongorestore` | 🗓️ Kế hoạch |
-| **9** | Kiểm thử Jest + Supertest; tích hợp & sửa lỗi; chụp ảnh nghiệm thu | Thanh (cả nhóm) | Báo cáo test/coverage, ảnh trong `docs/screenshots/` (Phụ lục A–C) | 🗓️ Kế hoạch |
+| **4** | Xác thực JWT & RBAC 2 lớp (cô lập doanh nghiệp `403`); đủ 7 nhóm API CRUD (`auth`, `users`, `companies`, `jobs`, `resumes`, `saved-jobs`, `applications`); Swagger UI (`/api/docs`) & Postman Collection v2.1 | Thanh, Lương, Doanh | `backend/src/modules/`, `backend/docs/openapi.yaml`, `docs/postman/JobUTT.postman_collection.json` | ✅ **Hoàn thành** |
+| **5** | Migration v2 (2 Read-only Views `v_recruitment_funnel`, `v_hot_skills_stats` + kết nối `jobutt_report_ro` cho `/api/analytics`); Faceted Search (`GET /api/jobs/search` dùng `$facet`); Mongoose Hooks (chuẩn hóa `search_normalized`/`skills[]`, đồng bộ `company_snapshot` bằng `updateMany()`) | Thắng, Trọng | Migration v2 (2 Views RO), `jobutt_report_ro` + `/api/analytics`, Hooks đồng bộ `company_snapshot` & `$facet` | ✅ **Hoàn thành** |
+| **6** | Module `interviews` và 3 luồng Multi-Document ACID Transaction (`session.withTransaction()` trên `rs0`: Ứng tuyển → Đặt lịch phỏng vấn → Chốt `HIRED`) kèm kiểm thử đồng thời (Concurrency/Rollback) | Trọng, Thanh | `backend/src/utils/transaction.ts`, `modules/interviews/`, 3 luồng ACID & Pass 4/4 Concurrency/Rollback | ✅ **Hoàn thành** |
+| **7** | Seeding 191K bản ghi (`@faker-js/faker`, Batch Insert); Migration v3 (3 nhóm Index: Compound ESR, Multikey `skills[]`, Text tiếng Việt); benchmark `explain("executionStats")` Trước/Sau; Stress Test đồng thời `Promise.all()` | Lương, Trọng | `seed-scale.ts` (191,001 docs / 7.50s), `migrations/` v3, `docs/benchmarks/week7-explain-results.json` (6/6 `COLLSCAN → IXSCAN`, tăng tốc 3.6x–18.6x), Pass 4/4 Stress Test | ✅ **Hoàn thành** |
+| **8** | Hoàn thiện giao diện Web minh họa `React + Vite + Tailwind CSS + Axios` (tìm kiếm tiếng Việt, sidebar `$facet`, nộp CV, duyệt đơn HR, biểu đồ Views) & Bộ kiểm thử tự động `Jest + Supertest` | Doanh, Thanh | App end-to-end (`frontend/`) + Bộ test `Jest + Supertest` pass 100% | 🗓️ Kế hoạch |
+| **9** | Viết script sao lưu nóng (`mongodump --oplog`), diễn tập xóa nhầm Collection & khôi phục (`mongorestore --drop`), lập biên bản đối chiếu & chụp ảnh nghiệm thu | Lương, Thanh (cả nhóm) | Script Backup/Restore, biên bản phục hồi, ảnh nghiệm thu trong `docs/screenshots/` (Phụ lục A–C) | 🗓️ Kế hoạch |
 | **10** | Hoàn thiện báo cáo, slide; tổng duyệt demo; bảo vệ đồ án | Thanh, Doanh (cả nhóm) | Báo cáo cuối kỳ, slide, demo | 🗓️ Kế hoạch |
 
 ## 3. Quy ước cập nhật
@@ -43,3 +43,5 @@
 | --- | --- | --- |
 | Tuần 1 | Khởi tạo bảng phân công & kế hoạch 10 tuần | Phạm Văn Thanh |
 | Tuần 2 | Đổi tên vai trò `EMPLOYER` → `HR`; chuyển "Thiết kế lược đồ 7 Collection" lên Tuần 2, chuyển "Khung Backend Express + TS" sang Tuần 3 | Phạm Văn Thanh |
+| Tuần 4 | Đồng bộ lộ trình Tuần 4–7 khớp thực tế & Đề cương chi tiết: hoàn tất đủ 7 nhóm CRUD tại Tuần 4; Tuần 5 làm Migration v2 (2 Views + `jobutt_report_ro`), `$facet` & Mongoose Hooks; Tuần 6 làm `interviews` & 3 luồng ACID Transaction; Tuần 7 làm Seeding 500K & Benchmark Index | Phạm Văn Thanh |
+| Tuần 7 | Đồng bộ toàn bộ lộ trình Tuần 1–10 (căn khớp Tuần 8–9 theo Đề cương gốc: Tuần 8 làm Frontend + Jest/Supertest, Tuần 9 làm Backup/Restore + Biên bản), thống nhất mốc dữ liệu thực tế 191,001 bản ghi (khung 100K–500K) và cập nhật tài liệu kỹ thuật | Phạm Văn Thanh |

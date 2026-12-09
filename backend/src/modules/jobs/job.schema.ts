@@ -55,6 +55,28 @@ export const listJobsQuerySchema = paginationQuerySchema.extend({
   company_id: objectIdSchema.optional(),
 });
 
+export const searchJobsQuerySchema = paginationQuerySchema
+  .extend({
+    q: z.string().trim().min(1).optional(),
+    city: z.string().trim().min(1).optional(),
+    work_mode: z.enum(JOB_WORK_MODES).optional(),
+    skill: z.string().trim().min(1).optional(),
+    salary_min: z.coerce.number().min(0).optional(),
+    salary_max: z.coerce.number().min(0).optional(),
+    status: z.enum(JOB_STATUSES).default('OPEN'),
+  })
+  .refine(
+    (q) =>
+      q.salary_min === undefined ||
+      q.salary_max === undefined ||
+      q.salary_max >= q.salary_min,
+    {
+      message: 'salary_max phải lớn hơn hoặc bằng salary_min',
+      path: ['salary_max'],
+    }
+  );
+
 export type CreateJobInput = z.infer<typeof createJobBodySchema>;
 export type UpdateJobInput = z.infer<typeof updateJobBodySchema>;
 export type ListJobsQuery = z.infer<typeof listJobsQuerySchema>;
+export type SearchJobsQuery = z.infer<typeof searchJobsQuerySchema>;
