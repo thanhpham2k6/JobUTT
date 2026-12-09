@@ -1,0 +1,422 @@
+{
+  "generatedAt": "2026-12-09T15:22:37.417Z",
+  "datasetTotalDocs": 191001,
+  "before": {
+    "capturedAt": "2026-12-09T15:22:13.431Z",
+    "collectionCounts": {
+      "companies": 1000,
+      "users": 25001,
+      "resumes": 30000,
+      "jobs": 40000,
+      "applications": 60000,
+      "saved_jobs": 25000,
+      "interviews": 10000
+    },
+    "indexesByCollection": {
+      "companies": [
+        "_id_",
+        "uq_companies_tax_code"
+      ],
+      "users": [
+        "_id_",
+        "uq_users_email"
+      ],
+      "resumes": [
+        "_id_"
+      ],
+      "jobs": [
+        "_id_"
+      ],
+      "applications": [
+        "_id_",
+        "uq_applications_candidate_job"
+      ],
+      "saved_jobs": [
+        "_id_",
+        "uq_saved_jobs_candidate_job"
+      ],
+      "interviews": [
+        "_id_",
+        "puq_interviews_interviewer_slot",
+        "puq_interviews_candidate_slot"
+      ]
+    },
+    "queries": [
+      {
+        "id": "Q1",
+        "name": "Lọc & sắp xếp tin tuyển dụng (ESR Compound)",
+        "collection": "jobs",
+        "indexGroup": "Compound Index (ESR)",
+        "queryDescription": "jobs.find({ status: \"OPEN\", \"company_snapshot.city\": \"Đà Nẵng\", work_mode: \"REMOTE\" }).sort({ created_at: -1 }).limit(20)",
+        "scanStage": "COLLSCAN",
+        "stageChain": "SORT -> COLLSCAN",
+        "indexName": null,
+        "isMultiKey": false,
+        "inMemorySort": true,
+        "nReturned": 20,
+        "totalKeysExamined": 0,
+        "totalDocsExamined": 40000,
+        "executionTimeMillis": 20,
+        "wallClockAvgMs": 25.68
+      },
+      {
+        "id": "Q2",
+        "name": "Dashboard HR lọc đơn theo công ty & trạng thái (ESR)",
+        "collection": "applications",
+        "indexGroup": "Compound Index (ESR)",
+        "queryDescription": "applications.find({ company_id, status: \"INTERVIEW\" }).sort({ created_at: -1 }).limit(20)",
+        "scanStage": "COLLSCAN",
+        "stageChain": "SORT -> COLLSCAN",
+        "indexName": null,
+        "isMultiKey": false,
+        "inMemorySort": true,
+        "nReturned": 14,
+        "totalKeysExamined": 0,
+        "totalDocsExamined": 60000,
+        "executionTimeMillis": 27,
+        "wallClockAvgMs": 24.76
+      },
+      {
+        "id": "Q3a",
+        "name": "Lọc tin tuyển dụng theo kỹ năng mảng skills[] (Multikey)",
+        "collection": "jobs",
+        "indexGroup": "Multikey Index",
+        "queryDescription": "jobs.find({ skills: \"Kubernetes\", status: \"OPEN\" }).sort({ created_at: -1 }).limit(20)",
+        "scanStage": "COLLSCAN",
+        "stageChain": "SORT -> COLLSCAN",
+        "indexName": null,
+        "isMultiKey": false,
+        "inMemorySort": true,
+        "nReturned": 20,
+        "totalKeysExamined": 0,
+        "totalDocsExamined": 40000,
+        "executionTimeMillis": 26,
+        "wallClockAvgMs": 28.49
+      },
+      {
+        "id": "Q3b",
+        "name": "Tìm ứng viên CV theo kỹ năng mảng skills[] (Multikey)",
+        "collection": "resumes",
+        "indexGroup": "Multikey Index",
+        "queryDescription": "resumes.find({ skills: \"Elasticsearch\" }).sort({ created_at: -1 }).limit(20)",
+        "scanStage": "COLLSCAN",
+        "stageChain": "SORT -> COLLSCAN",
+        "indexName": null,
+        "isMultiKey": false,
+        "inMemorySort": true,
+        "nReturned": 20,
+        "totalKeysExamined": 0,
+        "totalDocsExamined": 30000,
+        "executionTimeMillis": 23,
+        "wallClockAvgMs": 17.67
+      },
+      {
+        "id": "Q4",
+        "name": "Tìm kiếm toàn văn tiếng Việt không dấu (Text Search)",
+        "collection": "jobs",
+        "indexGroup": "Text Index",
+        "queryDescription": "jobs.find({ status: \"OPEN\", search_normalized: /blockchain/i }).sort({ created_at: -1 }).limit(20)",
+        "scanStage": "COLLSCAN",
+        "stageChain": "SORT -> COLLSCAN",
+        "indexName": null,
+        "isMultiKey": false,
+        "inMemorySort": true,
+        "nReturned": 20,
+        "totalKeysExamined": 0,
+        "totalDocsExamined": 40000,
+        "executionTimeMillis": 36,
+        "wallClockAvgMs": 41.29
+      },
+      {
+        "id": "Q5",
+        "name": "Aggregation $facet (GET /api/jobs/search 5 nhánh)",
+        "collection": "jobs",
+        "indexGroup": "Text + Compound Index",
+        "queryDescription": "GET /api/jobs/search?q=kỹ+sư+devops&city=Đà+Nẵng&work_mode=HYBRID ($match + $facet 5 nhánh)",
+        "scanStage": "COLLSCAN",
+        "stageChain": "COLLSCAN",
+        "indexName": null,
+        "isMultiKey": false,
+        "inMemorySort": false,
+        "nReturned": 59,
+        "totalKeysExamined": 0,
+        "totalDocsExamined": 40000,
+        "executionTimeMillis": 28,
+        "wallClockAvgMs": 28.69
+      }
+    ]
+  },
+  "after": {
+    "capturedAt": "2026-12-09T15:22:37.417Z",
+    "collectionCounts": {
+      "companies": 1000,
+      "users": 25001,
+      "resumes": 30000,
+      "jobs": 40000,
+      "applications": 60000,
+      "saved_jobs": 25000,
+      "interviews": 10000
+    },
+    "indexesByCollection": {
+      "companies": [
+        "_id_",
+        "uq_companies_tax_code"
+      ],
+      "users": [
+        "_id_",
+        "uq_users_email"
+      ],
+      "resumes": [
+        "_id_",
+        "idx_resumes_candidate_default",
+        "idx_resumes_skills_created"
+      ],
+      "jobs": [
+        "_id_",
+        "idx_jobs_status_snapshot_city_mode_created",
+        "idx_jobs_status_location_city_mode_created",
+        "idx_jobs_company_status_created",
+        "idx_jobs_skills_status_created",
+        "idx_jobs_text_search"
+      ],
+      "applications": [
+        "_id_",
+        "uq_applications_candidate_job",
+        "idx_applications_company_status_created",
+        "idx_applications_candidate_created",
+        "idx_applications_job_status"
+      ],
+      "saved_jobs": [
+        "_id_",
+        "uq_saved_jobs_candidate_job"
+      ],
+      "interviews": [
+        "_id_",
+        "puq_interviews_interviewer_slot",
+        "puq_interviews_candidate_slot",
+        "idx_interviews_company_status_date",
+        "idx_interviews_candidate_date"
+      ]
+    },
+    "queries": [
+      {
+        "id": "Q1",
+        "name": "Lọc & sắp xếp tin tuyển dụng (ESR Compound)",
+        "collection": "jobs",
+        "indexGroup": "Compound Index (ESR)",
+        "queryDescription": "jobs.find({ status: \"OPEN\", \"company_snapshot.city\": \"Đà Nẵng\", work_mode: \"REMOTE\" }).sort({ created_at: -1 }).limit(20)",
+        "scanStage": "IXSCAN",
+        "stageChain": "LIMIT -> FETCH -> IXSCAN",
+        "indexName": "idx_jobs_status_snapshot_city_mode_created",
+        "isMultiKey": false,
+        "inMemorySort": false,
+        "nReturned": 20,
+        "totalKeysExamined": 20,
+        "totalDocsExamined": 20,
+        "executionTimeMillis": 1,
+        "wallClockAvgMs": 2.41
+      },
+      {
+        "id": "Q2",
+        "name": "Dashboard HR lọc đơn theo công ty & trạng thái (ESR)",
+        "collection": "applications",
+        "indexGroup": "Compound Index (ESR)",
+        "queryDescription": "applications.find({ company_id, status: \"INTERVIEW\" }).sort({ created_at: -1 }).limit(20)",
+        "scanStage": "IXSCAN",
+        "stageChain": "LIMIT -> FETCH -> IXSCAN",
+        "indexName": "idx_applications_company_status_created",
+        "isMultiKey": false,
+        "inMemorySort": false,
+        "nReturned": 14,
+        "totalKeysExamined": 14,
+        "totalDocsExamined": 14,
+        "executionTimeMillis": 1,
+        "wallClockAvgMs": 1.33
+      },
+      {
+        "id": "Q3a",
+        "name": "Lọc tin tuyển dụng theo kỹ năng mảng skills[] (Multikey)",
+        "collection": "jobs",
+        "indexGroup": "Multikey Index",
+        "queryDescription": "jobs.find({ skills: \"Kubernetes\", status: \"OPEN\" }).sort({ created_at: -1 }).limit(20)",
+        "scanStage": "IXSCAN",
+        "stageChain": "LIMIT -> FETCH -> IXSCAN",
+        "indexName": "idx_jobs_skills_status_created",
+        "isMultiKey": true,
+        "inMemorySort": false,
+        "nReturned": 20,
+        "totalKeysExamined": 20,
+        "totalDocsExamined": 20,
+        "executionTimeMillis": 1,
+        "wallClockAvgMs": 1.58
+      },
+      {
+        "id": "Q3b",
+        "name": "Tìm ứng viên CV theo kỹ năng mảng skills[] (Multikey)",
+        "collection": "resumes",
+        "indexGroup": "Multikey Index",
+        "queryDescription": "resumes.find({ skills: \"Elasticsearch\" }).sort({ created_at: -1 }).limit(20)",
+        "scanStage": "IXSCAN",
+        "stageChain": "LIMIT -> FETCH -> IXSCAN",
+        "indexName": "idx_resumes_skills_created",
+        "isMultiKey": true,
+        "inMemorySort": false,
+        "nReturned": 20,
+        "totalKeysExamined": 20,
+        "totalDocsExamined": 20,
+        "executionTimeMillis": 1,
+        "wallClockAvgMs": 1.23
+      },
+      {
+        "id": "Q4",
+        "name": "Tìm kiếm toàn văn tiếng Việt không dấu (Text Search)",
+        "collection": "jobs",
+        "indexGroup": "Text Index",
+        "queryDescription": "jobs.find({ $text: { $search: \"\\\"blockchain\\\"\" }, status: \"OPEN\" }).sort({ score: { $meta: \"textScore\" } }).limit(20)",
+        "scanStage": "IXSCAN",
+        "stageChain": "PROJECTION_DEFAULT -> SORT -> FETCH -> TEXT_MATCH -> TEXT_OR -> IXSCAN",
+        "indexName": "idx_jobs_text_search",
+        "isMultiKey": true,
+        "inMemorySort": true,
+        "nReturned": 20,
+        "totalKeysExamined": 1600,
+        "totalDocsExamined": 3200,
+        "executionTimeMillis": 6,
+        "wallClockAvgMs": 7.98
+      },
+      {
+        "id": "Q5",
+        "name": "Aggregation $facet (GET /api/jobs/search 5 nhánh)",
+        "collection": "jobs",
+        "indexGroup": "Text + Compound Index",
+        "queryDescription": "GET /api/jobs/search?q=kỹ+sư+devops&city=Đà+Nẵng&work_mode=HYBRID ($match + $facet 5 nhánh)",
+        "scanStage": "IXSCAN",
+        "stageChain": "FETCH -> TEXT_MATCH -> FETCH -> IXSCAN",
+        "indexName": "idx_jobs_text_search",
+        "isMultiKey": true,
+        "inMemorySort": false,
+        "nReturned": 59,
+        "totalKeysExamined": 1600,
+        "totalDocsExamined": 3200,
+        "executionTimeMillis": 5,
+        "wallClockAvgMs": 7.87
+      }
+    ]
+  },
+  "comparison": [
+    {
+      "id": "Q1",
+      "name": "Lọc & sắp xếp tin tuyển dụng (ESR Compound)",
+      "collection": "jobs",
+      "indexGroup": "Compound Index (ESR)",
+      "beforeStage": "SORT -> COLLSCAN",
+      "afterStage": "LIMIT -> FETCH -> IXSCAN",
+      "afterIndexName": "idx_jobs_status_snapshot_city_mode_created",
+      "beforeDocsExamined": 40000,
+      "afterDocsExamined": 20,
+      "docsReductionPct": 99.95,
+      "beforeKeysExamined": 0,
+      "afterKeysExamined": 20,
+      "beforeTimeMs": 20,
+      "afterTimeMs": 1,
+      "beforeWallMs": 25.68,
+      "afterWallMs": 2.41,
+      "speedupFactor": "10.7x"
+    },
+    {
+      "id": "Q2",
+      "name": "Dashboard HR lọc đơn theo công ty & trạng thái (ESR)",
+      "collection": "applications",
+      "indexGroup": "Compound Index (ESR)",
+      "beforeStage": "SORT -> COLLSCAN",
+      "afterStage": "LIMIT -> FETCH -> IXSCAN",
+      "afterIndexName": "idx_applications_company_status_created",
+      "beforeDocsExamined": 60000,
+      "afterDocsExamined": 14,
+      "docsReductionPct": 99.98,
+      "beforeKeysExamined": 0,
+      "afterKeysExamined": 14,
+      "beforeTimeMs": 27,
+      "afterTimeMs": 1,
+      "beforeWallMs": 24.76,
+      "afterWallMs": 1.33,
+      "speedupFactor": "18.6x"
+    },
+    {
+      "id": "Q3a",
+      "name": "Lọc tin tuyển dụng theo kỹ năng mảng skills[] (Multikey)",
+      "collection": "jobs",
+      "indexGroup": "Multikey Index",
+      "beforeStage": "SORT -> COLLSCAN",
+      "afterStage": "LIMIT -> FETCH -> IXSCAN",
+      "afterIndexName": "idx_jobs_skills_status_created",
+      "beforeDocsExamined": 40000,
+      "afterDocsExamined": 20,
+      "docsReductionPct": 99.95,
+      "beforeKeysExamined": 0,
+      "afterKeysExamined": 20,
+      "beforeTimeMs": 26,
+      "afterTimeMs": 1,
+      "beforeWallMs": 28.49,
+      "afterWallMs": 1.58,
+      "speedupFactor": "18x"
+    },
+    {
+      "id": "Q3b",
+      "name": "Tìm ứng viên CV theo kỹ năng mảng skills[] (Multikey)",
+      "collection": "resumes",
+      "indexGroup": "Multikey Index",
+      "beforeStage": "SORT -> COLLSCAN",
+      "afterStage": "LIMIT -> FETCH -> IXSCAN",
+      "afterIndexName": "idx_resumes_skills_created",
+      "beforeDocsExamined": 30000,
+      "afterDocsExamined": 20,
+      "docsReductionPct": 99.93,
+      "beforeKeysExamined": 0,
+      "afterKeysExamined": 20,
+      "beforeTimeMs": 23,
+      "afterTimeMs": 1,
+      "beforeWallMs": 17.67,
+      "afterWallMs": 1.23,
+      "speedupFactor": "14.4x"
+    },
+    {
+      "id": "Q4",
+      "name": "Tìm kiếm toàn văn tiếng Việt không dấu (Text Search)",
+      "collection": "jobs",
+      "indexGroup": "Text Index",
+      "beforeStage": "SORT -> COLLSCAN",
+      "afterStage": "PROJECTION_DEFAULT -> SORT -> FETCH -> TEXT_MATCH -> TEXT_OR -> IXSCAN",
+      "afterIndexName": "idx_jobs_text_search",
+      "beforeDocsExamined": 40000,
+      "afterDocsExamined": 3200,
+      "docsReductionPct": 92,
+      "beforeKeysExamined": 0,
+      "afterKeysExamined": 1600,
+      "beforeTimeMs": 36,
+      "afterTimeMs": 6,
+      "beforeWallMs": 41.29,
+      "afterWallMs": 7.98,
+      "speedupFactor": "5.2x"
+    },
+    {
+      "id": "Q5",
+      "name": "Aggregation $facet (GET /api/jobs/search 5 nhánh)",
+      "collection": "jobs",
+      "indexGroup": "Text + Compound Index",
+      "beforeStage": "COLLSCAN",
+      "afterStage": "FETCH -> TEXT_MATCH -> FETCH -> IXSCAN",
+      "afterIndexName": "idx_jobs_text_search",
+      "beforeDocsExamined": 40000,
+      "afterDocsExamined": 3200,
+      "docsReductionPct": 92,
+      "beforeKeysExamined": 0,
+      "afterKeysExamined": 1600,
+      "beforeTimeMs": 28,
+      "afterTimeMs": 5,
+      "beforeWallMs": 28.69,
+      "afterWallMs": 7.87,
+      "speedupFactor": "3.6x"
+    }
+  ]
+}

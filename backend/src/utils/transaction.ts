@@ -39,7 +39,7 @@ function sleep(ms: number): Promise<void> {
  */
 export async function runInTransaction<T>(
   work: (session: ClientSession) => Promise<T>,
-  maxAttempts = 5
+  maxAttempts = 25
 ): Promise<T> {
   let attempt = 0;
 
@@ -60,7 +60,7 @@ export async function runInTransaction<T>(
       return result;
     } catch (err) {
       if (isTransientTransactionError(err) && attempt < maxAttempts) {
-        const backoffMs = 25 * attempt + Math.floor(Math.random() * 35);
+        const backoffMs = Math.min(200, 10 * attempt) + Math.floor(Math.random() * 40);
         await sleep(backoffMs);
         continue;
       }
