@@ -11,6 +11,7 @@ const envSchema = z.object({
   MONGO_REPORT_URI: z.string().min(1, 'MONGO_REPORT_URI is required'),
   MONGO_ADMIN_URI: z.string().optional(),
   JWT_SECRET: z.string().min(8, 'JWT_SECRET must be at least 8 characters'),
+  CORS_ORIGIN: z.string().default('http://localhost:5173,http://127.0.0.1:5173'),
 });
 
 const parsed = envSchema.safeParse(process.env);

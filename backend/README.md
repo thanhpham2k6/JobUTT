@@ -1,7 +1,7 @@
 # JobUTT Backend API
 
-> Đầu ra Tuần 1–7 · **Node.js + Express + TypeScript + Mongoose + Zod + JWT/RBAC + Swagger + `migrate-mongo`**
-> Hiện trạng: **25 paths / 35 operations** · **3 Migrations (v1–v3)** · **18 Custom Indexes** (6 Unique/PUQ + 12 Performance) · **2 Read-only Views** (`jobutt_report_ro`) · **3 luồng Multi-document ACID Transaction**
+> Đầu ra Tuần 1–8 · **Node.js + Express + TypeScript + Mongoose + Zod + JWT/RBAC + Swagger + `migrate-mongo` + Jest/Supertest**
+> Hiện trạng: **25 paths / 35 operations** · **3 Migrations (v1–v3)** · **18 Custom Indexes** (6 Unique/PUQ + 12 Performance) · **2 Read-only Views** (`jobutt_report_ro`) · **3 luồng Multi-document ACID Transaction** · **4 Jest Suites / 14 test cases (100% PASS, 83.46% Stmts)**
 
 ## 1. Yêu cầu môi trường
 
@@ -49,7 +49,14 @@ backend/
 │   ├── utils/                     # AppError, normalizeVietnamese/normalizeSkills, pagination, transaction.ts (ACID rs0)
 │   ├── app.ts                     # Express app + Swagger UI (/api/docs)
 │   └── server.ts                  # Entrypoint khởi động server & graceful shutdown
-├── .env.example                   # Mẫu biến môi trường (MONGO_APP_URI, MONGO_REPORT_URI, MONGO_ADMIN_URI)
+├── tests/
+│   ├── helpers/test-context.ts    # Helper theo dõi _id & dọn sạch dữ liệu test (bảo toàn 191,001 docs)
+│   ├── auth-rbac.test.ts          # Auth/JWT, Admin duyệt/khóa, cô lập company_id (403) & RBAC Lớp 2 (code 13)
+│   ├── schema-validation.test.ts  # Validation 3 tầng: Zod (400), $jsonSchema strict (121) & Unique (E11000)
+│   ├── search-views-hooks.test.ts # Mongoose Hooks (Đ->d, skills[], company_snapshot), $facet & 2 Views RO
+│   └── acid-transactions.test.ts  # 3 luồng ACID đồng thời Promise.all(), Rollback & giải phóng ca CANCELLED
+├── .env.example                   # Mẫu biến môi trường (MONGO_APP_URI, MONGO_REPORT_URI, MONGO_ADMIN_URI, CORS_ORIGIN)
+├── jest.config.ts                 # Cấu hình Jest + ts-jest & coverage
 ├── migrate-mongo-config.js        # Cấu hình migrate-mongo (dùng MONGO_ADMIN_URI)
 ├── package.json
 └── tsconfig.json
@@ -93,6 +100,12 @@ npm run seed:clear
 
 # Chạy Benchmark .explain("executionStats") Trước/Sau đánh Index
 npm run benchmark:explain
+
+# Chạy bộ kiểm thử tự động tích hợp (Jest + Supertest, bảo toàn nguyên vẹn 191,001 docs)
+npm test
+
+# Chạy kiểm thử kèm báo cáo độ phủ mã nguồn (Coverage)
+npm run test:coverage
 
 # Chạy Stress Test đồng thời Promise.all() (3 luồng ACID + $facet trên 40K jobs)
 npm run test:stress
