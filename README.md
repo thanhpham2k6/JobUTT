@@ -146,7 +146,17 @@ JobUTT/
 │   ├── Nhom1_DeCuongChiTiet_DT3_JobUTT.pdf   # Đề cương chi tiết
 │   ├── PHAN_CONG.md               # Bảng phân công & kế hoạch 10 tuần
 │   └── schemas-sample.json        # JSON mẫu chuẩn 7 Collection (hợp đồng dữ liệu)
-├── frontend/                      # Giao diện React + Vite + Tailwind CSS (Tuần 8+)
+├── frontend/                      # Giao diện Web React + Vite + Tailwind CSS + Axios (:5173)
+│   ├── src/
+│   │   ├── api/                   # axiosClient.ts (JWT + error normalizer), services.ts
+│   │   ├── components/            # Navbar, PaginationBar, ProtectedRoute
+│   │   ├── context/               # AuthContext, ToastContext (hiển thị mã lỗi HTTP 400/401/403/409)
+│   │   ├── pages/                 # HomeSearch ($facet), JobDetail, Login/Register, Analytics (2 Views), Admin, candidate/, hr/
+│   │   ├── types/                 # Hợp đồng kiểu dữ liệu snake_case khớp 100% Backend
+│   │   └── utils/                 # Định dạng tiền VND, ngày tiếng Việt, badge trạng thái
+│   ├── .env.example               # Mẫu biến môi trường (VITE_API_BASE_URL=/api)
+│   ├── vite.config.ts             # Proxy /api -> http://localhost:5000
+│   └── README.md                  # Hướng dẫn cài đặt, cấu trúc và tài khoản demo
 ├── .editorconfig                  # Chuẩn định dạng mã nguồn (UTF-8, LF, 2 spaces)
 ├── .gitattributes                 # Chuẩn hóa xuống dòng LF
 ├── .gitignore
@@ -155,6 +165,13 @@ JobUTT/
 ├── LICENSE                        # Giấy phép mã nguồn mở MIT
 └── README.md
 ```
+
+### Chạy Fullstack cục bộ (`:5000` + `:5173`)
+
+1. **Khởi động MongoDB 7.0 Replica Set `rs0`:** `docker compose -f docker/docker-compose.yml up -d`
+2. **Chạy Backend (`http://localhost:5000`):** `cd backend && npm install && npm run migrate:up && npm run dev`
+3. **Chạy Frontend (`http://localhost:5173`):** `cd frontend && npm install && npm run dev`
+   - Web App: `http://localhost:5173` · Swagger UI: `http://localhost:5000/api/docs` · Health: `http://localhost:5000/api/health`
 
 ## 7. Lộ trình 10 tuần
 
@@ -167,7 +184,7 @@ JobUTT/
 | 5 | Migration v2 (2 Read-only Views `v_recruitment_funnel`, `v_hot_skills_stats` + `jobutt_report_ro` cho `/api/analytics`); Faceted Search (`GET /api/jobs/search` dùng `$facet`); Mongoose Hooks (chuẩn hóa `search_normalized`/`skills[]`, đồng bộ `company_snapshot` bằng `updateMany()`) | Migration v2 (2 Views RO), `/api/analytics` (`jobutt_report_ro`), Hooks & `$facet` | ✅ **Hoàn thành** |
 | 6 | Module `interviews` và 3 luồng Multi-Document ACID Transaction (`session.withTransaction()` trên `rs0`: Ứng tuyển → Phỏng vấn → `HIRED`) kèm kiểm thử đồng thời (Concurrency/Rollback) | Module `interviews`, 3 luồng ACID (`POST /applications`, `POST /interviews`, `PATCH /applications/:id/hire`) & kiểm chứng Concurrency/Rollback | ✅ **Hoàn thành** |
 | 7 | Seeding 191K bản ghi (`@faker-js/faker`, Batch Insert); Migration v3 (3 nhóm Index: Compound ESR, Multikey `skills[]`, Text tiếng Việt); benchmark `explain("executionStats")` Trước/Sau; Stress Test `Promise.all()` | `seed:scale` (191,001 docs / 7.50s), `docs/benchmarks/week7-explain-results.json` (6/6 `COLLSCAN → IXSCAN`, tăng tốc 3.6x–18.6x), Pass 4/4 Stress Test | ✅ **Hoàn thành** |
-| 8 | Giao diện Web minh họa `React + Vite + Tailwind CSS + Axios` (tìm kiếm tiếng Việt, sidebar `$facet`, nộp CV, duyệt đơn HR, biểu đồ Views) & Bộ kiểm thử tự động `Jest + Supertest` | App end-to-end (`frontend/`) + Bộ test `Jest + Supertest` pass 100% | 🗓️ Kế hoạch |
+| 8 | Giao diện Web minh họa `React + Vite + Tailwind CSS + Axios` (tìm kiếm tiếng Việt, sidebar `$facet`, nộp CV, duyệt đơn HR, biểu đồ Views) & Bộ kiểm thử tự động `Jest + Supertest` | Đã hoàn thành Phần 1 (`frontend/` React+Vite+Tailwind+Axios); tiếp tục Phần 2 (`Jest + Supertest`) | 🚧 **Đang thực hiện** |
 | 9 | Script sao lưu nóng (`mongodump --oplog`), diễn tập xóa nhầm Collection & khôi phục (`mongorestore --drop`), lập biên bản đối chiếu & chụp ảnh nghiệm thu | Script Backup/Restore, biên bản đối chiếu phục hồi, ảnh nghiệm thu Phụ lục A–C | 🗓️ Kế hoạch |
 | 10 | Hoàn thiện báo cáo, slide, tổng duyệt demo, bảo vệ | Báo cáo cuối kỳ, slide, video/demo | 🗓️ Kế hoạch |
 

@@ -1,0 +1,173 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Clock, FileText, Send } from 'lucide-react';
+import { listApplicationsApi } from '../../api/services';
+import { PaginationBar } from '../../components/PaginationBar';
+import { useToast } from '../../context/ToastContext';
+import {
+  ApplicationItem,
+  ApplicationStatus,
+  PaginationMeta,
+  PopulatedJobSummary,
+  PopulatedResumeSummary,
+} from '../../types/api';
+import { APP_STATUS_BADGE, formatDateTimeVi } from '../../utils/format';
+
+const STATUS_OPTIONS: Array<ApplicationStatus | ''> = [
+  '',
+  'APPLIED',
+  'SCREENING',
+  'INTERVIEW',
+  'OFFER',
+  'HIRED',
+  'REJECTED',
+  'WITHDRAWN',
+];
+
+export const CandidateApplicationsPage: React.FC = () => {
+  const { showError } = useToast();
+  const [items, setItems] = useState<ApplicationItem[]>([]);
+  const [status, setStatus] = useState<ApplicationStatus | ''>('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<PaginationMeta>({
+    page: 1,
+    limit: 10,
+    total: 0,
+    total_pages: 1,
+  });
+  const [loading, setLoading] = useState(true);
+
+  const loadApps = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await listApplicationsApi({
+        status: status || undefined,
+        page,
+        limit: 10,
+      });
+      setItems(res.items);
+      setPagination(res.pagination);
+    } catch (err) {
+      showError(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [status, page, showError]);
+
+  useEffect(() => {
+    void loadApps();
+  }, [loadApps]);
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-6">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-extrabold text-navy-900">
+            <Send className="h-6 w-6 text-tealbrand-600" />
+            Đơn ứng tuyển &amp; Lịch sử trạng thái
+          </h1>
+          <p className="mt-1 text-xs text-slate-600">
+            Theo dõi mảng nhúng <code className="font-mono">status_history[]</code> được ghi tự động
+            qua các luồng ACID Transaction.
+          </p>
+        </div>
+
+        <select
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value as ApplicationStatus | '');
+            setPage(1);
+          }}
+          className="input-base !w-52"
+        >
+          {STATUS_OPTIONS.map((opt) => (
+            <option key={opt || 'ALL'} value={opt}>
+              {opt ? APP_STATUS_BADGE[opt].label : 'Tất cả trạng thái'}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {loading ? (
+        <div className="card p-8 text-center text-sm text-slate-500">Đang tải đơn ứng tuyển...</div>
+      ) : items.length === 0 ? (
+        <div className="card p-10 text-center">
+          <p className="text-sm font-semibold text-slate-700">Chưa có đơn ứng tuyển nào.</p>
+          <Link to="/" className="btn-primary mt-3">
+            Tìm việc làm ngay
+          </Link>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {items.map((app) => {
+            const job =
+              typeof app.job_id === 'object' ? (app.job_id as PopulatedJobSummary) : null;
+            const resume =
+              typeof app.resume_id === 'object' ? (app.resume_id as PopulatedResumeSummary) : null;
+            const badge = APP_STATUS_BADGE[app.status];
+
+            return (
+              <div key={app._id} className="card p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {job ? (
+                        <Link
+                          to={`/jobs/${job._id}`}
+                          className="text-base font-bold text-navy-900 hover:text-tealbrand-700"
+                        >
+                          {job.title}
+                        </Link>
+                      ) : (
+                        <span className="font-bold text-navy-900">Tin tuyển dụng</span>
+                      )}
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badge.cls}`}
+                      >
+                        {badge.label}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                      {job && <span>{job.company_snapshot.name}</span>}
+                      {resume && (
+                        <span className="inline-flex items-center gap-1 text-tealbrand-700">
+                          <FileText className="h-3.5 w-3.5" />
+                          CV: {resume.title}
+                        </span>
+                      )}
+                      <span className="text-slate-400">
+                        Nộp lúc: {formatDateTimeVi(app.created_at)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Embedded status_history[] timeline */}
+                <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3.5">
+                  <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    <Clock className="h-3.5 w-3.5 text-tealbrand-600" />
+                    Timeline status_history[] ({app.status_history.length} mốc)
+                  </div>
+                  <ol className="relative ml-2 space-y-2 border-l-2 border-tealbrand-200 pl-4">
+                    {app.status_history.map((h, idx) => (
+                      <li key={idx} className="relative text-xs">
+                        <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-tealbrand-600 ring-2 ring-white" />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-bold text-navy-900">{h.status}</span>
+                          <span className="text-slate-400">{formatDateTimeVi(h.changed_at)}</span>
+                        </div>
+                        {h.note && <p className="mt-0.5 text-slate-600">{h.note}</p>}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <PaginationBar pagination={pagination} onPageChange={(p) => setPage(p)} />
+    </div>
+  );
+};

@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import path from 'path';
 import swaggerUi from 'swagger-ui-express';
 import YAML from 'yaml';
+import { env } from './config/env';
 import { errorMiddleware, notFoundMiddleware } from './middlewares/error.middleware';
 import apiRoutes from './routes';
 
@@ -13,12 +14,29 @@ const app = express();
 const openApiPath = path.resolve(__dirname, '../docs/openapi.yaml');
 const openApiSpec = YAML.parse(fs.readFileSync(openApiPath, 'utf8'));
 
+const allowedOrigins = env.CORS_ORIGIN.split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 app.use(
   helmet({
     contentSecurityPolicy: false,
   })
 );
-app.use(cors());
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Cho phép request không kèm Origin (Swagger, Postman, curl, server-to-server)
+      // và mọi origin nằm trong CORS_ORIGIN (mặc định bao gồm http://localhost:5173)
+      if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`Origin không được phép truy cập CORS: ${origin}`));
+    },
+    credentials: true,
+  })
+);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
