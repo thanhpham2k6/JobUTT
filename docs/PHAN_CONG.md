@@ -1,7 +1,7 @@
 # Bảng phân công & Kế hoạch triển khai — JobUTT (Nhóm 1)
 
 > Đồ án Cơ sở dữ liệu — Đề tài 3: **Hệ thống Tuyển dụng và Tìm việc làm trực tuyến**
-> Cập nhật lần cuối: Tuần 7
+> Cập nhật lần cuối: Tuần 8
 
 ---
 
@@ -27,7 +27,7 @@
 | **5** | Migration v2 (2 Read-only Views `v_recruitment_funnel`, `v_hot_skills_stats` + kết nối `jobutt_report_ro` cho `/api/analytics`); Faceted Search (`GET /api/jobs/search` dùng `$facet`); Mongoose Hooks (chuẩn hóa `search_normalized`/`skills[]`, đồng bộ `company_snapshot` bằng `updateMany()`) | Thắng, Trọng | Migration v2 (2 Views RO), `jobutt_report_ro` + `/api/analytics`, Hooks đồng bộ `company_snapshot` & `$facet` | ✅ **Hoàn thành** |
 | **6** | Module `interviews` và 3 luồng Multi-Document ACID Transaction (`session.withTransaction()` trên `rs0`: Ứng tuyển → Đặt lịch phỏng vấn → Chốt `HIRED`) kèm kiểm thử đồng thời (Concurrency/Rollback) | Trọng, Thanh | `backend/src/utils/transaction.ts`, `modules/interviews/`, 3 luồng ACID & Pass 4/4 Concurrency/Rollback | ✅ **Hoàn thành** |
 | **7** | Seeding 191K bản ghi (`@faker-js/faker`, Batch Insert); Migration v3 (3 nhóm Index: Compound ESR, Multikey `skills[]`, Text tiếng Việt); benchmark `explain("executionStats")` Trước/Sau; Stress Test đồng thời `Promise.all()` | Lương, Trọng | `seed-scale.ts` (191,001 docs / 7.50s), `migrations/` v3, `docs/benchmarks/week7-explain-results.json` (6/6 `COLLSCAN → IXSCAN`, tăng tốc 3.6x–18.6x), Pass 4/4 Stress Test | ✅ **Hoàn thành** |
-| **8** | Hoàn thiện giao diện Web minh họa `React + Vite + Tailwind CSS + Axios` (tìm kiếm tiếng Việt, sidebar `$facet`, nộp CV, duyệt đơn HR, biểu đồ Views) & Bộ kiểm thử tự động `Jest + Supertest` | Doanh, Thanh | App end-to-end (`frontend/`) + Bộ test `Jest + Supertest` pass 100% | 🗓️ Kế hoạch |
+| **8** | Hoàn thiện giao diện Web minh họa `React + Vite + Tailwind CSS + Axios` (tìm kiếm tiếng Việt, sidebar `$facet`, nộp CV, duyệt đơn HR, biểu đồ Views) & Bộ kiểm thử tự động `Jest + Supertest` | Doanh, Thanh | `frontend/` (5 phân khu, 14 trang kết nối 191K docs) + `backend/tests/` (4 suites / 14 test cases PASS 100%, Coverage 83.46% Stmts / 92.70% Funcs / 85.34% Lines), `docs/benchmarks/week8-jest-summary.txt` | ✅ **Hoàn thành** |
 | **9** | Viết script sao lưu nóng (`mongodump --oplog`), diễn tập xóa nhầm Collection & khôi phục (`mongorestore --drop`), lập biên bản đối chiếu & chụp ảnh nghiệm thu | Lương, Thanh (cả nhóm) | Script Backup/Restore, biên bản phục hồi, ảnh nghiệm thu trong `docs/screenshots/` (Phụ lục A–C) | 🗓️ Kế hoạch |
 | **10** | Hoàn thiện báo cáo, slide; tổng duyệt demo; bảo vệ đồ án | Thanh, Doanh (cả nhóm) | Báo cáo cuối kỳ, slide, demo | 🗓️ Kế hoạch |
 
@@ -45,3 +45,4 @@
 | Tuần 2 | Đổi tên vai trò `EMPLOYER` → `HR`; chuyển "Thiết kế lược đồ 7 Collection" lên Tuần 2, chuyển "Khung Backend Express + TS" sang Tuần 3 | Phạm Văn Thanh |
 | Tuần 4 | Đồng bộ lộ trình Tuần 4–7 khớp thực tế & Đề cương chi tiết: hoàn tất đủ 7 nhóm CRUD tại Tuần 4; Tuần 5 làm Migration v2 (2 Views + `jobutt_report_ro`), `$facet` & Mongoose Hooks; Tuần 6 làm `interviews` & 3 luồng ACID Transaction; Tuần 7 làm Seeding 500K & Benchmark Index | Phạm Văn Thanh |
 | Tuần 7 | Đồng bộ toàn bộ lộ trình Tuần 1–10 (căn khớp Tuần 8–9 theo Đề cương gốc: Tuần 8 làm Frontend + Jest/Supertest, Tuần 9 làm Backup/Restore + Biên bản), thống nhất mốc dữ liệu thực tế 191,001 bản ghi (khung 100K–500K) và cập nhật tài liệu kỹ thuật | Phạm Văn Thanh |
+| Tuần 8 | Hoàn thành trọn bộ Tuần 8: Giao diện Web `frontend/` (React + Vite + Tailwind CSS + Axios) và Bộ kiểm thử tự động tích hợp `Jest + Supertest` (4 suites / 14 test cases PASS 100%, Coverage 83.46% Stmts, bảo toàn nguyên 191,001 docs) | Phạm Văn Thanh |

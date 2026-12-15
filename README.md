@@ -121,18 +121,21 @@ JobUTT/
 │   │   ├── modules/               # 9 module API (auth, users, companies, jobs, resumes, saved-jobs, applications, interviews, analytics)
 │   │   ├── scripts/               # seed-admin.ts, seed-scale.ts, benchmark-explain.ts, stress-test.ts
 │   │   └── utils/                 # app-error.ts, normalize.ts, pagination.ts, transaction.ts (ACID rs0)
+│   ├── tests/                     # Bộ kiểm thử tích hợp Jest + Supertest (4 suites / 14 test cases)
 │   ├── .env.example               # Mẫu biến môi trường (MONGO_APP_URI, MONGO_REPORT_URI, MONGO_ADMIN_URI)
+│   ├── jest.config.ts             # Cấu hình Jest + ts-jest & coverage (node, timeout 30s)
 │   ├── migrate-mongo-config.js    # Cấu hình migrate-mongo (dùng MONGO_ADMIN_URI)
 │   ├── package.json
 │   ├── tsconfig.json
-│   └── README.md                  # Hướng dẫn cài đặt, migrate v1–v3, seed, benchmark và stress test
+│   └── README.md                  # Hướng dẫn cài đặt, migrate v1–v3, seed, benchmark, Jest và stress test
 ├── docker/
 │   ├── docker-compose.yml         # MongoDB 7.0 Replica Set rs0 + healthcheck tự rs.initiate()
 │   ├── init-users.js              # 2 tài khoản kỹ thuật: jobutt_app_rw, jobutt_report_ro
 │   └── README.md                  # Hướng dẫn chạy, chuỗi kết nối, lệnh kiểm chứng
 ├── docs/
 │   ├── benchmarks/
-│   │   └── week7-explain-results.json       # Kết quả benchmark .explain("executionStats") Trước/Sau (191K docs)
+│   │   ├── week7-explain-results.json       # Kết quả benchmark .explain("executionStats") Trước/Sau (191K docs)
+│   │   └── week8-jest-summary.txt           # Tóm tắt kết quả & bảng Coverage bộ test Jest + Supertest (4/4 PASS)
 │   ├── diagrams/
 │   │   ├── svg/                             # 5 sơ đồ vector SVG (Use Case, ERD, 2 Sequence, Architecture)
 │   │   ├── JobUTT_Bo_So_Do_Thiet_Ke_A4.pdf  # Bộ 5 sơ đồ thiết kế chuẩn in A4 (7 trang)
@@ -184,7 +187,7 @@ JobUTT/
 | 5 | Migration v2 (2 Read-only Views `v_recruitment_funnel`, `v_hot_skills_stats` + `jobutt_report_ro` cho `/api/analytics`); Faceted Search (`GET /api/jobs/search` dùng `$facet`); Mongoose Hooks (chuẩn hóa `search_normalized`/`skills[]`, đồng bộ `company_snapshot` bằng `updateMany()`) | Migration v2 (2 Views RO), `/api/analytics` (`jobutt_report_ro`), Hooks & `$facet` | ✅ **Hoàn thành** |
 | 6 | Module `interviews` và 3 luồng Multi-Document ACID Transaction (`session.withTransaction()` trên `rs0`: Ứng tuyển → Phỏng vấn → `HIRED`) kèm kiểm thử đồng thời (Concurrency/Rollback) | Module `interviews`, 3 luồng ACID (`POST /applications`, `POST /interviews`, `PATCH /applications/:id/hire`) & kiểm chứng Concurrency/Rollback | ✅ **Hoàn thành** |
 | 7 | Seeding 191K bản ghi (`@faker-js/faker`, Batch Insert); Migration v3 (3 nhóm Index: Compound ESR, Multikey `skills[]`, Text tiếng Việt); benchmark `explain("executionStats")` Trước/Sau; Stress Test `Promise.all()` | `seed:scale` (191,001 docs / 7.50s), `docs/benchmarks/week7-explain-results.json` (6/6 `COLLSCAN → IXSCAN`, tăng tốc 3.6x–18.6x), Pass 4/4 Stress Test | ✅ **Hoàn thành** |
-| 8 | Giao diện Web minh họa `React + Vite + Tailwind CSS + Axios` (tìm kiếm tiếng Việt, sidebar `$facet`, nộp CV, duyệt đơn HR, biểu đồ Views) & Bộ kiểm thử tự động `Jest + Supertest` | Đã hoàn thành Phần 1 (`frontend/` React+Vite+Tailwind+Axios); tiếp tục Phần 2 (`Jest + Supertest`) | 🚧 **Đang thực hiện** |
+| 8 | Giao diện Web minh họa `React + Vite + Tailwind CSS + Axios` (tìm kiếm tiếng Việt, sidebar `$facet`, nộp CV, duyệt đơn HR, biểu đồ Views) & Bộ kiểm thử tự động `Jest + Supertest` | `frontend/` (5 phân khu, 14 trang kết nối thật 191K docs) + `backend/tests/` (4 suites / 14 test cases PASS 100%, Coverage 83.46% Stmts / 92.70% Funcs / 85.34% Lines), `docs/benchmarks/week8-jest-summary.txt` | ✅ **Hoàn thành** |
 | 9 | Script sao lưu nóng (`mongodump --oplog`), diễn tập xóa nhầm Collection & khôi phục (`mongorestore --drop`), lập biên bản đối chiếu & chụp ảnh nghiệm thu | Script Backup/Restore, biên bản đối chiếu phục hồi, ảnh nghiệm thu Phụ lục A–C | 🗓️ Kế hoạch |
 | 10 | Hoàn thiện báo cáo, slide, tổng duyệt demo, bảo vệ | Báo cáo cuối kỳ, slide, video/demo | 🗓️ Kế hoạch |
 
