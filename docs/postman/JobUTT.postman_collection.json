@@ -6,17 +6,61 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:5000/api", "type": "string" },
-    { "key": "adminToken", "value": "", "type": "string" },
-    { "key": "hrAToken", "value": "", "type": "string" },
-    { "key": "hrBToken", "value": "", "type": "string" },
-    { "key": "candidateToken", "value": "", "type": "string" },
-    { "key": "companyAId", "value": "", "type": "string" },
-    { "key": "jobAId", "value": "", "type": "string" },
-    { "key": "resumeId", "value": "", "type": "string" },
-    { "key": "applicationId", "value": "", "type": "string" },
-    { "key": "interviewId", "value": "", "type": "string" },
-    { "key": "targetUserId", "value": "", "type": "string" }
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "hrAToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "hrBToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "candidateToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "companyAId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jobAId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "resumeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "applicationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "interviewId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "targetUserId",
+      "value": "",
+      "type": "string"
+    }
   ],
   "item": [
     {
@@ -48,7 +92,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"admin@jobutt.edu.vn\",\n  \"password\": \"Admin@123456\"\n}"
@@ -60,7 +109,12 @@
           "name": "Register HR A",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"tuyendung@fintechviet.vn\",\n  \"password\": \"HrPass@123\",\n  \"full_name\": \"Trần Thị Mai\",\n  \"role\": \"HR\"\n}"
@@ -86,7 +140,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"tuyendung@fintechviet.vn\",\n  \"password\": \"HrPass@123\"\n}"
@@ -98,7 +157,12 @@
           "name": "Register HR B",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"hr@hpxanh.vn\",\n  \"password\": \"HrPass@123\",\n  \"full_name\": \"Lê Minh Tuấn\",\n  \"role\": \"HR\"\n}"
@@ -124,7 +188,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"hr@hpxanh.vn\",\n  \"password\": \"HrPass@123\"\n}"
@@ -150,7 +219,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"nguyenvanan.utt@gmail.com\",\n  \"password\": \"CandPass@123\",\n  \"full_name\": \"Nguyễn Văn An\",\n  \"role\": \"CANDIDATE\"\n}"
@@ -176,7 +250,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"nguyenvanan.utt@gmail.com\",\n  \"password\": \"CandPass@123\"\n}"
@@ -188,7 +267,12 @@
           "name": "Get Current User (Me)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/auth/me"
           }
         }
@@ -201,7 +285,12 @@
           "name": "List Users (ADMIN)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/users?page=1&limit=10"
           }
         },
@@ -209,7 +298,12 @@
           "name": "Get User By ID (ADMIN or Self)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/users/{{targetUserId}}"
           }
         },
@@ -218,8 +312,14 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -252,8 +352,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -283,8 +389,14 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -298,8 +410,14 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -332,8 +450,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -371,8 +495,14 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -386,8 +516,14 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrBToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrBToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -400,7 +536,12 @@
           "name": "Delete Job A (HR A or ADMIN)",
           "request": {
             "method": "DELETE",
-            "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/jobs/{{jobAId}}"
           }
         }
@@ -428,8 +569,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{candidateToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -442,7 +589,12 @@
           "name": "List My Resumes (CANDIDATE)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/resumes/me"
           }
         },
@@ -450,7 +602,12 @@
           "name": "Get Resume By ID (Owner or ADMIN)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/resumes/{{resumeId}}"
           }
         },
@@ -459,8 +616,14 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{candidateToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -473,7 +636,12 @@
           "name": "Delete Resume (Owner)",
           "request": {
             "method": "DELETE",
-            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/resumes/{{resumeId}}"
           }
         }
@@ -487,8 +655,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{candidateToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -501,7 +675,12 @@
           "name": "List Saved Jobs (CANDIDATE)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/saved-jobs?page=1&limit=10"
           }
         },
@@ -509,7 +688,12 @@
           "name": "Unsave Job (CANDIDATE)",
           "request": {
             "method": "DELETE",
-            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/saved-jobs/{{jobAId}}"
           }
         }
@@ -537,8 +721,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{candidateToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -551,7 +741,12 @@
           "name": "List Applications (Scoped by Role)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/applications?page=1&limit=10"
           }
         },
@@ -559,7 +754,12 @@
           "name": "Get Application Detail (HR A -> 200 / HR B -> 403)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/applications/{{applicationId}}"
           }
         },
@@ -568,8 +768,14 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -602,8 +808,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -616,7 +828,12 @@
           "name": "List Interviews (Scoped by Role)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/interviews?page=1&limit=10"
           }
         },
@@ -625,8 +842,14 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -644,7 +867,12 @@
           "name": "Recruitment Funnel (HR/ADMIN — v_recruitment_funnel)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/analytics/recruitment-funnel?page=1&limit=10"
           }
         },
