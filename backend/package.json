@@ -17,6 +17,7 @@
     "seed:admin": "tsx src/scripts/seed-admin.ts",
     "seed:scale": "tsx src/scripts/seed-scale.ts",
     "seed:clear": "tsx src/scripts/seed-scale.ts --clear",
+    "db:verify": "tsx src/scripts/verify-db-integrity.ts",
     "benchmark:explain": "tsx src/scripts/benchmark-explain.ts",
     "test": "jest --runInBand",
     "test:coverage": "jest --runInBand --coverage",

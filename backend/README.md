@@ -42,6 +42,7 @@ backend/
 │   ├── scripts/
 │   │   ├── seed-admin.ts          # Khởi tạo tài khoản ADMIN mặc định
 │   │   ├── seed-scale.ts          # Seeding quy mô lớn (~191,001 docs, @faker-js/faker Batch Insert) & --clear
+│   │   ├── verify-db-integrity.ts # Kiểm định toàn vẹn 7 bảng, $jsonSchema, 18 Indexes, 2 Views, RBAC & IXSCAN
 │   │   ├── benchmark-explain.ts   # Đo .explain("executionStats") Trước/Sau đánh Index -> docs/benchmarks/
 │   │   └── stress-test.ts         # Stress Test đồng thời Promise.all() (3 luồng ACID + $facet trên 40K jobs)
 │   ├── services/                  # Health service
@@ -97,6 +98,9 @@ npm run seed:scale
 
 # Dọn sạch dữ liệu seed (giữ nguyên tài khoản ADMIN)
 npm run seed:clear
+
+# Kiểm định toàn vẹn CSDL (191,001 docs, 7 $jsonSchema, 18 Indexes, 2 Views, RBAC & IXSCAN)
+npm run db:verify
 
 # Chạy Benchmark .explain("executionStats") Trước/Sau đánh Index
 npm run benchmark:explain
