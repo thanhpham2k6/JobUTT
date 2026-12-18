@@ -1,0 +1,125 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import {
+  axiosClient,
+  TOKEN_STORAGE_KEY,
+  USER_STORAGE_KEY,
+} from '../api/axiosClient';
+import { ApiSuccessResponse, AuthPayload, SafeUser, UserRole } from '../types/api';
+
+interface AuthContextValue {
+  user: SafeUser | null;
+  token: string | null;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<SafeUser>;
+  register: (payload: {
+    email: string;
+    password: string;
+    full_name: string;
+    role: Extract<UserRole, 'CANDIDATE' | 'HR'>;
+  }) => Promise<SafeUser>;
+  refreshUser: () => Promise<SafeUser | null>;
+  logout: () => void;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [token, setToken] = useState<string | null>(() =>
+    localStorage.getItem(TOKEN_STORAGE_KEY)
+  );
+  const [user, setUser] = useState<SafeUser | null>(() => {
+    const raw = localStorage.getItem(USER_STORAGE_KEY);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as SafeUser;
+    } catch {
+      return null;
+    }
+  });
+  const [loading, setLoading] = useState<boolean>(Boolean(token));
+
+  const persistAuth = useCallback((nextToken: string, nextUser: SafeUser) => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, nextToken);
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
+    setToken(nextToken);
+    setUser(nextUser);
+  }, []);
+
+  const logout = useCallback(() => {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(USER_STORAGE_KEY);
+    setToken(null);
+    setUser(null);
+  }, []);
+
+  const refreshUser = useCallback(async (): Promise<SafeUser | null> => {
+    const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (!savedToken) {
+      setLoading(false);
+      return null;
+    }
+    try {
+      const res = await axiosClient.get<ApiSuccessResponse<SafeUser>>('/auth/me');
+      const freshUser = res.data.data;
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(freshUser));
+      setUser(freshUser);
+      return freshUser;
+    } catch {
+      logout();
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  }, [logout]);
+
+  useEffect(() => {
+    if (token) {
+      void refreshUser();
+    } else {
+      setLoading(false);
+    }
+  }, [token, refreshUser]);
+
+  const login = useCallback(
+    async (email: string, password: string): Promise<SafeUser> => {
+      const res = await axiosClient.post<ApiSuccessResponse<AuthPayload>>('/auth/login', {
+        email,
+        password,
+      });
+      persistAuth(res.data.data.access_token, res.data.data.user);
+      return res.data.data.user;
+    },
+    [persistAuth]
+  );
+
+  const register = useCallback(
+    async (payload: {
+      email: string;
+      password: string;
+      full_name: string;
+      role: Extract<UserRole, 'CANDIDATE' | 'HR'>;
+    }): Promise<SafeUser> => {
+      const res = await axiosClient.post<ApiSuccessResponse<AuthPayload>>(
+        '/auth/register',
+        payload
+      );
+      persistAuth(res.data.data.access_token, res.data.data.user);
+      return res.data.data.user;
+    },
+    [persistAuth]
+  );
+
+  return (
+    <AuthContext.Provider
+      value={{ user, token, loading, login, register, refreshUser, logout }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth phải được sử dụng bên trong AuthProvider');
+  return ctx;
+}

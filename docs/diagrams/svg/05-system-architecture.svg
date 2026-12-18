@@ -36,7 +36,7 @@
     <!-- Card 1b: Web Frontend -->
     <rect x="30" y="164" width="206" height="76" rx="7" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.3"/>
     <text x="133" y="184" text-anchor="middle" fill="#0F2942" font-size="11.0" font-weight="700">Web App (React + Vite)</text>
-    <text x="133" y="202" text-anchor="middle" fill="#475569" font-size="9.5">Tailwind CSS + Axios (Tuần 8)</text>
+    <text x="133" y="202" text-anchor="middle" fill="#475569" font-size="9.5">Tailwind CSS + Axios (:5173)</text>
     <text x="133" y="218" text-anchor="middle" fill="#475569" font-size="9.5">CANDIDATE · HR · ADMIN</text>
     <text x="133" y="232" text-anchor="middle" fill="#0D9488" font-size="9.2" font-weight="600">HTTP/JSON + Bearer JWT</text>
 
