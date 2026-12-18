@@ -145,8 +145,12 @@ JobUTT/
 │   │   └── JobUTT.postman_collection.json   # Postman Collection v2.1 (9 folders, 41 requests)
 │   ├── reports/
 │   │   ├── JobUTT_BaoCao_TienDo_Tuan1_4_Nhom1.docx   # Báo cáo sơ kết tiến độ Tuần 1–4
-│   │   └── JobUTT_BienBan_SaoLuu_PhucHoi_Tuan9.md    # Biên bản diễn tập sao lưu nóng & khôi phục thảm họa Tuần 9
-│   ├── screenshots/               # Ảnh nghiệm thu cho Phụ lục A–C
+│   │   ├── JobUTT_BienBan_SaoLuu_PhucHoi_Tuan9.md    # Biên bản diễn tập sao lưu nóng & khôi phục thảm họa Tuần 9
+│   │   ├── JobUTT_BaoCao_TongKet_Nhom1.docx          # Báo cáo tổng kết cuối kỳ (5 Chương + 3 Phụ lục, 18 bảng, 16 hình)
+│   │   ├── JobUTT_BaoCao_TongKet_Nhom1.pdf           # Bản PDF xuất từ Báo cáo tổng kết cuối kỳ (đã cập nhật Mục lục)
+│   │   ├── JobUTT_Slide_BaoVe_Nhom1.pptx             # Bộ 17 Slide bảo vệ đồ án (tông Navy/Teal, 16:9)
+│   │   └── JobUTT_KichBan_Demo_BaoVe.md              # Kịch bản Demo trực tiếp 10–12 phút & 10 câu hỏi phản biện
+│   ├── screenshots/               # 12 ảnh chụp & biểu đồ nghiệm thu (Tuần 3–10) cho Phụ lục A–C
 │   ├── Nhom1_DeCuongChiTiet_DT3_JobUTT.pdf   # Đề cương chi tiết
 │   ├── PHAN_CONG.md               # Bảng phân công & kế hoạch 10 tuần
 │   └── schemas-sample.json        # JSON mẫu chuẩn 7 Collection (hợp đồng dữ liệu)
@@ -201,7 +205,7 @@ JobUTT/
 | 7 | Seeding 191K bản ghi (`@faker-js/faker`, Batch Insert); Migration v3 (3 nhóm Index: Compound ESR, Multikey `skills[]`, Text tiếng Việt); benchmark `explain("executionStats")` Trước/Sau; Stress Test `Promise.all()` | `seed:scale` (191,001 docs / 7.50s), `docs/benchmarks/week7-explain-results.json` (6/6 `COLLSCAN → IXSCAN`, tăng tốc 3.6x–18.6x), Pass 4/4 Stress Test | ✅ **Hoàn thành** |
 | 8 | Giao diện Web minh họa `React + Vite + Tailwind CSS + Axios` (tìm kiếm tiếng Việt, sidebar `$facet`, nộp CV, duyệt đơn HR, biểu đồ Views) & Bộ kiểm thử tự động `Jest + Supertest` | `frontend/` (5 phân khu, 14 trang kết nối thật 191K docs) + `backend/tests/` (4 suites / 14 test cases PASS 100%, Coverage 83.46% Stmts / 92.70% Funcs / 85.34% Lines), `docs/benchmarks/week8-jest-summary.txt` | ✅ **Hoàn thành** |
 | 9 | Script sao lưu nóng (`mongodump --oplog`), diễn tập xóa nhầm Collection & khôi phục (`mongorestore --oplogReplay --drop`), lập biên bản đối chiếu & kiểm định toàn vẹn | `scripts/backup-mongo.{ps1,sh}`, `scripts/restore-mongo.{ps1,sh}`, `db:verify`, `docs/reports/JobUTT_BienBan_SaoLuu_PhucHoi_Tuan9.md` (Backup `17.06 MB` / `1.43s`, RTO `8.05s`, khôi phục 100% `191,001` docs, 7 `$jsonSchema`, 18 Indexes, 2 Views & `IXSCAN`) | ✅ **Hoàn thành** |
-| 10 | Hoàn thiện báo cáo, slide, tổng duyệt demo, bảo vệ | Báo cáo cuối kỳ, slide, video/demo | 🗓️ Kế hoạch |
+| 10 | Bổ sung ảnh nghiệm thu Tuần 5–9, hoàn thiện báo cáo tổng kết cuối kỳ, slide bảo vệ & kịch bản demo trực tiếp | `docs/screenshots/08–12*.png`, `docs/reports/JobUTT_BaoCao_TongKet_Nhom1.{docx,pdf}`, `docs/reports/JobUTT_Slide_BaoVe_Nhom1.pptx` (17 slide), `docs/reports/JobUTT_KichBan_Demo_BaoVe.md` (kèm 10 câu hỏi phản biện) | ✅ **Hoàn thành (10/10)** |
 
 ## 8. Quy tắc làm việc nhóm
 
