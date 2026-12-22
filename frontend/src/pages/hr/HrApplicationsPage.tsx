@@ -16,7 +16,11 @@ import {
   PopulatedJobSummary,
   PopulatedResumeSummary,
 } from '../../types/api';
-import { APP_STATUS_BADGE, formatDateTimeVi } from '../../utils/format';
+import {
+  APP_STATUS_BADGE,
+  formatDateTimeVi,
+  JOB_STATUS_BADGE,
+} from '../../utils/format';
 
 const TIME_SLOTS = [
   '08:30-09:30',
@@ -80,7 +84,7 @@ export const HrApplicationsPage: React.FC = () => {
     if (!schedulingApp) return;
     setSubmitting(true);
     try {
-      const res = await scheduleInterviewApi({
+      await scheduleInterviewApi({
         application_id: schedulingApp._id,
         interview_date: new Date(`${interviewDate}T00:00:00.000Z`).toISOString(),
         time_slot: timeSlot.trim(),
@@ -88,32 +92,30 @@ export const HrApplicationsPage: React.FC = () => {
         location_or_link: locationOrLink.trim(),
         notes: notes.trim(),
       });
-      showSuccess(
-        res.message || 'Đặt lịch phỏng vấn thành công (chuyển đơn sang INTERVIEW)',
-        '201 Created · ACID Luồng 2'
-      );
+      showSuccess('Đặt lịch phỏng vấn thành công!');
       setSchedulingApp(null);
       await loadApps();
     } catch (err) {
-      showError(err, 'Đặt lịch bị từ chối (Partial Unique + Rollback)');
+      showError(err, 'Không thể đặt lịch phỏng vấn');
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleHire = async (app: ApplicationItem) => {
-    const note = window.prompt('Ghi chú chốt trúng tuyển HIRED (tùy chọn):', 'Đạt yêu cầu chuyên môn — Chốt HIRED');
+    const note = window.prompt('Ghi chú xác nhận trúng tuyển (tùy chọn):', 'Đạt yêu cầu chuyên môn');
     if (note === null) return;
 
     try {
       const res = await hireApplicationApi(app._id, note);
-      const badge = res.data.auto_closed
-        ? `200 OK · AUTO-CLOSED (${res.data.job.hired_count}/${res.data.job.hiring_quota})`
-        : `200 OK · HIRED (${res.data.job.hired_count}/${res.data.job.hiring_quota})`;
-      showSuccess(res.message || 'Chốt trúng tuyển HIRED thành công', badge);
+      showSuccess(
+        res.data.auto_closed
+          ? 'Đã xác nhận trúng tuyển — Tin tuyển dụng đã tự động đóng do tuyển đủ chỉ tiêu.'
+          : 'Đã xác nhận ứng viên trúng tuyển thành công!'
+      );
       await loadApps();
     } catch (err) {
-      showError(err, 'Không thể chốt HIRED (ACID Rollback)');
+      showError(err, 'Không thể xác nhận trúng tuyển');
     }
   };
 
@@ -122,14 +124,11 @@ export const HrApplicationsPage: React.FC = () => {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-extrabold text-navy-900">
-            <Send className="h-6 w-6 text-tealbrand-600" />
-            Duyệt đơn ứng tuyển (Cô lập company_id · ACID Luồng 2 &amp; 3)
+            <Send className="h-6 w-6 text-utt-600" />
+            Duyệt đơn ứng tuyển
           </h1>
           <p className="mt-1 text-xs text-slate-600">
-            HR chỉ thấy đơn thuộc đúng <code className="font-mono">company_id</code> của mình. Đặt
-            lịch trùng ca trả <strong>HTTP 409</strong> (rollback trạng thái đơn); Chốt{' '}
-            <strong>HIRED</strong> đủ chỉ tiêu tự chuyển tin sang{' '}
-            <code className="font-mono">CLOSED</code>.
+            Xem hồ sơ ứng viên, sắp xếp lịch phỏng vấn và xác nhận kết quả tuyển dụng cho doanh nghiệp của bạn.
           </p>
         </div>
 
@@ -142,13 +141,13 @@ export const HrApplicationsPage: React.FC = () => {
           className="input-base !w-52"
         >
           <option value="">Tất cả trạng thái</option>
-          <option value="APPLIED">APPLIED</option>
-          <option value="SCREENING">SCREENING</option>
-          <option value="INTERVIEW">INTERVIEW</option>
-          <option value="OFFER">OFFER</option>
-          <option value="HIRED">HIRED</option>
-          <option value="REJECTED">REJECTED</option>
-          <option value="WITHDRAWN">WITHDRAWN</option>
+          <option value="APPLIED">Đã nộp</option>
+          <option value="SCREENING">Đang sàng lọc</option>
+          <option value="INTERVIEW">Phỏng vấn</option>
+          <option value="OFFER">Đề nghị nhận việc</option>
+          <option value="HIRED">Trúng tuyển</option>
+          <option value="REJECTED">Từ chối</option>
+          <option value="WITHDRAWN">Đã rút hồ sơ</option>
         </select>
       </div>
 
@@ -159,10 +158,10 @@ export const HrApplicationsPage: React.FC = () => {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-base font-bold text-navy-900">
-                  Đặt lịch phỏng vấn (ACID Luồng 2)
+                  Đặt lịch phỏng vấn
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Bảo vệ chống trùng ca bằng 2 Partial Unique Index (<code className="font-mono">status: &quot;SCHEDULED&quot;</code>)
+                  Chọn ngày, khung giờ và hình thức phỏng vấn phù hợp với ứng viên.
                 </p>
               </div>
               <button
@@ -190,7 +189,7 @@ export const HrApplicationsPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Khung giờ (time_slot) *
+                    Khung giờ *
                   </label>
                   <select
                     value={timeSlot}
@@ -214,8 +213,8 @@ export const HrApplicationsPage: React.FC = () => {
                     onChange={(e) => setMode(e.target.value as InterviewMode)}
                     className="input-base"
                   >
-                    <option value="ONLINE">ONLINE</option>
-                    <option value="OFFLINE">OFFLINE</option>
+                    <option value="ONLINE">Trực tuyến</option>
+                    <option value="OFFLINE">Trực tiếp</option>
                   </select>
                 </div>
                 <div>
@@ -249,9 +248,9 @@ export const HrApplicationsPage: React.FC = () => {
                 >
                   Đóng
                 </button>
-                <button type="submit" disabled={submitting} className="btn-teal">
+                <button type="submit" disabled={submitting} className="btn-utt">
                   <CalendarPlus className="h-4 w-4" />
-                  {submitting ? 'Đang chạy ACID...' : 'Xác nhận đặt lịch'}
+                  {submitting ? 'Đang lưu lịch...' : 'Xác nhận đặt lịch'}
                 </button>
               </div>
             </form>
@@ -294,11 +293,11 @@ export const HrApplicationsPage: React.FC = () => {
                       </span>
                     </div>
 
-                    <div className="mt-1 text-xs font-semibold text-tealbrand-700">
+                    <div className="mt-1 text-xs font-semibold text-utt-700">
                       Vị trí: {job ? job.title : String(app.job_id)}
                       {job?.status && (
-                        <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
-                          Job: {job.status}
+                        <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                          {JOB_STATUS_BADGE[job.status]?.label ?? job.status}
                         </span>
                       )}
                     </div>
@@ -319,8 +318,10 @@ export const HrApplicationsPage: React.FC = () => {
                     )}
 
                     <div className="mt-2 text-[11px] text-slate-400">
-                      Nộp lúc: {formatDateTimeVi(app.created_at)} · Lịch sử trạng thái:{' '}
-                      {app.status_history.map((h) => h.status).join(' → ')}
+                      Nộp lúc: {formatDateTimeVi(app.created_at)} · Tiến trình:{' '}
+                      {app.status_history
+                        .map((h) => APP_STATUS_BADGE[h.status]?.label ?? h.status)
+                        .join(' → ')}
                     </div>
                   </div>
 
@@ -331,17 +332,17 @@ export const HrApplicationsPage: React.FC = () => {
                       onClick={() => setSchedulingApp(app)}
                       className="btn-secondary !px-3 !py-1.5 text-xs"
                     >
-                      <CalendarPlus className="h-3.5 w-3.5 text-tealbrand-600" />
+                      <CalendarPlus className="h-3.5 w-3.5 text-utt-600" />
                       Đặt lịch PV
                     </button>
                     <button
                       type="button"
                       disabled={!canAct}
                       onClick={() => handleHire(app)}
-                      className="btn-teal !px-3 !py-1.5 text-xs"
+                      className="btn-utt !px-3 !py-1.5 text-xs"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Chốt HIRED
+                      Xác nhận trúng tuyển
                     </button>
                   </div>
                 </div>

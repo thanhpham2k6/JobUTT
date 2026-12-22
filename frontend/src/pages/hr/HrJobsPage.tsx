@@ -11,7 +11,12 @@ import { PaginationBar } from '../../components/PaginationBar';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { Job, JobStatus, JobWorkMode, PaginationMeta } from '../../types/api';
-import { formatDateVi, formatSalaryRange, JOB_STATUS_BADGE } from '../../utils/format';
+import {
+  formatDateVi,
+  formatSalaryRange,
+  JOB_STATUS_BADGE,
+  WORK_MODE_LABELS,
+} from '../../utils/format';
 
 interface JobFormState {
   title: string;
@@ -148,13 +153,10 @@ export const HrJobsPage: React.FC = () => {
 
       if (editingId) {
         await updateJobApi(editingId, payload);
-        showSuccess('Đã cập nhật tin tuyển dụng', '200 OK');
+        showSuccess('Đã cập nhật tin tuyển dụng thành công');
       } else {
         await createJobApi(payload);
-        showSuccess(
-          'Đăng tin thành công (tự nhúng company_snapshot & sinh search_normalized)',
-          '201 Created'
-        );
+        showSuccess('Đăng tin tuyển dụng mới thành công');
       }
       setShowForm(false);
       await loadJobs();
@@ -169,7 +171,7 @@ export const HrJobsPage: React.FC = () => {
     if (!window.confirm('Bạn có chắc muốn xóa tin tuyển dụng này?')) return;
     try {
       await deleteJobApi(id);
-      showSuccess('Đã xóa tin tuyển dụng', '200 OK');
+      showSuccess('Đã xóa tin tuyển dụng');
       await loadJobs();
     } catch (err) {
       showError(err);
@@ -184,9 +186,9 @@ export const HrJobsPage: React.FC = () => {
             Tài khoản HR chưa gắn với doanh nghiệp nào
           </p>
           <p className="mt-1 text-sm text-slate-600">
-            Hãy đăng ký hồ sơ doanh nghiệp và chờ ADMIN duyệt (<code className="font-mono">VERIFIED</code>) trước khi đăng tin.
+            Hãy đăng ký hồ sơ doanh nghiệp và chờ quản trị viên phê duyệt trước khi đăng tin tuyển dụng.
           </p>
-          <Link to="/hr/company" className="btn-teal mt-4">
+          <Link to="/hr/company" className="btn-utt mt-4">
             Đăng ký Hồ sơ Doanh nghiệp
           </Link>
         </div>
@@ -199,12 +201,11 @@ export const HrJobsPage: React.FC = () => {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-extrabold text-navy-900">
-            <Briefcase className="h-6 w-6 text-tealbrand-600" />
-            Quản lý Tin tuyển dụng (HR)
+            <Briefcase className="h-6 w-6 text-utt-600" />
+            Quản lý Tin tuyển dụng
           </h1>
           <p className="mt-1 text-xs text-slate-600">
-            Chỉ doanh nghiệp đã duyệt <code className="font-mono">VERIFIED</code> mới được đăng tin
-            (nếu chưa duyệt API chặn <strong>HTTP 403</strong>).
+            Đăng tin, chỉnh sửa và theo dõi tiến độ tuyển dụng của doanh nghiệp.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -217,12 +218,12 @@ export const HrJobsPage: React.FC = () => {
             className="input-base !w-44"
           >
             <option value="">Tất cả trạng thái</option>
-            <option value="OPEN">OPEN</option>
-            <option value="DRAFT">DRAFT</option>
-            <option value="CLOSED">CLOSED</option>
-            <option value="EXPIRED">EXPIRED</option>
+            <option value="OPEN">Đang tuyển</option>
+            <option value="DRAFT">Bản nháp</option>
+            <option value="CLOSED">Đã đóng</option>
+            <option value="EXPIRED">Hết hạn</option>
           </select>
-          <button type="button" onClick={openCreate} className="btn-teal">
+          <button type="button" onClick={openCreate} className="btn-utt">
             <Plus className="h-4 w-4" />
             Đăng tin mới
           </button>
@@ -230,7 +231,7 @@ export const HrJobsPage: React.FC = () => {
       </div>
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="card mb-6 border-tealbrand-300 p-6">
+        <form onSubmit={handleSubmit} className="card mb-6 border-utt-300 p-6">
           <h2 className="text-base font-bold text-navy-900">
             {editingId ? 'Chỉnh sửa tin tuyển dụng' : 'Đăng tin tuyển dụng mới'}
           </h2>
@@ -262,7 +263,7 @@ export const HrJobsPage: React.FC = () => {
 
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Kỹ năng (skills[] — cách nhau bởi dấu phẩy)
+                Kỹ năng yêu cầu (cách nhau bởi dấu phẩy)
               </label>
               <input
                 type="text"
@@ -279,9 +280,9 @@ export const HrJobsPage: React.FC = () => {
                 onChange={(e) => setForm({ ...form, work_mode: e.target.value as JobWorkMode })}
                 className="input-base"
               >
-                <option value="ONSITE">ONSITE</option>
-                <option value="HYBRID">HYBRID</option>
-                <option value="REMOTE">REMOTE</option>
+                <option value="ONSITE">Tại văn phòng</option>
+                <option value="HYBRID">Linh hoạt</option>
+                <option value="REMOTE">Làm việc từ xa</option>
               </select>
             </div>
 
@@ -332,7 +333,7 @@ export const HrJobsPage: React.FC = () => {
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Chỉ tiêu tuyển (hiring_quota ≥ 1) *
+                Chỉ tiêu cần tuyển *
               </label>
               <input
                 type="number"
@@ -346,7 +347,7 @@ export const HrJobsPage: React.FC = () => {
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Giới hạn hồ sơ (max_applications ≥ 1) *
+                Số hồ sơ tiếp nhận tối đa *
               </label>
               <input
                 type="number"
@@ -359,7 +360,7 @@ export const HrJobsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Hạn nộp (deadline) *</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Hạn nộp hồ sơ *</label>
               <input
                 type="date"
                 required
@@ -376,10 +377,10 @@ export const HrJobsPage: React.FC = () => {
                 onChange={(e) => setForm({ ...form, status: e.target.value as JobStatus })}
                 className="input-base"
               >
-                <option value="OPEN">OPEN</option>
-                <option value="DRAFT">DRAFT</option>
-                <option value="CLOSED">CLOSED</option>
-                <option value="EXPIRED">EXPIRED</option>
+                <option value="OPEN">Đang tuyển</option>
+                <option value="DRAFT">Bản nháp</option>
+                <option value="CLOSED">Đã đóng</option>
+                <option value="EXPIRED">Hết hạn</option>
               </select>
             </div>
           </div>
@@ -422,16 +423,16 @@ export const HrJobsPage: React.FC = () => {
                     <td className="px-4 py-3">
                       <Link
                         to={`/jobs/${job._id}`}
-                        className="font-semibold text-navy-900 hover:text-tealbrand-700"
+                        className="font-semibold text-navy-900 hover:text-utt-700"
                       >
                         {job.title}
                       </Link>
                       <div className="mt-0.5 text-xs text-slate-500">
-                        Snapshot: {job.company_snapshot.name} ({job.work_mode})
+                        {job.company_snapshot.name} · {WORK_MODE_LABELS[job.work_mode] ?? job.work_mode}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-xs">
-                      <div className="font-semibold text-tealbrand-700">
+                      <div className="font-semibold text-utt-700">
                         {formatSalaryRange(job.salary_range.min, job.salary_range.max)}
                       </div>
                       <div className="text-slate-500">{job.location.city}</div>
@@ -440,7 +441,7 @@ export const HrJobsPage: React.FC = () => {
                       <span
                         className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.cls}`}
                       >
-                        {job.status}
+                        {badge.label}
                       </span>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs">

@@ -9,9 +9,7 @@ import {
   MapPin,
   RotateCcw,
   Search,
-  Sparkles,
   Users,
-  Zap,
 } from 'lucide-react';
 import { searchJobsApi, SearchJobsParams } from '../api/services';
 import { PaginationBar } from '../components/PaginationBar';
@@ -20,12 +18,12 @@ import { JobFacetSearchData, JobWorkMode, PaginationMeta } from '../types/api';
 import { formatDateVi, formatSalaryRange, WORK_MODE_LABELS } from '../utils/format';
 
 const QUICK_QUERIES = [
-  'kỹ sư devops',
-  'ky su devops',
-  'blockchain',
-  'flutter',
+  'Kỹ sư DevOps',
   'Lập trình viên Backend',
-  'elasticsearch',
+  'Frontend React',
+  'Flutter',
+  'Blockchain',
+  'Data Engineer',
 ];
 
 const SALARY_BUCKET_RANGES: Record<string, { min?: number; max?: number }> = {
@@ -47,7 +45,6 @@ export const HomeSearchPage: React.FC = () => {
   const [page, setPage] = useState<number>(1);
 
   const [loading, setLoading] = useState<boolean>(true);
-  const [elapsedMs, setElapsedMs] = useState<number>(0);
   const [facetData, setFacetData] = useState<JobFacetSearchData | null>(null);
   const [pagination, setPagination] = useState<PaginationMeta>({
     page: 1,
@@ -74,9 +71,8 @@ export const HomeSearchPage: React.FC = () => {
       const res = await searchJobsApi(params);
       setFacetData(res.data);
       setPagination(res.pagination);
-      setElapsedMs(res.elapsedMs);
     } catch (err) {
-      showError(err, 'Lỗi tìm kiếm $facet');
+      showError(err, 'Không thể tải danh sách việc làm');
     } finally {
       setLoading(false);
     }
@@ -107,31 +103,16 @@ export const HomeSearchPage: React.FC = () => {
   return (
     <div>
       {/* Hero Banner */}
-      <section className="bg-gradient-to-r from-navy-900 via-navy-800 to-navy-700 text-white">
+      <section className="bg-gradient-to-r from-utt-700 via-utt-600 to-utt-500 text-white">
         <div className="mx-auto max-w-7xl px-4 py-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-tealbrand-600/20 px-3 py-1 text-xs font-semibold text-tealbrand-100 ring-1 ring-tealbrand-500/40">
-                <Sparkles className="h-3.5 w-3.5" />
-                MongoDB Aggregation $facet · Text + Compound ESR + Multikey Index
-              </div>
-              <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
-                Tìm kiếm Việc làm Tiếng Việt &amp; Lọc Đa tiêu chí Thời gian thực
-              </h1>
-              <p className="mt-1 text-sm text-slate-300">
-                Tìm kiếm có dấu &amp; không dấu trên tập dữ liệu 40,000 tin tuyển dụng (tổng 191,001
-                bản ghi trên Replica Set <code className="font-mono text-tealbrand-100">rs0</code>).
-              </p>
-            </div>
-            <div className="flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-xs backdrop-blur-sm">
-              <Zap className="h-4 w-4 text-amber-300" />
-              <div>
-                <div className="text-slate-300">Tốc độ truy vấn $facet</div>
-                <div className="font-mono text-base font-bold text-white">
-                  {loading ? '...' : `${elapsedMs} ms`}
-                </div>
-              </div>
-            </div>
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+              Tìm kiếm việc làm phù hợp với bạn
+            </h1>
+            <p className="mt-1.5 text-sm text-orange-50/95">
+              Khám phá hàng chục nghìn cơ hội nghề nghiệp mới nhất từ các doanh nghiệp uy tín trên
+              toàn quốc.
+            </p>
           </div>
 
           <form onSubmit={handleSearchSubmit} className="mt-5 flex flex-col gap-2.5 sm:flex-row">
@@ -141,11 +122,11 @@ export const HomeSearchPage: React.FC = () => {
                 type="text"
                 value={queryInput}
                 onChange={(e) => setQueryInput(e.target.value)}
-                placeholder="Nhập từ khóa tiếng Việt có dấu hoặc không dấu (vd: kỹ sư devops, ky su devops, blockchain...)"
-                className="w-full rounded-xl border-0 bg-white py-3 pl-10 pr-4 text-sm text-slate-900 shadow-md placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-tealbrand-500"
+                placeholder="Nhập vị trí công việc, kỹ năng hoặc tên công ty (vd: Kỹ sư DevOps, Backend, Flutter...)"
+                className="w-full rounded-xl border-0 bg-white py-3 pl-10 pr-4 text-sm text-slate-900 shadow-md placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-navy-800/40"
               />
             </div>
-            <button type="submit" className="btn-teal px-6 py-3 text-sm">
+            <button type="submit" className="btn-primary px-6 py-3 text-sm shadow-md">
               <Search className="h-4 w-4" />
               Tìm kiếm
             </button>
@@ -153,7 +134,7 @@ export const HomeSearchPage: React.FC = () => {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm font-medium text-white hover:bg-white/20"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/30 bg-white/15 px-4 py-3 text-sm font-medium text-white hover:bg-white/25"
               >
                 <RotateCcw className="h-4 w-4" />
                 Xóa lọc
@@ -162,7 +143,7 @@ export const HomeSearchPage: React.FC = () => {
           </form>
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-slate-300">Thử nhanh (có/không dấu):</span>
+            <span className="text-orange-100">Từ khóa phổ biến:</span>
             {QUICK_QUERIES.map((kw) => (
               <button
                 key={kw}
@@ -172,7 +153,7 @@ export const HomeSearchPage: React.FC = () => {
                   setAppliedQ(kw);
                   setPage(1);
                 }}
-                className="rounded-full bg-white/10 px-2.5 py-0.5 text-slate-100 transition hover:bg-tealbrand-600"
+                className="rounded-full bg-white/15 px-2.5 py-0.5 text-white transition hover:bg-navy-800"
               >
                 {kw}
               </button>
@@ -181,27 +162,24 @@ export const HomeSearchPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Main Content: Sidebar $facet + Job Grid */}
+      {/* Main Content: Sidebar Filters + Job Grid */}
       <div className="mx-auto max-w-7xl px-4 py-6">
         <div className="grid gap-6 lg:grid-cols-12">
-          {/* Sidebar Faceted Search (4 nhánh $facet) */}
+          {/* Sidebar Filters */}
           <aside className="space-y-4 lg:col-span-3">
             <div className="card p-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                 <div className="flex items-center gap-1.5 text-sm font-bold text-navy-900">
-                  <Filter className="h-4 w-4 text-tealbrand-600" />
-                  Bộ lọc Faceted Search
+                  <Filter className="h-4 w-4 text-utt-600" />
+                  Bộ lọc tìm kiếm
                 </div>
-                <span className="rounded bg-tealbrand-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-tealbrand-700">
-                  $facet
-                </span>
               </div>
 
-              {/* Facet 1: by_city */}
+              {/* Filter 1: City */}
               <div className="mt-4">
                 <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
-                  <MapPin className="h-3.5 w-3.5 text-tealbrand-600" />
-                  Thành phố (by_city)
+                  <MapPin className="h-3.5 w-3.5 text-utt-600" />
+                  Thành phố
                 </h3>
                 <div className="space-y-1">
                   {(facetData?.by_city ?? []).map((item) => {
@@ -223,7 +201,7 @@ export const HomeSearchPage: React.FC = () => {
                         <span className="truncate">{item.city}</span>
                         <span
                           className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
-                            active ? 'bg-tealbrand-600 text-white' : 'bg-slate-100 text-slate-600'
+                            active ? 'bg-utt-600 text-white' : 'bg-slate-100 text-slate-600'
                           }`}
                         >
                           {item.count.toLocaleString('vi-VN')}
@@ -237,11 +215,11 @@ export const HomeSearchPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Facet 2: by_work_mode */}
+              {/* Filter 2: Work Mode */}
               <div className="mt-5 border-t border-slate-100 pt-4">
                 <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
-                  <Briefcase className="h-3.5 w-3.5 text-tealbrand-600" />
-                  Hình thức (by_work_mode)
+                  <Briefcase className="h-3.5 w-3.5 text-utt-600" />
+                  Hình thức làm việc
                 </h3>
                 <div className="space-y-1">
                   {(facetData?.by_work_mode ?? []).map((item) => {
@@ -263,7 +241,7 @@ export const HomeSearchPage: React.FC = () => {
                         <span>{WORK_MODE_LABELS[item.work_mode] ?? item.work_mode}</span>
                         <span
                           className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
-                            active ? 'bg-tealbrand-600 text-white' : 'bg-slate-100 text-slate-600'
+                            active ? 'bg-utt-600 text-white' : 'bg-slate-100 text-slate-600'
                           }`}
                         >
                           {item.count.toLocaleString('vi-VN')}
@@ -274,11 +252,11 @@ export const HomeSearchPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Facet 3: by_salary_bucket */}
+              {/* Filter 3: Salary Range */}
               <div className="mt-5 border-t border-slate-100 pt-4">
                 <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
-                  <DollarSign className="h-3.5 w-3.5 text-tealbrand-600" />
-                  Khoảng lương (by_salary_bucket)
+                  <DollarSign className="h-3.5 w-3.5 text-utt-600" />
+                  Mức lương
                 </h3>
                 <div className="space-y-1">
                   {(facetData?.by_salary_bucket ?? []).map((item) => {
@@ -301,7 +279,7 @@ export const HomeSearchPage: React.FC = () => {
                         <span>{item.label}</span>
                         <span
                           className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
-                            active ? 'bg-tealbrand-600 text-white' : 'bg-slate-100 text-slate-600'
+                            active ? 'bg-utt-600 text-white' : 'bg-slate-100 text-slate-600'
                           }`}
                         >
                           {item.count.toLocaleString('vi-VN')}
@@ -312,10 +290,10 @@ export const HomeSearchPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Facet 4: by_skills */}
+              {/* Filter 4: Top Skills */}
               <div className="mt-5 border-t border-slate-100 pt-4">
                 <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
-                  Kỹ năng nổi bật (by_skills)
+                  Kỹ năng nổi bật
                 </h3>
                 <div className="flex flex-wrap gap-1.5">
                   {(facetData?.by_skills ?? []).map((item) => {
@@ -330,12 +308,12 @@ export const HomeSearchPage: React.FC = () => {
                         }}
                         className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                           active
-                            ? 'border-tealbrand-600 bg-tealbrand-600 text-white'
-                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-tealbrand-500'
+                            ? 'border-utt-600 bg-utt-600 text-white'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-utt-500'
                         }`}
                       >
                         <span>{item.skill}</span>
-                        <span className={active ? 'text-tealbrand-100' : 'text-slate-400'}>
+                        <span className={active ? 'text-utt-100' : 'text-slate-400'}>
                           ({item.count.toLocaleString('vi-VN')})
                         </span>
                       </button>
@@ -359,7 +337,7 @@ export const HomeSearchPage: React.FC = () => {
                   <>
                     {' '}
                     cho từ khóa{' '}
-                    <span className="rounded bg-tealbrand-50 px-1.5 py-0.5 font-semibold text-tealbrand-700">
+                    <span className="rounded bg-utt-50 px-1.5 py-0.5 font-semibold text-utt-700">
                       "{appliedQ}"
                     </span>
                   </>
@@ -375,11 +353,11 @@ export const HomeSearchPage: React.FC = () => {
                   )}
                   {workMode && (
                     <span className="rounded-full bg-navy-50 px-2.5 py-0.5 font-medium text-navy-800">
-                      {workMode}
+                      {WORK_MODE_LABELS[workMode] ?? workMode}
                     </span>
                   )}
                   {skill && (
-                    <span className="rounded-full bg-tealbrand-50 px-2.5 py-0.5 font-medium text-tealbrand-700">
+                    <span className="rounded-full bg-utt-50 px-2.5 py-0.5 font-medium text-utt-700">
                       Kỹ năng: {skill}
                     </span>
                   )}
@@ -421,25 +399,25 @@ export const HomeSearchPage: React.FC = () => {
                     <Link
                       key={job._id}
                       to={`/jobs/${job._id}`}
-                      className="card group flex flex-col justify-between p-5 transition hover:-translate-y-0.5 hover:border-tealbrand-500 hover:shadow-md"
+                      className="card group flex flex-col justify-between p-5 transition hover:-translate-y-0.5 hover:border-utt-500 hover:shadow-md"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
-                          <h2 className="line-clamp-2 text-base font-bold text-navy-900 group-hover:text-tealbrand-700">
+                          <h2 className="line-clamp-2 text-base font-bold text-navy-900 group-hover:text-utt-700">
                             {job.title}
                           </h2>
                           <span className="shrink-0 rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-semibold text-navy-700">
-                            {job.work_mode}
+                            {WORK_MODE_LABELS[job.work_mode] ?? job.work_mode}
                           </span>
                         </div>
 
                         <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                          <Building2 className="h-3.5 w-3.5 shrink-0 text-tealbrand-600" />
+                          <Building2 className="h-3.5 w-3.5 shrink-0 text-utt-600" />
                           <span className="truncate">{job.company_snapshot.name}</span>
                         </div>
 
                         <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                          <span className="inline-flex items-center gap-1 font-semibold text-tealbrand-700">
+                          <span className="inline-flex items-center gap-1 font-semibold text-utt-700">
                             <DollarSign className="h-3.5 w-3.5" />
                             {formatSalaryRange(
                               job.salary_range.min,
@@ -487,7 +465,7 @@ export const HomeSearchPage: React.FC = () => {
                         </div>
                         <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                           <div
-                            className="h-full rounded-full bg-tealbrand-600"
+                            className="h-full rounded-full bg-utt-600"
                             style={{ width: `${appPct}%` }}
                           />
                         </div>

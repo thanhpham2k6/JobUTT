@@ -11,7 +11,12 @@ import {
   PopulatedCandidate,
   PopulatedJobSummary,
 } from '../../types/api';
-import { formatDateVi, INTERVIEW_STATUS_BADGE } from '../../utils/format';
+import {
+  formatDateVi,
+  INTERVIEW_MODE_LABELS,
+  INTERVIEW_RESULT_LABELS,
+  INTERVIEW_STATUS_BADGE,
+} from '../../utils/format';
 
 export const HrInterviewsPage: React.FC = () => {
   const { showSuccess, showError } = useToast();
@@ -52,11 +57,10 @@ export const HrInterviewsPage: React.FC = () => {
       await updateInterviewStatusApi(iv._id, {
         status: 'COMPLETED',
         result,
-        notes: `Đánh giá phỏng vấn: ${result}`,
+        notes: `Đánh giá phỏng vấn: ${INTERVIEW_RESULT_LABELS[result]}`,
       });
       showSuccess(
-        `Đã chuyển lịch phỏng vấn sang COMPLETED (kết quả: ${result})`,
-        '200 OK'
+        `Đã cập nhật kết quả phỏng vấn: ${INTERVIEW_RESULT_LABELS[result]}`
       );
       await loadInterviews();
     } catch (err) {
@@ -65,22 +69,15 @@ export const HrInterviewsPage: React.FC = () => {
   };
 
   const handleCancel = async (iv: InterviewItem) => {
-    if (
-      !window.confirm(
-        'Hủy lịch sang CANCELLED sẽ giải phóng khung giờ trên Partial Unique Index để có thể đặt lại. Tiếp tục?'
-      )
-    ) {
+    if (!window.confirm('Bạn có chắc muốn hủy lịch phỏng vấn này không?')) {
       return;
     }
     try {
       await updateInterviewStatusApi(iv._id, {
         status: 'CANCELLED',
-        notes: 'Hủy lịch — giải phóng khung giờ SCHEDULED',
+        notes: 'Hủy lịch phỏng vấn',
       });
-      showSuccess(
-        'Đã chuyển sang CANCELLED — khung giờ đã được giải phóng khỏi Partial Unique Index!',
-        '200 OK · Slot Released'
-      );
+      showSuccess('Đã hủy lịch phỏng vấn thành công');
       await loadInterviews();
     } catch (err) {
       showError(err);
@@ -92,14 +89,11 @@ export const HrInterviewsPage: React.FC = () => {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-extrabold text-navy-900">
-            <CalendarClock className="h-6 w-6 text-tealbrand-600" />
-            Quản lý Lịch phỏng vấn (Partial Unique Index)
+            <CalendarClock className="h-6 w-6 text-utt-600" />
+            Quản lý Lịch phỏng vấn
           </h1>
           <p className="mt-1 text-xs text-slate-600">
-            Hai chỉ mục <code className="font-mono">puq_interviews_interviewer_slot</code> &amp;{' '}
-            <code className="font-mono">puq_interviews_candidate_slot</code> chỉ khóa các bản ghi{' '}
-            <code className="font-mono">status: &quot;SCHEDULED&quot;</code> — chuyển sang{' '}
-            <code className="font-mono">CANCELLED</code> tự động nhả khung giờ.
+            Theo dõi lịch phỏng vấn với ứng viên, cập nhật kết quả hoặc hủy lịch khi cần thay đổi.
           </p>
         </div>
 
@@ -112,9 +106,9 @@ export const HrInterviewsPage: React.FC = () => {
           className="input-base !w-52"
         >
           <option value="">Tất cả trạng thái</option>
-          <option value="SCHEDULED">SCHEDULED (Đang chiếm ca)</option>
-          <option value="COMPLETED">COMPLETED</option>
-          <option value="CANCELLED">CANCELLED (Đã nhả ca)</option>
+          <option value="SCHEDULED">Đã đặt lịch</option>
+          <option value="COMPLETED">Hoàn thành</option>
+          <option value="CANCELLED">Đã hủy</option>
         </select>
       </div>
 
@@ -149,18 +143,18 @@ export const HrInterviewsPage: React.FC = () => {
                       >
                         {badge.label}
                       </span>
-                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
-                        {iv.result}
+                      <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                        {INTERVIEW_RESULT_LABELS[iv.result] ?? iv.result}
                       </span>
                     </div>
-                    <div className="mt-1 text-xs font-semibold text-tealbrand-700">
+                    <div className="mt-1 text-xs font-semibold text-utt-700">
                       {job ? job.title : 'Tin tuyển dụng'}
                     </div>
                     <div className="mt-1.5 flex flex-wrap gap-3 text-xs text-slate-600">
                       <span className="font-mono font-bold text-navy-900">
                         {formatDateVi(iv.interview_date)} · {iv.time_slot}
                       </span>
-                      <span>Hình thức: {iv.mode}</span>
+                      <span>Hình thức: {INTERVIEW_MODE_LABELS[iv.mode] ?? iv.mode}</span>
                       {iv.location_or_link && <span>Địa điểm/Link: {iv.location_or_link}</span>}
                     </div>
                   </div>
@@ -170,17 +164,17 @@ export const HrInterviewsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleComplete(iv, 'PASS')}
-                        className="btn-teal !px-3 !py-1.5 text-xs"
+                        className="btn-utt !px-3 !py-1.5 text-xs"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Đạt (PASS)
+                        Đạt
                       </button>
                       <button
                         type="button"
                         onClick={() => handleComplete(iv, 'FAIL')}
                         className="btn-secondary !px-3 !py-1.5 text-xs"
                       >
-                        Không đạt (FAIL)
+                        Chưa đạt
                       </button>
                       <button
                         type="button"
@@ -188,7 +182,7 @@ export const HrInterviewsPage: React.FC = () => {
                         className="btn-danger !px-3 !py-1.5 text-xs"
                       >
                         <XCircle className="h-3.5 w-3.5" />
-                        Hủy lịch (CANCELLED)
+                        Hủy lịch
                       </button>
                     </div>
                   )}

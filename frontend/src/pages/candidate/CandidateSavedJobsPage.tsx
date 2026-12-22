@@ -39,7 +39,7 @@ export const CandidateSavedJobsPage: React.FC = () => {
   const handleUnsave = async (jobId: string) => {
     try {
       await unsaveJobApi(jobId);
-      showSuccess('Đã bỏ lưu tin tuyển dụng', '200 OK');
+      showSuccess('Đã bỏ lưu tin tuyển dụng');
       await loadSaved();
     } catch (err) {
       showError(err);
@@ -50,12 +50,11 @@ export const CandidateSavedJobsPage: React.FC = () => {
     <div className="mx-auto max-w-5xl px-4 py-6">
       <div className="mb-5">
         <h1 className="flex items-center gap-2 text-2xl font-extrabold text-navy-900">
-          <Bookmark className="h-6 w-6 text-tealbrand-600" />
+          <Bookmark className="h-6 w-6 text-utt-600" />
           Tin tuyển dụng đã lưu
         </h1>
         <p className="mt-1 text-xs text-slate-600">
-          Collection <code className="font-mono">saved_jobs</code> gắn Compound Unique Index{' '}
-          <code className="font-mono">(candidate_id, job_id)</code> chống lưu trùng.
+          Danh sách các vị trí bạn đang quan tâm để xem lại và ứng tuyển nhanh.
         </p>
       </div>
 
@@ -81,20 +80,20 @@ export const CandidateSavedJobsPage: React.FC = () => {
                 <div className="min-w-0 flex-1">
                   <Link
                     to={`/jobs/${job._id}`}
-                    className="text-base font-bold text-navy-900 hover:text-tealbrand-700"
+                    className="text-base font-bold text-navy-900 hover:text-utt-700"
                   >
                     {job.title}
                   </Link>
                   <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-600">
                     <span className="inline-flex items-center gap-1">
-                      <Building2 className="h-3.5 w-3.5 text-tealbrand-600" />
+                      <Building2 className="h-3.5 w-3.5 text-utt-600" />
                       {job.company_snapshot.name}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="h-3.5 w-3.5 text-slate-400" />
                       {job.location.city}
                     </span>
-                    <span className="font-semibold text-tealbrand-700">
+                    <span className="font-semibold text-utt-700">
                       {formatSalaryRange(
                         job.salary_range.min,
                         job.salary_range.max,
@@ -105,7 +104,7 @@ export const CandidateSavedJobsPage: React.FC = () => {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Link to={`/jobs/${job._id}`} className="btn-teal !px-3 !py-1.5 text-xs">
+                  <Link to={`/jobs/${job._id}`} className="btn-utt !px-3 !py-1.5 text-xs">
                     Xem &amp; Nộp CV
                   </Link>
                   <button

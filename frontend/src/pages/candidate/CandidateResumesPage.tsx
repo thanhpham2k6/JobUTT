@@ -157,10 +157,10 @@ export const CandidateResumesPage: React.FC = () => {
 
       if (editingId) {
         await updateResumeApi(editingId, payload);
-        showSuccess('Đã cập nhật hồ sơ CV (Mongoose Hook tự chuẩn hóa skills & search_normalized)', '200 OK');
+        showSuccess('Đã cập nhật hồ sơ CV thành công');
       } else {
         await createResumeApi(payload);
-        showSuccess('Đã tạo phiên bản CV mới', '201 Created');
+        showSuccess('Đã tạo phiên bản CV mới thành công');
       }
       setShowForm(false);
       await loadResumes();
@@ -175,7 +175,7 @@ export const CandidateResumesPage: React.FC = () => {
     if (!window.confirm('Bạn có chắc muốn xóa phiên bản CV này?')) return;
     try {
       await deleteResumeApi(id);
-      showSuccess('Đã xóa hồ sơ CV', '200 OK');
+      showSuccess('Đã xóa hồ sơ CV');
       await loadResumes();
     } catch (err) {
       showError(err);
@@ -187,24 +187,21 @@ export const CandidateResumesPage: React.FC = () => {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-extrabold text-navy-900">
-            <FileText className="h-6 w-6 text-tealbrand-600" />
-            Quản lý Hồ sơ CV đa phiên bản
+            <FileText className="h-6 w-6 text-utt-600" />
+            Quản lý Hồ sơ CV
           </h1>
           <p className="mt-1 text-xs text-slate-600">
-            Nhúng mảng <code className="font-mono">skills[]</code>,{' '}
-            <code className="font-mono">experiences[]</code>,{' '}
-            <code className="font-mono">educations[]</code> trực tiếp trong collection{' '}
-            <code className="font-mono">resumes</code> (Multikey Index trên <code className="font-mono">skills</code>).
+            Tạo và quản lý nhiều phiên bản CV phù hợp cho từng vị trí ứng tuyển.
           </p>
         </div>
-        <button type="button" onClick={openCreate} className="btn-teal">
+        <button type="button" onClick={openCreate} className="btn-utt">
           <Plus className="h-4 w-4" />
           Tạo phiên bản CV mới
         </button>
       </div>
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="card mb-6 border-tealbrand-300 p-6">
+        <form onSubmit={handleSubmit} className="card mb-6 border-utt-300 p-6">
           <h2 className="text-base font-bold text-navy-900">
             {editingId ? 'Chỉnh sửa hồ sơ CV' : 'Tạo phiên bản CV mới'}
           </h2>
@@ -225,7 +222,7 @@ export const CandidateResumesPage: React.FC = () => {
 
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Tóm tắt bản thân (summary)
+                Tóm tắt bản thân
               </label>
               <textarea
                 rows={2}
@@ -237,7 +234,7 @@ export const CandidateResumesPage: React.FC = () => {
 
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Kỹ năng (skills[] — cách nhau bằng dấu phẩy; Hook tự bỏ trùng lặp)
+                Kỹ năng (cách nhau bằng dấu phẩy)
               </label>
               <input
                 type="text"
@@ -253,9 +250,9 @@ export const CandidateResumesPage: React.FC = () => {
                 type="checkbox"
                 checked={form.is_default}
                 onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
-                className="h-4 w-4 rounded border-slate-300 text-tealbrand-600"
+                className="h-4 w-4 rounded border-slate-300 text-utt-600"
               />
-              Đặt làm CV mặc định (is_default — tự bỏ cờ ở CV cũ)
+              Đặt làm CV mặc định
             </label>
           </div>
 
@@ -263,7 +260,7 @@ export const CandidateResumesPage: React.FC = () => {
           <div className="mt-5 border-t border-slate-100 pt-4">
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase text-slate-600">
-                Kinh nghiệm làm việc (experiences[])
+                Kinh nghiệm làm việc
               </h3>
               <button
                 type="button"
@@ -276,7 +273,7 @@ export const CandidateResumesPage: React.FC = () => {
                     ],
                   })
                 }
-                className="text-xs font-semibold text-tealbrand-700 hover:underline"
+                className="text-xs font-semibold text-utt-700 hover:underline"
               >
                 + Thêm kinh nghiệm
               </button>
@@ -353,7 +350,7 @@ export const CandidateResumesPage: React.FC = () => {
           <div className="mt-5 border-t border-slate-100 pt-4">
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase text-slate-600">
-                Học vấn (educations[])
+                Học vấn
               </h3>
               <button
                 type="button"
@@ -366,7 +363,7 @@ export const CandidateResumesPage: React.FC = () => {
                     ],
                   })
                 }
-                className="text-xs font-semibold text-tealbrand-700 hover:underline"
+                className="text-xs font-semibold text-utt-700 hover:underline"
               >
                 + Thêm học vấn
               </button>
@@ -456,7 +453,7 @@ export const CandidateResumesPage: React.FC = () => {
       ) : resumes.length === 0 ? (
         <div className="card p-10 text-center">
           <p className="text-sm font-semibold text-slate-700">Bạn chưa có phiên bản CV nào.</p>
-          <button type="button" onClick={openCreate} className="btn-teal mt-3">
+          <button type="button" onClick={openCreate} className="btn-utt mt-3">
             Tạo CV đầu tiên
           </button>
         </div>
@@ -484,7 +481,7 @@ export const CandidateResumesPage: React.FC = () => {
                   {r.skills.map((s) => (
                     <span
                       key={s}
-                      className="rounded-md bg-tealbrand-50 px-2 py-0.5 text-[11px] font-semibold text-tealbrand-700"
+                      className="rounded-md bg-utt-50 px-2 py-0.5 text-[11px] font-semibold text-utt-700"
                     >
                       {s}
                     </span>

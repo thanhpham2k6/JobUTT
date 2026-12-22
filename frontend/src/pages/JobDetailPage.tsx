@@ -27,6 +27,7 @@ import {
   formatDateVi,
   formatSalaryRange,
   JOB_STATUS_BADGE,
+  ROLE_LABELS,
   WORK_MODE_LABELS,
 } from '../utils/format';
 
@@ -83,7 +84,7 @@ export const JobDetailPage: React.FC = () => {
     setSaving(true);
     try {
       await saveJobApi(job._id);
-      showSuccess('Đã lưu tin tuyển dụng vào danh sách quan tâm', '201 Created');
+      showSuccess('Đã lưu tin tuyển dụng vào danh sách quan tâm');
     } catch (err) {
       showError(err, 'Không thể lưu tin');
     } finally {
@@ -96,19 +97,16 @@ export const JobDetailPage: React.FC = () => {
     if (!job || !selectedResumeId) return;
     setApplying(true);
     try {
-      const res = await applyJobApi({
+      await applyJobApi({
         job_id: job._id,
         resume_id: selectedResumeId,
         cover_letter: coverLetter,
       });
-      showSuccess(
-        res.message || 'Nộp CV thành công (ACID Transaction)',
-        `201 Created · applied_count=${res.data.job_applied_count}/${res.data.job_max_applications}`
-      );
+      showSuccess('Nộp hồ sơ ứng tuyển thành công!');
       setShowApplyForm(false);
       await loadJob();
     } catch (err) {
-      showError(err, 'Nộp đơn thất bại (ACID Rollback)');
+      showError(err, 'Nộp hồ sơ thất bại');
     } finally {
       setApplying(false);
     }
@@ -174,13 +172,8 @@ export const JobDetailPage: React.FC = () => {
                 <Building2 className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="truncate text-sm font-bold text-navy-900">
-                    {job.company_snapshot.name}
-                  </span>
-                  <span className="shrink-0 rounded bg-tealbrand-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-tealbrand-700">
-                    company_snapshot
-                  </span>
+                <div className="truncate text-sm font-bold text-navy-900">
+                  {job.company_snapshot.name}
                 </div>
                 <div className="mt-0.5 text-xs text-slate-600">
                   {job.location.address || job.location.city} · Trụ sở:{' '}
@@ -192,10 +185,10 @@ export const JobDetailPage: React.FC = () => {
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
               <div className="rounded-lg border border-slate-200 p-3">
                 <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                  <DollarSign className="h-3.5 w-3.5 text-tealbrand-600" />
+                  <DollarSign className="h-3.5 w-3.5 text-utt-600" />
                   Mức lương
                 </div>
-                <div className="mt-1 text-sm font-bold text-tealbrand-700">
+                <div className="mt-1 text-sm font-bold text-utt-700">
                   {formatSalaryRange(
                     job.salary_range.min,
                     job.salary_range.max,
@@ -224,12 +217,12 @@ export const JobDetailPage: React.FC = () => {
             </div>
 
             <div className="mt-5">
-              <h2 className="text-sm font-bold text-navy-900">Kỹ năng yêu cầu (skills[])</h2>
+              <h2 className="text-sm font-bold text-navy-900">Kỹ năng yêu cầu</h2>
               <div className="mt-2 flex flex-wrap gap-2">
                 {job.skills.map((s) => (
                   <span
                     key={s}
-                    className="rounded-full border border-tealbrand-200 bg-tealbrand-50 px-3 py-1 text-xs font-semibold text-tealbrand-700"
+                    className="rounded-full border border-utt-200 bg-utt-50 px-3 py-1 text-xs font-semibold text-utt-700"
                   >
                     {s}
                   </span>
@@ -255,15 +248,13 @@ export const JobDetailPage: React.FC = () => {
 
           {/* Inline Apply CV Panel */}
           {showApplyForm && user?.role === 'CANDIDATE' && (
-            <div className="card border-tealbrand-300 bg-tealbrand-50/40 p-6">
+            <div className="card border-utt-300 bg-utt-50/40 p-6">
               <h2 className="flex items-center gap-2 text-base font-bold text-navy-900">
-                <Send className="h-4 w-4 text-tealbrand-600" />
-                Nộp CV ứng tuyển (ACID Transaction — Luồng 1)
+                <Send className="h-4 w-4 text-utt-600" />
+                Nộp hồ sơ ứng tuyển
               </h2>
               <p className="mt-1 text-xs text-slate-600">
-                Giao dịch nguyên tử kiểm tra <code className="font-mono">applied_count &lt; max_applications</code>{' '}
-                và chống nộp trùng qua Compound Unique Index{' '}
-                <code className="font-mono">(candidate_id, job_id)</code>.
+                Chọn hồ sơ CV phù hợp và gửi lời giới thiệu ngắn gọn tới nhà tuyển dụng.
               </p>
 
               {resumes.length === 0 ? (
@@ -298,7 +289,7 @@ export const JobDetailPage: React.FC = () => {
 
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Thư giới thiệu (cover_letter)
+                      Thư giới thiệu
                     </label>
                     <textarea
                       rows={3}
@@ -309,9 +300,9 @@ export const JobDetailPage: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <button type="submit" disabled={applying} className="btn-teal">
+                    <button type="submit" disabled={applying} className="btn-utt">
                       <Send className="h-4 w-4" />
-                      {applying ? 'Đang chạy ACID Transaction...' : 'Xác nhận nộp CV'}
+                      {applying ? 'Đang gửi hồ sơ...' : 'Xác nhận nộp hồ sơ'}
                     </button>
                     <button
                       type="button"
@@ -331,8 +322,8 @@ export const JobDetailPage: React.FC = () => {
         <div className="space-y-4">
           <div className="card p-5">
             <h2 className="flex items-center gap-1.5 text-sm font-bold text-navy-900">
-              <Shield className="h-4 w-4 text-tealbrand-600" />
-              Chỉ tiêu &amp; Toàn vẹn ACID
+              <Shield className="h-4 w-4 text-utt-600" />
+              Tình hình tuyển dụng
             </h2>
 
             <div className="mt-4 space-y-4">
@@ -340,7 +331,7 @@ export const JobDetailPage: React.FC = () => {
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-slate-600">
                     <Users className="mr-1 inline h-3.5 w-3.5" />
-                    applied_count / max_applications
+                    Hồ sơ đã nhận
                   </span>
                   <span className="font-mono font-bold text-navy-900">
                     {job.applied_count} / {job.max_applications}
@@ -349,7 +340,7 @@ export const JobDetailPage: React.FC = () => {
                 <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
                   <div
                     className={`h-full rounded-full transition-all ${
-                      appliedPct >= 100 ? 'bg-rose-500' : 'bg-tealbrand-600'
+                      appliedPct >= 100 ? 'bg-rose-500' : 'bg-utt-600'
                     }`}
                     style={{ width: `${appliedPct}%` }}
                   />
@@ -360,7 +351,7 @@ export const JobDetailPage: React.FC = () => {
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-slate-600">
                     <CheckCircle2 className="mr-1 inline h-3.5 w-3.5 text-emerald-600" />
-                    hired_count / hiring_quota
+                    Số lượng đã tuyển
                   </span>
                   <span className="font-mono font-bold text-emerald-700">
                     {job.hired_count} / {job.hiring_quota}
@@ -373,8 +364,7 @@ export const JobDetailPage: React.FC = () => {
                   />
                 </div>
                 <p className="mt-1.5 text-[11px] text-slate-500">
-                  Khi <code className="font-mono">hired_count === hiring_quota</code>, Transaction
-                  Luồng 3 tự động chuyển tin sang <code className="font-mono">CLOSED</code>.
+                  Tin tuyển dụng sẽ tự động đóng khi đã tuyển đủ chỉ tiêu.
                 </p>
               </div>
             </div>
@@ -386,12 +376,12 @@ export const JobDetailPage: React.FC = () => {
                     type="button"
                     onClick={() => setShowApplyForm((v) => !v)}
                     disabled={job.status !== 'OPEN'}
-                    className="btn-teal w-full py-2.5"
+                    className="btn-utt w-full py-2.5"
                   >
                     <Send className="h-4 w-4" />
                     {job.status === 'OPEN'
-                      ? 'Nộp CV ứng tuyển (ACID)'
-                      : `Tin đang ${job.status}`}
+                      ? 'Nộp hồ sơ ứng tuyển'
+                      : `Tin đã ${statusMeta.label.toLowerCase()}`}
                   </button>
                   <button
                     type="button"
@@ -409,8 +399,8 @@ export const JobDetailPage: React.FC = () => {
                 </Link>
               ) : (
                 <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-                  Đang đăng nhập với vai trò <strong>{user.role}</strong>. Chức năng Lưu tin &amp;
-                  Nộp CV chỉ dành cho vai trò <code className="font-mono">CANDIDATE</code>.
+                  Bạn đang đăng nhập với vai trò <strong>{ROLE_LABELS[user.role]}</strong>. Chức năng
+                  Lưu tin và Nộp hồ sơ chỉ dành cho Ứng viên.
                 </div>
               )}
             </div>
