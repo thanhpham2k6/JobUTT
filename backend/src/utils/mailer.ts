@@ -16,7 +16,7 @@ interface VerificationEmailPayload {
 let cachedTransporter: Transporter | null = null;
 let cachedMode: 'smtp' | 'ethereal' | null = null;
 
-function buildVerificationEmailHtml(fullName: string, verifyUrl: string): string {
+export function buildVerificationEmailHtml(fullName: string, verifyUrl: string): string {
   const safeName = fullName
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

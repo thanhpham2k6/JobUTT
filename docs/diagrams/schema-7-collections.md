@@ -1,6 +1,6 @@
 # Sơ đồ Document Schema — 7 Collection JobUTT
 
-> Đầu ra Tuần 2 · Người phụ trách: Bùi Văn Thắng
+> Đầu ra Tuần 2 · Nhóm 1 (Lớp 75DCHT21 — GVHD: ThS. Trần Đức Thắng) · Người phụ trách: Bùi Văn Thắng
 > Quy ước: tên trường `snake_case`, thời gian lưu kiểu `Date` (UTC), tiền tệ mặc định `VND`.
 > Ký hiệu trong sơ đồ: **PK** khóa chính · **FK** tham chiếu (Referencing) · **UK** Unique · chú thích `EMBEDDED` = trường nhúng · `PARTIAL UNIQUE` = Unique có điều kiện.
 > Dữ liệu mẫu tương ứng (hợp đồng dữ liệu cho Tuần 3–4): [`../schemas-sample.json`](../schemas-sample.json) — định dạng **MongoDB Extended JSON v2** (`{"$oid": ...}`, `{"$date": ...}`), đọc được bằng `EJSON.parse` hoặc tách từng mảng để `mongoimport --jsonArray`.

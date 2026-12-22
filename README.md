@@ -1,6 +1,8 @@
 # JobUTT — Hệ thống Tuyển dụng và Tìm việc làm trực tuyến
 
-> **Đồ án Cơ sở dữ liệu — Đề tài 3** · Nhóm 1 · Trường Đại học Công nghệ Giao thông Vận tải (UTT)
+> **Đồ án Cơ sở dữ liệu — Đề tài 3** · Nhóm 1 · Lớp `75DCHT21` · Trường Đại học Công nghệ Giao thông Vận tải (UTT)
+>
+> **Giảng viên hướng dẫn:** **ThS. Trần Đức Thắng**
 >
 > Hệ QTCSDL: **MongoDB 7.0** (Replica Set `rs0`) · Backend: **Node.js + Express + TypeScript** · Frontend: **React + Vite + Tailwind CSS**
 
@@ -94,6 +96,9 @@ flowchart LR
 
 ## 5. Thành viên nhóm
 
+- **Giảng viên hướng dẫn:** **ThS. Trần Đức Thắng** (Khoa Công nghệ thông tin — Trường Đại học Công nghệ Giao thông Vận tải)
+- **Lớp học phần:** `75DCHT21` — **Nhóm 1** (05 sinh viên)
+
 | STT | Họ và tên | Vai trò | Nhiệm vụ chính | Đóng góp |
 | :---: | --- | --- | --- | :---: |
 | 1 | **Phạm Văn Thanh** | Nhóm trưởng | Kiến trúc, hạ tầng DB (Docker `rs0`), khung Backend & GitHub workflow, RBAC 2 lớp, kiểm thử Jest + Supertest, báo cáo & slide | **23%** |
@@ -111,18 +116,18 @@ Chi tiết phân công theo tuần: xem [`docs/PHAN_CONG.md`](docs/PHAN_CONG.md)
 JobUTT/
 ├── .github/
 │   └── pull_request_template.md   # Mẫu Pull Request
-├── backend/                       # API Node.js + Express + TypeScript + Zod + Mongoose (25 paths / 35 ops)
+├── backend/                       # API Node.js + Express + TypeScript + Zod + Mongoose (27 paths / 38 ops)
 │   ├── docs/openapi.yaml          # Đặc tả OpenAPI 3.0.3 cho Swagger UI (/api/docs)
 │   ├── migrations/                # migrate-mongo v1 (7 bảng + $jsonSchema + 6 UQ/PUQ), v2 (2 Views), v3 (12 Index)
 │   ├── src/
 │   │   ├── config/                # env.ts (Zod), db.ts (jobutt_app_rw + reportConnection jobutt_report_ro)
 │   │   ├── middlewares/           # JWT/RBAC 2 lớp, Zod validation, Global Error Handler
 │   │   ├── models/                # 7 Mongoose Model TypeScript + Hooks chuẩn hóa & đồng bộ company_snapshot
-│   │   ├── modules/               # 9 module API (auth, users, companies, jobs, resumes, saved-jobs, applications, interviews, analytics)
+│   │   ├── modules/               # 9 module API (auth + email verify, users, companies, jobs, resumes, saved-jobs, applications, interviews, analytics)
 │   │   ├── scripts/               # seed-admin.ts, seed-scale.ts, verify-db-integrity.ts, benchmark-explain.ts, stress-test.ts
-│   │   └── utils/                 # app-error.ts, normalize.ts, pagination.ts, transaction.ts (ACID rs0)
+│   │   └── utils/                 # app-error.ts, mailer.ts (Nodemailer), normalize.ts, pagination.ts, transaction.ts (ACID rs0)
 │   ├── tests/                     # Bộ kiểm thử tích hợp Jest + Supertest (4 suites / 14 test cases)
-│   ├── .env.example               # Mẫu biến môi trường (MONGO_APP_URI, MONGO_REPORT_URI, MONGO_ADMIN_URI)
+│   ├── .env.example               # Mẫu biến môi trường (MONGO_*_URI, JWT_SECRET, SMTP_*, FRONTEND_URL)
 │   ├── jest.config.ts             # Cấu hình Jest + ts-jest & coverage (node, timeout 30s)
 │   ├── migrate-mongo-config.js    # Cấu hình migrate-mongo (dùng MONGO_ADMIN_URI)
 │   ├── package.json
@@ -142,27 +147,30 @@ JobUTT/
 │   │   ├── use-case.md                      # Sơ đồ Use Case 6 bước + bảng quyền hạn
 │   │   └── schema-7-collections.md          # Sơ đồ Document Schema 7 Collection
 │   ├── postman/
-│   │   └── JobUTT.postman_collection.json   # Postman Collection v2.1 (9 folders, 41 requests)
+│   │   └── JobUTT.postman_collection.json   # Postman Collection v2.1 (9 folders, 43 requests)
 │   ├── reports/
 │   │   ├── JobUTT_BaoCao_TienDo_Tuan1_4_Nhom1.docx   # Báo cáo sơ kết tiến độ Tuần 1–4
 │   │   ├── JobUTT_BienBan_SaoLuu_PhucHoi_Tuan9.md    # Biên bản diễn tập sao lưu nóng & khôi phục thảm họa Tuần 9
 │   │   ├── JobUTT_BaoCao_TongKet_Nhom1.docx          # Báo cáo tổng kết cuối kỳ (5 Chương + 3 Phụ lục, 18 bảng, 16 hình)
 │   │   ├── JobUTT_BaoCao_TongKet_Nhom1.pdf           # Bản PDF xuất từ Báo cáo tổng kết cuối kỳ (đã cập nhật Mục lục)
-│   │   ├── JobUTT_Slide_BaoVe_Nhom1.pptx             # Bộ 17 Slide bảo vệ đồ án (tông Navy/Teal, 16:9)
+│   │   ├── JobUTT_Slide_BaoVe_Nhom1.pptx             # Bộ 17 Slide bảo vệ đồ án (tông Cam – Tím than UTT, 16:9)
 │   │   └── JobUTT_KichBan_Demo_BaoVe.md              # Kịch bản Demo trực tiếp 10–12 phút & 10 câu hỏi phản biện
 │   ├── screenshots/               # 12 ảnh chụp & biểu đồ nghiệm thu (Tuần 3–10) cho Phụ lục A–C
+│   ├── DEPLOY_GUIDE.md            # Hướng dẫn triển khai Cloud miễn phí (MongoDB Atlas + Render + Vercel)
 │   ├── Nhom1_DeCuongChiTiet_DT3_JobUTT.pdf   # Đề cương chi tiết
 │   ├── PHAN_CONG.md               # Bảng phân công & kế hoạch 10 tuần
 │   └── schemas-sample.json        # JSON mẫu chuẩn 7 Collection (hợp đồng dữ liệu)
-├── frontend/                      # Giao diện Web React + Vite + Tailwind CSS + Axios (:5173)
+├── frontend/                      # Giao diện Web React + Vite + Tailwind CSS + Axios (:5173, nhận diện UTT)
+│   ├── public/                    # Logo JobUTT, favicon, 7 logo doanh nghiệp & họa tiết SVG Trống đồng / Tàu cao tốc
 │   ├── src/
 │   │   ├── api/                   # axiosClient.ts (JWT + error normalizer), services.ts
-│   │   ├── components/            # Navbar, PaginationBar, ProtectedRoute
-│   │   ├── context/               # AuthContext, ToastContext (hiển thị mã lỗi HTTP 400/401/403/409)
-│   │   ├── pages/                 # HomeSearch ($facet), JobDetail, Login/Register, Analytics (2 Views), Admin, candidate/, hr/
+│   │   ├── components/            # Navbar, Footer (Nhóm 1 & GVHD), CompanyLogo, EmailVerificationBanner, PaginationBar, ProtectedRoute
+│   │   ├── context/               # AuthContext, ToastContext
+│   │   ├── pages/                 # 15 trang: HomeSearch, JobDetail, Login/Register/VerifyEmail, Analytics, Admin, candidate/, hr/
 │   │   ├── types/                 # Hợp đồng kiểu dữ liệu snake_case khớp 100% Backend
 │   │   └── utils/                 # Định dạng tiền VND, ngày tiếng Việt, badge trạng thái
 │   ├── .env.example               # Mẫu biến môi trường (VITE_API_BASE_URL=/api)
+│   ├── vercel.json                # Cấu hình SPA rewrite & cache tĩnh cho Vercel
 │   ├── vite.config.ts             # Proxy /api -> http://localhost:5000
 │   └── README.md                  # Hướng dẫn cài đặt, cấu trúc và tài khoản demo
 ├── scripts/                       # Script vận hành sao lưu nóng & khôi phục CSDL (Tuần 9)
@@ -176,6 +184,7 @@ JobUTT/
 ├── .nvmrc                         # Khóa phiên bản Node.js (v22 LTS)
 ├── CONTRIBUTING.md                # Quy tắc nhánh, commit, Pull Request
 ├── LICENSE                        # Giấy phép mã nguồn mở MIT
+├── render.yaml                    # Blueprint triển khai Backend lên Render.com
 └── README.md
 ```
 
@@ -203,7 +212,7 @@ JobUTT/
 | 5 | Migration v2 (2 Read-only Views `v_recruitment_funnel`, `v_hot_skills_stats` + `jobutt_report_ro` cho `/api/analytics`); Faceted Search (`GET /api/jobs/search` dùng `$facet`); Mongoose Hooks (chuẩn hóa `search_normalized`/`skills[]`, đồng bộ `company_snapshot` bằng `updateMany()`) | Migration v2 (2 Views RO), `/api/analytics` (`jobutt_report_ro`), Hooks & `$facet` | ✅ **Hoàn thành** |
 | 6 | Module `interviews` và 3 luồng Multi-Document ACID Transaction (`session.withTransaction()` trên `rs0`: Ứng tuyển → Phỏng vấn → `HIRED`) kèm kiểm thử đồng thời (Concurrency/Rollback) | Module `interviews`, 3 luồng ACID (`POST /applications`, `POST /interviews`, `PATCH /applications/:id/hire`) & kiểm chứng Concurrency/Rollback | ✅ **Hoàn thành** |
 | 7 | Seeding 191K bản ghi (`@faker-js/faker`, Batch Insert); Migration v3 (3 nhóm Index: Compound ESR, Multikey `skills[]`, Text tiếng Việt); benchmark `explain("executionStats")` Trước/Sau; Stress Test `Promise.all()` | `seed:scale` (191,001 docs / 7.50s), `docs/benchmarks/week7-explain-results.json` (6/6 `COLLSCAN → IXSCAN`, tăng tốc 3.6x–18.6x), Pass 4/4 Stress Test | ✅ **Hoàn thành** |
-| 8 | Giao diện Web minh họa `React + Vite + Tailwind CSS + Axios` (tìm kiếm tiếng Việt, sidebar `$facet`, nộp CV, duyệt đơn HR, biểu đồ Views) & Bộ kiểm thử tự động `Jest + Supertest` | `frontend/` (5 phân khu, 14 trang kết nối thật 191K docs) + `backend/tests/` (4 suites / 14 test cases PASS 100%, Coverage 83.46% Stmts / 92.70% Funcs / 85.34% Lines), `docs/benchmarks/week8-jest-summary.txt` | ✅ **Hoàn thành** |
+| 8 | Giao diện Web minh họa `React + Vite + Tailwind CSS + Axios` (tìm kiếm tiếng Việt, sidebar `$facet`, nộp CV, duyệt đơn HR, biểu đồ Views) & Bộ kiểm thử tự động `Jest + Supertest` | `frontend/` (5 phân khu, 15 trang nhận diện UTT kết nối thật 191K docs) + `backend/tests/` (4 suites / 14 test cases PASS 100%, Coverage 81.64% Stmts / 90.72% Funcs / 83.49% Lines), `docs/benchmarks/week8-jest-summary.txt` | ✅ **Hoàn thành** |
 | 9 | Script sao lưu nóng (`mongodump --oplog`), diễn tập xóa nhầm Collection & khôi phục (`mongorestore --oplogReplay --drop`), lập biên bản đối chiếu & kiểm định toàn vẹn | `scripts/backup-mongo.{ps1,sh}`, `scripts/restore-mongo.{ps1,sh}`, `db:verify`, `docs/reports/JobUTT_BienBan_SaoLuu_PhucHoi_Tuan9.md` (Backup `17.06 MB` / `1.43s`, RTO `8.05s`, khôi phục 100% `191,001` docs, 7 `$jsonSchema`, 18 Indexes, 2 Views & `IXSCAN`) | ✅ **Hoàn thành** |
 | 10 | Bổ sung ảnh nghiệm thu Tuần 5–9, hoàn thiện báo cáo tổng kết cuối kỳ, slide bảo vệ & kịch bản demo trực tiếp | `docs/screenshots/08–12*.png`, `docs/reports/JobUTT_BaoCao_TongKet_Nhom1.{docx,pdf}`, `docs/reports/JobUTT_Slide_BaoVe_Nhom1.pptx` (17 slide), `docs/reports/JobUTT_KichBan_Demo_BaoVe.md` (kèm 10 câu hỏi phản biện) | ✅ **Hoàn thành (10/10)** |
 
@@ -217,4 +226,4 @@ Xem chi tiết tại [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---
 
-<sub>© 2026 Nhóm 1 — Đồ án Cơ sở dữ liệu, Trường Đại học Công nghệ Giao thông Vận tải. Phát hành theo giấy phép [MIT](LICENSE).</sub>
+<sub>© 2026 Nhóm 1 (Lớp 75DCHT21) — GVHD: ThS. Trần Đức Thắng — Đồ án Cơ sở dữ liệu, Trường Đại học Công nghệ Giao thông Vận tải (UTT). Phát hành theo giấy phép [MIT](LICENSE).</sub>

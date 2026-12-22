@@ -6,6 +6,7 @@ import {
   disconnectDatabase,
   getReportConnection,
 } from '../src/config/db';
+import { buildVerificationEmailHtml } from '../src/utils/mailer';
 import {
   assertSeededBaselineIntact,
   CollectionSnapshot,
@@ -115,7 +116,12 @@ describe('Suite 1 — Auth, JWT, Admin Governance & 2-Layer RBAC', () => {
     const rawToken = new URL(previewUrl).searchParams.get('token');
     expect(rawToken).toBeTruthy();
 
-    const verifyOk = await request(app).post('/api/auth/verify-email').send({ token: rawToken });
+    // Kiểm chứng template HTML email xác nhận chống XSS & chứa link chuẩn
+    const sampleHtml = buildVerificationEmailHtml('Ứng Viên <UTT>', previewUrl);
+    expect(sampleHtml).toContain('Ứng Viên &lt;UTT&gt;');
+    expect(sampleHtml).toContain(previewUrl);
+
+    const verifyOk = await request(app).get('/api/auth/verify-email').query({ token: rawToken });
     expect(verifyOk.status).toBe(200);
     expect(verifyOk.body.data.email_verified).toBe(true);
 

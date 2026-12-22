@@ -1,6 +1,7 @@
 # BIÊN BẢN DIỄN TẬP SAO LƯU NÓNG & PHỤC HỒI THẢM HỌA CSDL (TUẦN 9)
 
 > **Dự án:** JobUTT — Hệ thống Tuyển dụng và Tìm việc làm trực tuyến (Đề tài 3, Nhóm 1, Lớp 75DCHT21, UTT)
+> **Giảng viên hướng dẫn:** ThS. Trần Đức Thắng
 > **Phụ trách chính:** Nguyễn Quang Lương, Phạm Văn Thanh (Nhóm 1 nghiệm thu)
 > **Tham chiếu Đề cương:** Mục 4.4 — Sao lưu nóng (`mongodump --oplog`) & Diễn tập phục hồi thảm họa (`mongorestore --drop`)
 

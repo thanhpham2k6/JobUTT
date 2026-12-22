@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { EmailVerificationBanner } from './components/EmailVerificationBanner';
+import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
@@ -130,10 +131,7 @@ export const App: React.FC = () => {
               </Routes>
             </main>
 
-            <footer className="mt-10 border-t-2 border-utt-600 bg-navy-800 py-5 text-center text-xs text-slate-300">
-              © 2026 <span className="font-semibold text-utt-300">JobUTT</span> — Hệ thống Tuyển
-              dụng &amp; Tìm việc làm trực tuyến
-            </footer>
+            <Footer />
           </div>
         </AuthProvider>
       </ToastProvider>

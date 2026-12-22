@@ -1,6 +1,6 @@
 # Sơ đồ Use Case — Quy trình nghiệp vụ 6 bước JobUTT
 
-> Đầu ra Tuần 2 · Người phụ trách: Bùi Văn Thắng, Phạm Văn Thanh
+> Đầu ra Tuần 2 · Nhóm 1 (Lớp 75DCHT21 — GVHD: ThS. Trần Đức Thắng) · Người phụ trách: Bùi Văn Thắng, Phạm Văn Thanh
 > Xuất ảnh chèn báo cáo: dán khối Mermaid vào https://mermaid.live → **Actions → PNG/SVG**, lưu vào `docs/diagrams/use-case.png`.
 
 ---

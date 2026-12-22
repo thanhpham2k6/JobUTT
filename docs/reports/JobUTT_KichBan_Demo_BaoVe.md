@@ -1,6 +1,7 @@
 # KỊCH BẢN DEMO TRỰC TIẾP & 10 CÂU HỎI PHẢN BIỆN BẢO VỆ (TUẦN 10)
 
 > **Dự án:** JobUTT — Hệ thống Tuyển dụng và Tìm việc làm trực tuyến (Đề tài 3 — Nhóm 1 — Lớp 75DCHT21 — UTT)
+> **Giảng viên hướng dẫn:** **ThS. Trần Đức Thắng**
 > **Thời lượng Demo trực tiếp:** `10 – 12 phút` *(không tính phần hỏi đáp Q&A)*
 > **Tập dữ liệu nền:** **191,001 bản ghi** trên 7 Collection (`jobutt_db` · MongoDB 7.0 Replica Set `rs0`)
 > **Kho mã nguồn:** https://github.com/thanhpham2k6/JobUTT
@@ -27,11 +28,11 @@
    - Tab 2 (Trình duyệt): `http://localhost:5000/api/docs` (Swagger UI — OpenAPI 3.0.3)
    - Tab 3 (MongoDB Compass): Kết nối sẵn `jobutt_db` (mở sẵn collection `jobs` để bấm `Explain Plan`)
    - Tab 4 (Terminal phụ): Để chạy nhanh lệnh `mongosh` kiểm chứng `jobutt_report_ro` (`code: 13`) và `npm --prefix backend test` / `db:verify` nếu giảng viên yêu cầu.
-5. **Tài khoản demo nhanh có sẵn trên `/login`:**
+5. **Tài khoản demo có sẵn trong CSDL (nhập tại `/login`):**
    - `ADMIN`: `admin@jobutt.edu.vn` / `Admin@123456`
    - `HR` (`ACTIVE`, công ty `VERIFIED`, 48 tin / 76 đơn): `hr2@jobutt-seed.vn` / `SeedPass@123`
    - `CANDIDATE` (`ACTIVE`, 2 CV / 2 đơn): `candidate2@jobutt-seed.vn` / `SeedPass@123`
-   - `HR` (`LOCKED` — test HTTP `403`): `hr1@jobutt-seed.vn` / `SeedPass@123`
+   - `HR` (`LOCKED` — test chặn đăng nhập HTTP `403`): `hr1@jobutt-seed.vn` / `SeedPass@123`
 
 > [!TIP]
 > **Mẹo phòng hờ khi bảo vệ:** Trong thư mục `backups/` luôn giữ sẵn file `jobutt_backup_20261215_182852.archive.gz` (`17.06 MB`). Sau khi demo tạo/sửa dữ liệu hoặc nếu muốn reset về đúng **191,001 bản ghi**, chỉ cần chạy 1 lệnh `scripts/restore-mongo.ps1` (khôi phục xong trong `~8 giây`).
@@ -59,7 +60,7 @@
 ### Cảnh 3 — Kiểm chứng Mongoose Hook đồng bộ `company_snapshot` (`02:30 – 04:00`, ~1.5 phút)
 - **Người trình bày:** Nguyễn Hữu Trọng
 - **Thao tác:**
-  1. Vào `/login`, bấm nút **`HR mẫu (hr2@jobutt-seed.vn)`** → đăng nhập.
+  1. Vào `/login`, đăng nhập tài khoản **`hr2@jobutt-seed.vn`** (`SeedPass@123`).
   2. Mở `/hr/jobs`, ghi nhớ tên công ty hiện tại trên một tin tuyển dụng bất kỳ của HR này (lấy từ `company_snapshot.name`).
   3. Sang `/hr/company`, đổi tên công ty (ví dụ thêm hậu tố `— Demo UTT`) và bấm **Lưu**.
   4. Quay lại `/hr/jobs` (F5) → chỉ cho giảng viên thấy **toàn bộ 48 tin tuyển dụng** của công ty đó đều đã tự động cập nhật `company_snapshot.name` nhờ `post('findOneAndUpdate')` hook gọi `JobModel.updateMany()`.
@@ -68,24 +69,24 @@
 ### Cảnh 4 — Ba luồng Multi-document ACID Transaction & Chặn lỗi `409 Conflict` (`04:00 – 07:00`, ~3 phút)
 - **Người trình bày:** Nguyễn Hữu Trọng / Vũ Quốc Doanh
 - **4a. Luồng 1 — Nộp CV ACID & Chống nộp trùng (`E11000`):**
-  1. Đăng nhập tài khoản **`Ứng viên mẫu (candidate2@jobutt-seed.vn)`**.
+  1. Đăng nhập tài khoản **`candidate2@jobutt-seed.vn`** (`SeedPass@123`).
   2. Mở `/hr/jobs` (hoặc tạo 1 tin mới `max_applications = 2, hiring_quota = 1` ở tài khoản HR trước đó, rồi mở chi tiết tin `/jobs/:id`).
-  3. Bấm **Nộp CV** lần 1 → thành công (`201 Created`), thanh tiến độ `applied_count / max_applications` tăng từ `0/2` lên `1/2`.
-  4. Bấm **Nộp CV** lần 2 vào đúng tin đó → Toast đỏ hiện **`HTTP 409 · DUPLICATE_APPLICATION`** (Compound Unique Index `uq_applications_candidate_job`), **và `applied_count` vẫn giữ nguyên `1/2`** (chứng minh Transaction rollback bước `$inc`).
+  3. Bấm **Nộp hồ sơ ứng tuyển** lần 1 → thành công (`201 Created`), thanh tiến độ **Hồ sơ đã nhận** tăng từ `0/2` lên `1/2`.
+  4. Bấm **Nộp hồ sơ ứng tuyển** lần 2 vào đúng tin đó → Toast đỏ báo lỗi nộp trùng hồ sơ (do Compound Unique Index `uq_applications_candidate_job` trả HTTP `409`), **và số hồ sơ đã nhận vẫn giữ nguyên `1/2`** (chứng minh Transaction rollback bước `$inc`).
 - **4b. Luồng 2 — Đặt lịch phỏng vấn chống trùng ca & Giải phóng ca `CANCELLED`:**
-  1. Đăng nhập lại **`HR mẫu (hr2@jobutt-seed.vn)`**, vào `/hr/applications`.
-  2. Chọn đơn #1, đặt lịch phỏng vấn vào ngày `2029-10-20`, ca `09:00-10:00`, `ONLINE` → **`201 Created`**, đơn #1 chuyển `INTERVIEW`.
-  3. Chọn đơn #2, cố tình đặt **cùng ngày `2029-10-20`, cùng ca `09:00-10:00`** → Toast đỏ hiện **`HTTP 409 · INTERVIEWER_SLOT_CONFLICT`** (Partial Unique Index `puq_interviews_interviewer_slot`), và **đơn #2 vẫn nguyên trạng thái cũ** (rollback toàn bộ Transaction).
-  4. Vào `/hr/interviews`, đổi lịch của đơn #1 sang **`CANCELLED`** → quay lại đặt đơn #2 đúng ca `09:00-10:00` → **`201 Created`** (chứng minh Partial Filter `{ status: "SCHEDULED" }` chỉ khóa ca đang hiệu lực).
+  1. Đăng nhập lại **`hr2@jobutt-seed.vn`**, vào `/hr/applications`.
+  2. Chọn đơn #1, đặt lịch phỏng vấn vào ngày `2029-10-20`, ca `09:00-10:00`, `Trực tuyến (Online)` → **`201 Created`**, đơn #1 chuyển `Mời phỏng vấn (INTERVIEW)`.
+  3. Chọn đơn #2, cố tình đặt **cùng ngày `2029-10-20`, cùng ca `09:00-10:00`** → Toast đỏ báo trùng khung giờ phỏng vấn (Partial Unique Index `puq_interviews_interviewer_slot` trả HTTP `409`), và **đơn #2 vẫn nguyên trạng thái cũ** (rollback toàn bộ Transaction).
+  4. Vào `/hr/interviews`, bấm **Hủy lịch (nhả ca)** trên đơn #1 (`CANCELLED`) → quay lại đặt đơn #2 đúng ca `09:00-10:00` → **`201 Created`** (chứng minh Partial Filter `{ status: "SCHEDULED" }` chỉ khóa ca đang hiệu lực).
 - **4c. Luồng 3 — Chốt `HIRED` & Tự đóng tin `CLOSED`:**
-  1. Trên đơn của tin có `hiring_quota = 1`, bấm **Chốt `HIRED`** → **`200 OK`**, `hired_count` tăng lên `1/1`, trạng thái tin **tự động chuyển `CLOSED`**.
-  2. Thử chốt tiếp 1 đơn khác (hoặc bấm lại) → **`HTTP 409 · HIRING_QUOTA_REACHED`** / **`ALREADY_HIRED`**, đơn kia rollback nguyên vẹn.
+  1. Trên đơn của tin có `hiring_quota = 1`, bấm **Xác nhận trúng tuyển** → **`200 OK`**, số lượng đã tuyển tăng lên `1/1`, trạng thái tin **tự động chuyển `Đã đóng (CLOSED)`**.
+  2. Thử chốt tiếp 1 đơn khác (hoặc bấm lại) → bị chặn HTTP `409` do đã đủ chỉ tiêu tuyển dụng, đơn kia rollback nguyên vẹn.
 - **Nhắc nhanh Stress Test:** Chiếu Slide 12 hoặc nhắc kết quả `npm --prefix backend run test:stress`: bắn `30` request nộp đơn song song vào `max_applications = 5` → đúng `5×201 / 25×409`; `20` đặt lịch cùng ca → `1×201 / 19×409`; `20` chốt `HIRED` vào `hiring_quota = 3` → `3×200 / 17×409`.
 
 ### Cảnh 5 — RBAC 2 lớp & 2 Read-only Views (`07:00 – 09:00`, ~2 phút)
 - **Người trình bày:** Phạm Văn Thanh
 - **5a. RBAC Lớp 1 (JWT + Tài khoản bị khóa):**
-  1. Ở `/login`, bấm nút **`Tài khoản bị khóa (hr1@jobutt-seed.vn)`** → Toast đỏ **`HTTP 403 · ACCOUNT_LOCKED`**.
+  1. Ở `/login`, nhập tài khoản bị khóa **`hr1@jobutt-seed.vn`** (`SeedPass@123`) → Toast đỏ báo *Tài khoản đã bị khóa bởi quản trị viên* (HTTP `403 ACCOUNT_LOCKED`).
   2. Đăng nhập **`ADMIN (admin@jobutt.edu.vn)`**, mở `/analytics` → chỉ rõ 2 biểu đồ **Phễu tuyển dụng (`v_recruitment_funnel`)** và **Top kỹ năng hot kèm lương TB (`v_hot_skills_stats`)** đọc qua kết nối `jobutt_report_ro`.
   3. Lướt nhanh `/admin` (duyệt doanh nghiệp `VERIFIED`/`REJECTED`, khóa/mở tài khoản `ACTIVE`/`LOCKED`).
 - **5b. RBAC Lớp 2 (Chứng minh trực tiếp trên MongoDB Shell):**
