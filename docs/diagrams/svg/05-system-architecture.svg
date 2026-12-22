@@ -61,7 +61,7 @@
     <rect x="310" y="62" width="372" height="50" rx="6" fill="#FFFFFF" stroke="#0F2942" stroke-width="1.3"/>
     <rect x="310" y="62" width="24" height="50" rx="4" fill="#0F2942"/>
     <text x="322" y="92" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700">1</text>
-    <text x="342" y="77" fill="#0F2942" font-size="10.0" font-weight="700">Tầng Routes &amp; Bảo mật HTTP (app.ts · routes/ · 25 paths)</text>
+    <text x="342" y="77" fill="#0F2942" font-size="10.0" font-weight="700">Tầng Routes &amp; Bảo mật HTTP (app.ts · routes/ · 27 paths)</text>
     <text x="342" y="92" fill="#475569" font-size="8.0">Helmet · CORS · /health · /auth · /users · /companies · /jobs · /resumes</text>
     <text x="342" y="105" fill="#0D9488" font-size="8.0" font-weight="600">/saved-jobs · /applications · /interviews · /analytics · /docs</text>
 

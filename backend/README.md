@@ -1,7 +1,8 @@
 # JobUTT Backend API
 
-> Đầu ra Tuần 1–8 · **Node.js + Express + TypeScript + Mongoose + Zod + JWT/RBAC + Swagger + `migrate-mongo` + Jest/Supertest**
-> Hiện trạng: **25 paths / 35 operations** · **3 Migrations (v1–v3)** · **18 Custom Indexes** (6 Unique/PUQ + 12 Performance) · **2 Read-only Views** (`jobutt_report_ro`) · **3 luồng Multi-document ACID Transaction** · **4 Jest Suites / 14 test cases (100% PASS, 83.46% Stmts)**
+> Đầu ra Tuần 1–10 · **Node.js + Express + TypeScript + Mongoose + Zod + JWT/RBAC + Nodemailer + Swagger + `migrate-mongo` + Jest/Supertest**
+> Lớp `75DCHT21` · Nhóm 1 · **GVHD: ThS. Trần Đức Thắng** · Trường Đại học Công nghệ Giao thông Vận tải (UTT)
+> Hiện trạng: **27 paths / 38 operations** · **3 Migrations (v1–v3)** · **18 Custom Indexes** (6 Unique/PUQ + 12 Performance) · **2 Read-only Views** (`jobutt_report_ro`) · **3 luồng Multi-document ACID Transaction** · **4 Jest Suites / 14 test cases (100% PASS, 81.64% Stmts / 90.72% Funcs / 83.49% Lines)**
 
 ## 1. Yêu cầu môi trường
 
@@ -13,7 +14,7 @@
 ```text
 backend/
 ├── docs/
-│   └── openapi.yaml               # Đặc tả OpenAPI 3.0.3 cho Swagger UI (25 paths / 35 operations)
+│   └── openapi.yaml               # Đặc tả OpenAPI 3.0.3 cho Swagger UI (27 paths / 38 operations)
 ├── migrations/                    # 3 bản migration migrate-mongo:
 │                                  #   v1: 7 Collection + $jsonSchema (strict) + 6 Unique/PUQ Index
 │                                  #   v2: 2 Read-only Views (v_recruitment_funnel, v_hot_skills_stats)
@@ -29,7 +30,7 @@ backend/
 │   │   └── error.middleware.ts    # Global Error Handler (ZodError, E11000, Code 121, AppError)
 │   ├── models/                    # 7 Mongoose Model TypeScript + Hooks chuẩn hóa & đồng bộ company_snapshot
 │   ├── modules/
-│   │   ├── auth/                  # /api/auth (register, login, me)
+│   │   ├── auth/                  # /api/auth (register + gửi mail xác nhận, verify-email, resend-verification, login, me)
 │   │   ├── users/                 # /api/users (ADMIN list, detail, lock/unlock)
 │   │   ├── companies/             # /api/companies (CRUD + ADMIN verify + hook đồng bộ snapshot)
 │   │   ├── jobs/                  # /api/jobs (CRUD + GET /search chạy $facet & Text/Compound/Multikey Index)
@@ -47,7 +48,7 @@ backend/
 │   │   └── stress-test.ts         # Stress Test đồng thời Promise.all() (3 luồng ACID + $facet trên 40K jobs)
 │   ├── services/                  # Health service
 │   ├── types/                     # Express Request.user typing
-│   ├── utils/                     # AppError, normalizeVietnamese/normalizeSkills, pagination, transaction.ts (ACID rs0)
+│   ├── utils/                     # AppError, mailer.ts (Nodemailer), normalizeVietnamese/normalizeSkills, pagination, transaction.ts (ACID rs0)
 │   ├── app.ts                     # Express app + Swagger UI (/api/docs)
 │   └── server.ts                  # Entrypoint khởi động server & graceful shutdown
 ├── tests/

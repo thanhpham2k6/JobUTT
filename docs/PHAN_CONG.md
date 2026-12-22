@@ -1,7 +1,8 @@
 # Bảng phân công & Kế hoạch triển khai — JobUTT (Nhóm 1)
 
 > Đồ án Cơ sở dữ liệu — Đề tài 3: **Hệ thống Tuyển dụng và Tìm việc làm trực tuyến**
-> Cập nhật lần cuối: Tuần 10 (Hoàn thành 10/10 tuần)
+> Lớp học phần: **75DCHT21** · **Giảng viên hướng dẫn: ThS. Trần Đức Thắng** · Trường Đại học Công nghệ Giao thông Vận tải (UTT)
+> Cập nhật lần cuối: Tuần 10 (Hoàn thành 10/10 tuần — đã đồng bộ toàn bộ mã nguồn, giao diện UTT & báo cáo)
 
 ---
 
@@ -27,7 +28,7 @@
 | **5** | Migration v2 (2 Read-only Views `v_recruitment_funnel`, `v_hot_skills_stats` + kết nối `jobutt_report_ro` cho `/api/analytics`); Faceted Search (`GET /api/jobs/search` dùng `$facet`); Mongoose Hooks (chuẩn hóa `search_normalized`/`skills[]`, đồng bộ `company_snapshot` bằng `updateMany()`) | Thắng, Trọng | Migration v2 (2 Views RO), `jobutt_report_ro` + `/api/analytics`, Hooks đồng bộ `company_snapshot` & `$facet` | ✅ **Hoàn thành** |
 | **6** | Module `interviews` và 3 luồng Multi-Document ACID Transaction (`session.withTransaction()` trên `rs0`: Ứng tuyển → Đặt lịch phỏng vấn → Chốt `HIRED`) kèm kiểm thử đồng thời (Concurrency/Rollback) | Trọng, Thanh | `backend/src/utils/transaction.ts`, `modules/interviews/`, 3 luồng ACID & Pass 4/4 Concurrency/Rollback | ✅ **Hoàn thành** |
 | **7** | Seeding 191K bản ghi (`@faker-js/faker`, Batch Insert); Migration v3 (3 nhóm Index: Compound ESR, Multikey `skills[]`, Text tiếng Việt); benchmark `explain("executionStats")` Trước/Sau; Stress Test đồng thời `Promise.all()` | Lương, Trọng | `seed-scale.ts` (191,001 docs / 7.50s), `migrations/` v3, `docs/benchmarks/week7-explain-results.json` (6/6 `COLLSCAN → IXSCAN`, tăng tốc 3.6x–18.6x), Pass 4/4 Stress Test | ✅ **Hoàn thành** |
-| **8** | Hoàn thiện giao diện Web minh họa `React + Vite + Tailwind CSS + Axios` (tìm kiếm tiếng Việt, sidebar `$facet`, nộp CV, duyệt đơn HR, biểu đồ Views) & Bộ kiểm thử tự động `Jest + Supertest` | Doanh, Thanh | `frontend/` (5 phân khu, 14 trang kết nối 191K docs) + `backend/tests/` (4 suites / 14 test cases PASS 100%, Coverage 83.46% Stmts / 92.70% Funcs / 85.34% Lines), `docs/benchmarks/week8-jest-summary.txt` | ✅ **Hoàn thành** |
+| **8** | Hoàn thiện giao diện Web minh họa `React + Vite + Tailwind CSS + Axios` (tìm kiếm tiếng Việt, sidebar `$facet`, nộp CV, duyệt đơn HR, biểu đồ Views) & Bộ kiểm thử tự động `Jest + Supertest` | Doanh, Thanh | `frontend/` (5 phân khu, 15 trang nhận diện UTT kết nối 191K docs) + `backend/tests/` (4 suites / 14 test cases PASS 100%, Coverage 81.64% Stmts / 90.72% Funcs / 83.49% Lines), `docs/benchmarks/week8-jest-summary.txt` | ✅ **Hoàn thành** |
 | **9** | Viết script sao lưu nóng (`mongodump --oplog`), diễn tập xóa nhầm Collection & khôi phục (`mongorestore --oplogReplay --drop`), lập biên bản đối chiếu & kiểm định toàn vẹn | Lương, Thanh (cả nhóm) | `scripts/backup-mongo.{ps1,sh}`, `scripts/restore-mongo.{ps1,sh}`, `db:verify`, `docs/reports/JobUTT_BienBan_SaoLuu_PhucHoi_Tuan9.md` (Backup `17.06 MB` / `1.43s`, RTO `8.05s`, khôi phục 100% `191,001` docs & `IXSCAN`) | ✅ **Hoàn thành** |
 | **10** | Bổ sung ảnh nghiệm thu Tuần 5–9, hoàn thiện báo cáo tổng kết cuối kỳ, slide bảo vệ & kịch bản demo trực tiếp | Thanh, Doanh (cả nhóm) | `docs/screenshots/08–12*.png`, `JobUTT_BaoCao_TongKet_Nhom1.{docx,pdf}`, `JobUTT_Slide_BaoVe_Nhom1.pptx` (17 slide), `JobUTT_KichBan_Demo_BaoVe.md` | ✅ **Hoàn thành (10/10)** |
 
@@ -48,3 +49,4 @@
 | Tuần 8 | Hoàn thành trọn bộ Tuần 8: Giao diện Web `frontend/` (React + Vite + Tailwind CSS + Axios) và Bộ kiểm thử tự động tích hợp `Jest + Supertest` (4 suites / 14 test cases PASS 100%, Coverage 83.46% Stmts, bảo toàn nguyên 191,001 docs) | Phạm Văn Thanh |
 | Tuần 9 | Hoàn thành trọn bộ Tuần 9: bộ script `backup-mongo.{ps1,sh}` / `restore-mongo.{ps1,sh}` + `db:verify`, diễn tập drop `jobs` & `applications` (-100,000 docs) và khôi phục nguyên trạng 100% trong RTO 8.05s, lập biên bản đối chiếu Tuần 9 | Phạm Văn Thanh |
 | Tuần 10 | Hoàn thành trọn bộ **10/10 tuần**: bổ sung 5 ảnh & biểu đồ nghiệm thu (`08–12*.png`), xuất Báo cáo Tổng kết cuối kỳ (`.docx`/`.pdf`), bộ 17 Slide bảo vệ (`.pptx`) và Kịch bản Demo 10–12 phút kèm 10 câu hỏi phản biện | Phạm Văn Thanh |
+| Sau Tuần 10 | Chuẩn hóa giao diện người dùng theo bộ màu nhận diện UTT (`#E94B02` & `#19143C`, logo JobUTT, họa tiết Trống đồng & Tàu cao tốc, Footer thông tin Nhóm 1 & GVHD **ThS. Trần Đức Thắng**), bổ sung xác nhận email đăng ký (Nodemailer) + cấu hình triển khai Vercel/Render và đồng bộ lại toàn bộ Báo cáo/Slide | Phạm Văn Thanh & Cả nhóm |

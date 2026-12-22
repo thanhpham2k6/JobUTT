@@ -6,6 +6,7 @@ import {
   disconnectDatabase,
   getReportConnection,
 } from '../src/config/db';
+import { buildVerificationEmailHtml } from '../src/utils/mailer';
 import {
   assertSeededBaselineIntact,
   CollectionSnapshot,
@@ -101,6 +102,38 @@ describe('Suite 1 — Auth, JWT, Admin Governance & 2-Layer RBAC', () => {
       .set('Authorization', `Bearer ${cand1.token}`);
     expect(meRes.status).toBe(200);
     expect(meRes.body.data.email).toBe(cand1.email);
+    expect(meRes.body.data.email_verified).toBe(false);
+
+    // Xác nhận email qua token gửi lại & chống tái sử dụng token
+    const resendRes = await request(app)
+      .post('/api/auth/resend-verification')
+      .set('Authorization', `Bearer ${cand1.token}`)
+      .send({});
+    expect(resendRes.status).toBe(200);
+    expect(resendRes.body.data.email_verification.sent).toBe(true);
+    const previewUrl: string = resendRes.body.data.email_verification.preview_url;
+    expect(previewUrl).toContain('/verify-email?token=');
+    const rawToken = new URL(previewUrl).searchParams.get('token');
+    expect(rawToken).toBeTruthy();
+
+    // Kiểm chứng template HTML email xác nhận chống XSS & chứa link chuẩn
+    const sampleHtml = buildVerificationEmailHtml('Ứng Viên <UTT>', previewUrl);
+    expect(sampleHtml).toContain('Ứng Viên &lt;UTT&gt;');
+    expect(sampleHtml).toContain(previewUrl);
+
+    const verifyOk = await request(app).get('/api/auth/verify-email').query({ token: rawToken });
+    expect(verifyOk.status).toBe(200);
+    expect(verifyOk.body.data.email_verified).toBe(true);
+
+    const verifyReuse = await request(app).post('/api/auth/verify-email').send({ token: rawToken });
+    expect(verifyReuse.status).toBe(400);
+    expect(verifyReuse.body.code).toBe('INVALID_VERIFICATION_TOKEN');
+
+    const resendAlreadyVerified = await request(app)
+      .post('/api/auth/resend-verification')
+      .send({ email: cand1.email });
+    expect(resendAlreadyVerified.status).toBe(400);
+    expect(resendAlreadyVerified.body.code).toBe('EMAIL_ALREADY_VERIFIED');
 
     // User profile & admin list RBAC
     const selfProfile = await request(app)

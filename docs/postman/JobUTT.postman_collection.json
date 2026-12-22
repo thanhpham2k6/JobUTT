@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "8f3c7e1a-4b2d-4c89-9a10-202604010001",
-    "name": "JobUTT REST API (Week 4)",
-    "description": "Bộ Postman Collection v2.1 cho dự án JobUTT — Hệ thống Tuyển dụng và Tìm việc làm trực tuyến (Đề tài 3, Nhóm 1 UTT). Bao gồm luồng Auth JWT, phân quyền RBAC 2 lớp, cô lập doanh nghiệp và toàn bộ CRUD cơ bản.",
+    "name": "JobUTT REST API (Fullstack v1.1 — 43 Requests)",
+    "description": "Bộ Postman Collection v2.1 đầy đủ cho dự án JobUTT — Hệ thống Tuyển dụng và Tìm việc làm trực tuyến (Đề tài 3, Nhóm 1, Lớp 75DCHT21 — GVHD: ThS. Trần Đức Thắng — UTT). Bao gồm Auth JWT + Xác nhận Email, RBAC 2 lớp, Faceted Search ($facet), 3 luồng ACID Transaction, 2 Read-only Views và toàn bộ CRUD.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -190,6 +190,33 @@
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
             "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "Resend Email Verification",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{candidateToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nguyenvanan.utt@gmail.com\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/resend-verification"
+          }
+        },
+        {
+          "name": "Verify Email Token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"paste_64_hex_verification_token_here\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/verify-email"
           }
         }
       ]

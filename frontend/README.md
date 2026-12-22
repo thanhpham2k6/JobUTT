@@ -1,6 +1,6 @@
 # JobUTT Web Frontend
 
-> **React 18 + Vite + TypeScript + Tailwind CSS + Axios** — Giao diện Web tiếng Việt minh họa trực quan toàn bộ nghiệp vụ và tính năng chuyên sâu MongoDB 7.0 của đồ án **JobUTT** (Nhóm 1, UTT).
+> **React 18 + Vite + TypeScript + Tailwind CSS + Axios** — Giao diện Web tiếng Việt mang nhận diện **Trường Đại học Công nghệ Giao thông Vận tải (UTT)** của đồ án **JobUTT** (Đề tài 3 · Nhóm 1 · Lớp `75DCHT21` · **GVHD: ThS. Trần Đức Thắng**).
 
 ## 1. Yêu cầu môi trường
 
@@ -12,32 +12,42 @@
 
 ```text
 frontend/
+├── public/
+│   ├── jobutt-logo.png             # Logo độc bản JobUTT cách điệu từ 3 chữ UTT (256x256 PNG)
+│   ├── favicon.png                 # Biểu tượng tab trình duyệt (64x64 PNG)
+│   ├── logos/                      # Bộ 7 ảnh logo doanh nghiệp vuông chuẩn Retina (company-01..07.jpg)
+│   └── patterns/                   # Họa tiết vector ẩn: trong-dong.svg & modern-transport-bridge.svg
 ├── src/
 │   ├── api/
-│   │   ├── axiosClient.ts          # Axios client + JWT Bearer interceptor + chuẩn hóa lỗi HTTP (400/401/403/409)
+│   │   ├── axiosClient.ts          # Axios client + JWT Bearer interceptor + chuẩn hóa lỗi HTTP
 │   │   └── services.ts             # Toàn bộ hàm gọi REST API khớp 100% snake_case với Backend
 │   ├── components/
-│   │   ├── Navbar.tsx              # Thanh điều hướng động theo vai trò (CANDIDATE / HR / ADMIN)
+│   │   ├── CompanyLogo.tsx         # Hiển thị logo doanh nghiệp đồng nhất theo company_id
+│   │   ├── EmailVerificationBanner.tsx # Thanh nhắc xác nhận email & gửi lại thư xác nhận
+│   │   ├── Footer.tsx              # Chân trang thông tin Trường/Khoa, GVHD ThS. Trần Đức Thắng & 5 thành viên Nhóm 1
+│   │   ├── Navbar.tsx              # Thanh điều hướng theo vai trò + lọc nhanh Việc lương cao / Làm từ xa / Tạo CV
 │   │   ├── PaginationBar.tsx       # Phân trang chuẩn hóa
 │   │   └── ProtectedRoute.tsx      # Bảo vệ route theo vai trò RBAC
 │   ├── context/
 │   │   ├── AuthContext.tsx         # Quản lý phiên JWT, /api/auth/me, login/register/logout
-│   │   └── ToastContext.tsx        # Toast hiển thị rõ mã HTTP & mã lỗi CSDL (E11000, 403, 409...)
+│   │   └── ToastContext.tsx        # Thông báo phản hồi trực quan tiếng Việt
 │   ├── pages/
-│   │   ├── HomeSearchPage.tsx      # Tìm việc tiếng Việt + Sidebar Faceted Search ($facet 4 nhánh)
-│   │   ├── JobDetailPage.tsx       # Chi tiết tin, company_snapshot, thanh chỉ tiêu, Lưu tin & Nộp CV ACID
-│   │   ├── LoginPage.tsx           # Đăng nhập + gợi ý tài khoản demo nhanh (ADMIN / HR / CANDIDATE)
-│   │   ├── RegisterPage.tsx        # Đăng ký tài khoản CANDIDATE / HR
-│   │   ├── AnalyticsPage.tsx       # Biểu đồ phễu & Top kỹ năng từ 2 Read-only Views (jobutt_report_ro)
-│   │   ├── AdminPage.tsx           # Duyệt doanh nghiệp (VERIFIED/REJECTED) & Khóa/Mở tài khoản
+│   │   ├── HomeSearchPage.tsx      # Tìm việc tiếng Việt + Sidebar bộ lọc + Lưới kỹ năng nổi bật 4 cột + Lưu tin nhanh
+│   │   ├── JobDetailPage.tsx       # Chi tiết tin, tình hình tuyển dụng, Lưu tin & Nộp hồ sơ ứng tuyển
+│   │   ├── LoginPage.tsx           # Đăng nhập hệ thống
+│   │   ├── RegisterPage.tsx        # Đăng ký tài khoản Ứng viên / Nhà tuyển dụng + thông báo kiểm tra email xác nhận
+│   │   ├── VerifyEmailPage.tsx     # Xác nhận địa chỉ email qua token (/verify-email?token=...)
+│   │   ├── AnalyticsPage.tsx       # Biểu đồ phễu chuyển đổi & Top kỹ năng kèm lương trung bình
+│   │   ├── AdminPage.tsx           # Duyệt doanh nghiệp & Khóa/Mở tài khoản
 │   │   ├── candidate/              # Resumes đa phiên bản, Saved Jobs, Applications timeline, Interviews
-│   │   └── hr/                     # Hồ sơ công ty (snapshot hook), Jobs, Applications (ACID), Interviews (PUQ)
+│   │   └── hr/                     # Hồ sơ công ty, Jobs, Applications, Interviews
 │   ├── types/api.ts                # Kiểu TypeScript khớp 100% schema Backend
-│   ├── utils/format.ts             # Định dạng tiền VND, ngày tiếng Việt, badge trạng thái
-│   ├── App.tsx                     # Cấu hình React Router
-│   ├── index.css                   # Tailwind CSS + utility classes tông Navy/Teal
+│   ├── utils/format.ts             # Định dạng tiền VND, ngày tiếng Việt, nhãn trạng thái tiếng Việt
+│   ├── App.tsx                     # Cấu hình React Router (15 trang)
+│   ├── index.css                   # Tailwind CSS + utility classes tông Cam UTT (#E94B02) & Xanh tím than (#19143C)
 │   └── main.tsx                    # Entrypoint React
 ├── .env.example                    # Mẫu biến môi trường (VITE_API_BASE_URL=/api)
+├── vercel.json                     # Cấu hình SPA rewrite & cache tĩnh cho Vercel
 ├── index.html
 ├── package.json
 ├── postcss.config.js

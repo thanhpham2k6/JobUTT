@@ -36,13 +36,21 @@ export interface SafeUser {
   role: UserRole;
   status: UserStatus;
   company_id: string | null;
+  email_verified?: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface EmailVerificationInfo {
+  sent: boolean;
+  mode: 'smtp' | 'ethereal' | 'dev_preview' | 'test' | 'failed';
+  preview_url?: string;
 }
 
 export interface AuthPayload {
   access_token: string;
   user: SafeUser;
+  email_verification?: EmailVerificationInfo;
 }
 
 export interface Company {

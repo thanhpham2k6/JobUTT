@@ -1,21 +1,38 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Briefcase,
-  Building2,
-  Clock,
+  Cloud,
+  Code2,
+  Cpu,
+  Database,
   DollarSign,
   Filter,
+  Flame,
+  GitBranch,
+  Globe,
+  Heart,
+  Layers,
   MapPin,
   RotateCcw,
   Search,
-  Users,
+  Server,
+  Terminal,
+  Zap,
 } from 'lucide-react';
-import { searchJobsApi, SearchJobsParams } from '../api/services';
+import {
+  listSavedJobsApi,
+  saveJobApi,
+  searchJobsApi,
+  SearchJobsParams,
+  unsaveJobApi,
+} from '../api/services';
+import { CompanyLogo } from '../components/CompanyLogo';
 import { PaginationBar } from '../components/PaginationBar';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { JobFacetSearchData, JobWorkMode, PaginationMeta } from '../types/api';
-import { formatDateVi, formatSalaryRange, WORK_MODE_LABELS } from '../utils/format';
+import { formatSalaryRange, WORK_MODE_LABELS } from '../utils/format';
 
 const QUICK_QUERIES = [
   'Kỹ sư DevOps',
@@ -33,19 +50,45 @@ const SALARY_BUCKET_RANGES: Record<string, { min?: number; max?: number }> = {
   '50000000+': { min: 50_000_000 },
 };
 
+function getSkillIcon(skillName: string) {
+  const s = skillName.toLowerCase();
+  if (/(sql|mongo|postgres|mysql|redis|oracle|database|data)/.test(s)) return Database;
+  if (/(aws|azure|gcp|cloud|kubernetes|k8s)/.test(s)) return Cloud;
+  if (/(docker|linux|devops|ci\/cd|nginx|server)/.test(s)) return Server;
+  if (/(git|github|gitlab)/.test(s)) return GitBranch;
+  if (/(react|vue|angular|html|css|next|web|frontend)/.test(s)) return Globe;
+  if (/(python|java|typescript|javascript|node|go|c\+\+|c#|php|flutter|kotlin|swift|rust)/.test(s))
+    return Code2;
+  if (/(ai|ml|machine|deep|nlp|blockchain|iot)/.test(s)) return Cpu;
+  if (/(bash|shell|cli|qa|test)/.test(s)) return Terminal;
+  return Layers;
+}
+
 export const HomeSearchPage: React.FC = () => {
-  const { showError } = useToast();
+  const { user } = useAuth();
+  const { showSuccess, showError, showInfo } = useToast();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const jobListRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const initialSalary = searchParams.get('salary') || '';
+  const initialWorkMode = (searchParams.get('work_mode') as JobWorkMode | null) || '';
 
   const [queryInput, setQueryInput] = useState('');
   const [appliedQ, setAppliedQ] = useState('');
   const [city, setCity] = useState<string>('');
-  const [workMode, setWorkMode] = useState<JobWorkMode | ''>('');
+  const [workMode, setWorkMode] = useState<JobWorkMode | ''>(initialWorkMode);
   const [skill, setSkill] = useState<string>('');
-  const [salaryBucket, setSalaryBucket] = useState<string>('');
+  const [salaryBucket, setSalaryBucket] = useState<string>(initialSalary);
   const [page, setPage] = useState<number>(1);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [facetData, setFacetData] = useState<JobFacetSearchData | null>(null);
+  const [featuredSkills, setFeaturedSkills] = useState<Array<{ skill: string; count: number }>>([]);
+  const [savedJobIds, setSavedJobIds] = useState<Set<string>>(new Set());
+  const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const [pagination, setPagination] = useState<PaginationMeta>({
     page: 1,
     limit: 12,
@@ -71,6 +114,16 @@ export const HomeSearchPage: React.FC = () => {
       const res = await searchJobsApi(params);
       setFacetData(res.data);
       setPagination(res.pagination);
+      if (
+        !appliedQ &&
+        !city &&
+        !workMode &&
+        !skill &&
+        !salaryBucket &&
+        res.data.by_skills.length > 0
+      ) {
+        setFeaturedSkills(res.data.by_skills.slice(0, 8));
+      }
     } catch (err) {
       showError(err, 'Không thể tải danh sách việc làm');
     } finally {
@@ -81,6 +134,109 @@ export const HomeSearchPage: React.FC = () => {
   useEffect(() => {
     void fetchSearch();
   }, [fetchSearch]);
+
+  // Đồng bộ khi người dùng chọn nhanh từ thanh điều hướng (Việc lương cao / Làm từ xa)
+  useEffect(() => {
+    const paramSalary = searchParams.get('salary') || '';
+    const paramWorkMode = (searchParams.get('work_mode') as JobWorkMode | null) || '';
+    if (paramSalary || paramWorkMode) {
+      setQueryInput('');
+      setAppliedQ('');
+      setCity('');
+      setSkill('');
+      setSalaryBucket(paramSalary);
+      setWorkMode(paramWorkMode);
+      setPage(1);
+      jobListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [searchParams]);
+
+  // Khi bấm "Việc làm" hoặc logo JobUTT ngay trên trang chủ: làm mới bộ lọc, cuộn lên và focus ô tìm kiếm
+  useEffect(() => {
+    const resetAt = (location.state as { resetAt?: number } | null)?.resetAt;
+    if (!resetAt) return;
+    setQueryInput('');
+    setAppliedQ('');
+    setCity('');
+    setWorkMode('');
+    setSkill('');
+    setSalaryBucket('');
+    setPage(1);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(() => searchInputRef.current?.focus(), 120);
+  }, [location.state]);
+
+  useEffect(() => {
+    if (user?.role !== 'CANDIDATE') {
+      setSavedJobIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    listSavedJobsApi({ page: 1, limit: 100 })
+      .then((res) => {
+        if (cancelled) return;
+        const ids = new Set<string>();
+        for (const item of res.items) {
+          const jid = typeof item.job_id === 'string' ? item.job_id : item.job_id?._id;
+          if (jid) ids.add(jid);
+        }
+        setSavedJobIds(ids);
+      })
+      .catch(() => {
+        // Không làm gián đoạn trải nghiệm tìm kiếm nếu tải danh sách tin đã lưu thất bại
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  const handleToggleSave = async (e: React.MouseEvent, jobId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!user) {
+      showInfo('Vui lòng đăng nhập tài khoản Ứng viên để lưu tin tuyển dụng.');
+      navigate('/login');
+      return;
+    }
+    if (user.role !== 'CANDIDATE') {
+      showInfo('Chỉ tài khoản Ứng viên mới có thể lưu tin tuyển dụng.');
+      return;
+    }
+    if (savingIds.has(jobId)) return;
+
+    const alreadySaved = savedJobIds.has(jobId);
+    setSavingIds((prev) => new Set(prev).add(jobId));
+    try {
+      if (alreadySaved) {
+        await unsaveJobApi(jobId);
+        setSavedJobIds((prev) => {
+          const next = new Set(prev);
+          next.delete(jobId);
+          return next;
+        });
+        showInfo('Đã bỏ lưu tin tuyển dụng.');
+      } else {
+        await saveJobApi(jobId);
+        setSavedJobIds((prev) => new Set(prev).add(jobId));
+        showSuccess('Đã lưu tin tuyển dụng vào danh sách của bạn!');
+      }
+    } catch (err) {
+      showError(err);
+    } finally {
+      setSavingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(jobId);
+        return next;
+      });
+    }
+  };
+
+  const handleSelectFeaturedSkill = (selectedSkill: string) => {
+    setSkill((prev) => (prev === selectedSkill ? '' : selectedSkill));
+    setPage(1);
+    jobListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,15 +252,40 @@ export const HomeSearchPage: React.FC = () => {
     setSkill('');
     setSalaryBucket('');
     setPage(1);
+    if (searchParams.toString()) {
+      setSearchParams({}, { replace: true });
+    }
   };
 
   const hasFilters = Boolean(appliedQ || city || workMode || skill || salaryBucket);
 
   return (
     <div>
-      {/* Hero Banner */}
-      <section className="bg-gradient-to-r from-utt-700 via-utt-600 to-utt-500 text-white">
-        <div className="mx-auto max-w-7xl px-4 py-8">
+      {/* Hero Banner with subtle Vietnamese Dong Son Bronze Drum watermark */}
+      <section className="relative overflow-hidden bg-gradient-to-r from-utt-700 via-utt-600 to-utt-500 text-white">
+        {/* Left Dong Son drum watermark */}
+        <img
+          src="/patterns/trong-dong.svg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-28 top-1/2 h-[420px] w-[420px] -translate-y-1/2 select-none opacity-[0.12] sm:-left-20 sm:h-[480px] sm:w-[480px]"
+        />
+        {/* Right Dong Son drum watermark */}
+        <img
+          src="/patterns/trong-dong.svg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 top-1/2 h-[480px] w-[480px] -translate-y-1/2 select-none opacity-[0.16] sm:-right-16 sm:h-[580px] sm:w-[580px]"
+        />
+        {/* Subtle center-top ambient drum halo for wide monitors */}
+        <img
+          src="/patterns/trong-dong.svg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 hidden h-[680px] w-[680px] -translate-x-1/2 -translate-y-1/2 select-none opacity-[0.06] xl:block"
+        />
+
+        <div className="relative z-10 mx-auto max-w-7xl px-4 py-8">
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
               Tìm kiếm việc làm phù hợp với bạn
@@ -119,6 +300,7 @@ export const HomeSearchPage: React.FC = () => {
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
+                ref={searchInputRef}
                 type="text"
                 value={queryInput}
                 onChange={(e) => setQueryInput(e.target.value)}
@@ -162,8 +344,15 @@ export const HomeSearchPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Main Content: Sidebar Filters + Job Grid */}
-      <div className="mx-auto max-w-7xl px-4 py-6">
+      {/* Main Content: Sidebar Filters + Job Grid with subtle modern high-speed rail & bridge watermark */}
+      <div className="relative overflow-hidden">
+        <img
+          src="/patterns/modern-transport-bridge.svg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[860px] w-full select-none object-cover object-center opacity-[0.22]"
+        />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 py-6">
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Sidebar Filters */}
           <aside className="space-y-4 lg:col-span-3">
@@ -325,7 +514,7 @@ export const HomeSearchPage: React.FC = () => {
           </aside>
 
           {/* Job List */}
-          <div className="lg:col-span-9">
+          <div ref={jobListRef} className="scroll-mt-24 lg:col-span-9">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="text-sm text-slate-700">
                 Tìm thấy{' '}
@@ -371,9 +560,9 @@ export const HomeSearchPage: React.FC = () => {
             </div>
 
             {loading ? (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3.5 sm:grid-cols-2">
                 {Array.from({ length: 6 }).map((_, idx) => (
-                  <div key={idx} className="card h-48 animate-pulse bg-slate-100 p-5" />
+                  <div key={idx} className="card h-36 animate-pulse bg-slate-100 p-4" />
                 ))}
               </div>
             ) : (facetData?.results.items.length ?? 0) === 0 ? (
@@ -389,86 +578,102 @@ export const HomeSearchPage: React.FC = () => {
                 </button>
               </div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3.5 sm:grid-cols-2">
                 {(facetData?.results.items ?? []).map((job) => {
-                  const appPct = Math.min(
-                    100,
-                    Math.round((job.applied_count / Math.max(1, job.max_applications)) * 100)
-                  );
+                  const isHighSalary =
+                    job.salary_range.max >= 35_000_000 || job.salary_range.min >= 30_000_000;
+                  const isNearFull =
+                    job.max_applications > 0 &&
+                    job.applied_count / job.max_applications >= 0.85 &&
+                    job.applied_count < job.max_applications;
+                  const isNew =
+                    Date.now() - new Date(job.created_at).getTime() <= 7 * 24 * 60 * 60 * 1000;
+                  const isSaved = savedJobIds.has(job._id);
+                  const isSaving = savingIds.has(job._id);
+                  const canSave = !user || user.role === 'CANDIDATE';
+
                   return (
                     <Link
                       key={job._id}
                       to={`/jobs/${job._id}`}
-                      className="card group flex flex-col justify-between p-5 transition hover:-translate-y-0.5 hover:border-utt-500 hover:shadow-md"
+                      className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:border-utt-500 hover:bg-utt-50/35 hover:shadow-md"
                     >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <h2 className="line-clamp-2 text-base font-bold text-navy-900 group-hover:text-utt-700">
+                      <div className="flex items-start gap-3.5">
+                        {/* Square Company Logo Box */}
+                        <CompanyLogo
+                          companyId={job.company_snapshot.company_id}
+                          name={job.company_snapshot.name}
+                          logoUrl={job.company_snapshot.logo_url}
+                          size="md"
+                        />
+
+                        {/* Title, Status Badges & Company Name */}
+                        <div className="min-w-0 flex-1">
+                          {(isHighSalary || isNew || isNearFull) && (
+                            <div className="mb-1 flex flex-wrap items-center gap-1">
+                              {isHighSalary && (
+                                <span className="inline-flex items-center gap-0.5 rounded bg-utt-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                                  <Flame className="h-2.5 w-2.5" />
+                                  Lương cao
+                                </span>
+                              )}
+                              {!isHighSalary && isNew && (
+                                <span className="inline-flex items-center gap-0.5 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700 ring-1 ring-inset ring-sky-200">
+                                  <Zap className="h-2.5 w-2.5" />
+                                  Tin mới
+                                </span>
+                              )}
+                              {isNearFull && (
+                                <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800 ring-1 ring-inset ring-amber-200">
+                                  Sắp đủ
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          <h2 className="line-clamp-2 text-[15px] font-bold leading-snug text-navy-900 transition group-hover:text-utt-600">
                             {job.title}
                           </h2>
-                          <span className="shrink-0 rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-semibold text-navy-700">
-                            {WORK_MODE_LABELS[job.work_mode] ?? job.work_mode}
-                          </span>
+                          <p className="mt-1 truncate text-xs font-medium uppercase tracking-wide text-slate-500">
+                            {job.company_snapshot.name}
+                          </p>
                         </div>
+                      </div>
 
-                        <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                          <Building2 className="h-3.5 w-3.5 shrink-0 text-utt-600" />
-                          <span className="truncate">{job.company_snapshot.name}</span>
-                        </div>
-
-                        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                          <span className="inline-flex items-center gap-1 font-semibold text-utt-700">
-                            <DollarSign className="h-3.5 w-3.5" />
+                      {/* Bottom Metadata Pills + Quick Save Heart */}
+                      <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center rounded-md bg-utt-50 px-2.5 py-1 text-xs font-bold text-utt-700">
                             {formatSalaryRange(
                               job.salary_range.min,
                               job.salary_range.max,
                               job.salary_range.currency
                             )}
                           </span>
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                          <span className="inline-flex items-center rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
                             {job.location.city}
                           </span>
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5 text-slate-400" />
-                            Hạn: {formatDateVi(job.deadline)}
+                          <span className="inline-flex items-center rounded-md bg-navy-50 px-2.5 py-1 text-xs font-medium text-navy-700">
+                            {WORK_MODE_LABELS[job.work_mode] ?? job.work_mode}
                           </span>
                         </div>
 
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                          {job.skills.slice(0, 5).map((s) => (
-                            <span
-                              key={s}
-                              className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
-                            >
-                              {s}
-                            </span>
-                          ))}
-                          {job.skills.length > 5 && (
-                            <span className="text-[11px] text-slate-400">
-                              +{job.skills.length - 5}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="mt-4 border-t border-slate-100 pt-3">
-                        <div className="flex items-center justify-between text-[11px] text-slate-500">
-                          <span className="inline-flex items-center gap-1">
-                            <Users className="h-3.5 w-3.5" />
-                            Hồ sơ: <strong>{job.applied_count}</strong>/{job.max_applications}
-                          </span>
-                          <span>
-                            Đã tuyển: <strong className="text-emerald-700">{job.hired_count}</strong>
-                            /{job.hiring_quota}
-                          </span>
-                        </div>
-                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className="h-full rounded-full bg-utt-600"
-                            style={{ width: `${appPct}%` }}
-                          />
-                        </div>
+                        {canSave && (
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={(e) => handleToggleSave(e, job._id)}
+                            title={isSaved ? 'Bỏ lưu tin' : 'Lưu tin tuyển dụng'}
+                            aria-label={isSaved ? 'Bỏ lưu tin' : 'Lưu tin tuyển dụng'}
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition ${
+                              isSaved
+                                ? 'border-utt-600 bg-utt-600 text-white shadow-sm hover:bg-utt-700'
+                                : 'border-utt-200 bg-white text-utt-600 hover:border-utt-600 hover:bg-utt-50'
+                            } disabled:opacity-50`}
+                          >
+                            <Heart className={`h-4 w-4 ${isSaved ? 'fill-current' : ''}`} />
+                          </button>
+                        )}
                       </div>
                     </Link>
                   );
@@ -479,7 +684,77 @@ export const HomeSearchPage: React.FC = () => {
             <PaginationBar pagination={pagination} onPageChange={(p) => setPage(p)} />
           </div>
         </div>
+        </div>
       </div>
+
+      {/* Featured Skills Grid (4 columns — TopCV inspired) */}
+      {(featuredSkills.length > 0 || (facetData?.by_skills.length ?? 0) > 0) && (
+        <section className="mt-4 border-t border-slate-200 bg-white py-10">
+          <div className="mx-auto max-w-7xl px-4">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-extrabold tracking-tight text-utt-600 sm:text-2xl">
+                  Kỹ năng nổi bật đang tuyển dụng
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+                  Chọn nhanh kỹ năng bạn quan tâm để khám phá các vị trí phù hợp nhất
+                </p>
+              </div>
+              {skill && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSkill('');
+                    setPage(1);
+                  }}
+                  className="btn-secondary !px-3 !py-1.5 text-xs"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Xem tất cả kỹ năng
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              {(featuredSkills.length > 0
+                ? featuredSkills
+                : (facetData?.by_skills ?? []).slice(0, 8)
+              ).map((item) => {
+                const Icon = getSkillIcon(item.skill);
+                const active = skill === item.skill;
+                return (
+                  <button
+                    key={item.skill}
+                    type="button"
+                    onClick={() => handleSelectFeaturedSkill(item.skill)}
+                    className={`group flex flex-col items-center rounded-2xl border px-4 py-6 text-center transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md ${
+                      active
+                        ? 'border-utt-600 bg-utt-50/70 ring-2 ring-utt-500/20'
+                        : 'border-slate-200/80 bg-[#F8F9FA] hover:border-utt-400 hover:bg-white'
+                    }`}
+                  >
+                    <div
+                      className={`mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl shadow-sm transition ${
+                        active
+                          ? 'bg-utt-600 text-white'
+                          : 'bg-white text-navy-800 ring-1 ring-slate-200/80 group-hover:bg-utt-50 group-hover:text-utt-600 group-hover:ring-utt-200'
+                      }`}
+                    >
+                      <Icon className="h-7 w-7" />
+                    </div>
+                    <div className="text-sm font-bold text-navy-900 group-hover:text-utt-700">
+                      {item.skill}
+                    </div>
+                    <div className="mt-1 text-xs font-semibold text-utt-600">
+                      {item.count.toLocaleString('vi-VN')} việc làm
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 };

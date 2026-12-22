@@ -13,6 +13,9 @@ export interface IUser {
   role: UserRole;
   status: UserStatus;
   company_id: Types.ObjectId | null;
+  email_verified?: boolean;
+  email_verification_token?: string | null;
+  email_verification_expires?: Date | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -50,6 +53,18 @@ const userSchema = new Schema<IUserDocument>(
     company_id: {
       type: Schema.Types.ObjectId,
       ref: 'Company',
+      default: null,
+    },
+    email_verified: {
+      type: Boolean,
+      default: true,
+    },
+    email_verification_token: {
+      type: String,
+      default: null,
+    },
+    email_verification_expires: {
+      type: Date,
       default: null,
     },
   },

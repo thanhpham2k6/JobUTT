@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bookmark, Building2, MapPin, Trash2 } from 'lucide-react';
 import { listSavedJobsApi, unsaveJobApi } from '../../api/services';
+import { CompanyLogo } from '../../components/CompanyLogo';
 import { PaginationBar } from '../../components/PaginationBar';
 import { useToast } from '../../context/ToastContext';
 import { Job, PaginationMeta, SavedJobItem } from '../../types/api';
@@ -75,32 +76,42 @@ export const CandidateSavedJobsPage: React.FC = () => {
             return (
               <div
                 key={item._id}
-                className="card flex flex-wrap items-center justify-between gap-4 p-4"
+                className="card group flex flex-wrap items-center justify-between gap-4 p-4 transition hover:border-utt-400"
               >
-                <div className="min-w-0 flex-1">
-                  <Link
-                    to={`/jobs/${job._id}`}
-                    className="text-base font-bold text-navy-900 hover:text-utt-700"
-                  >
-                    {job.title}
-                  </Link>
-                  <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-600">
-                    <span className="inline-flex items-center gap-1">
-                      <Building2 className="h-3.5 w-3.5 text-utt-600" />
-                      {job.company_snapshot.name}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                      {job.location.city}
-                    </span>
-                    <span className="font-semibold text-utt-700">
-                      {formatSalaryRange(
-                        job.salary_range.min,
-                        job.salary_range.max,
-                        job.salary_range.currency
-                      )}
-                    </span>
-                    <span className="text-slate-400">Lưu ngày: {formatDateVi(item.created_at)}</span>
+                <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                  <CompanyLogo
+                    companyId={job.company_snapshot.company_id}
+                    name={job.company_snapshot.name}
+                    logoUrl={job.company_snapshot.logo_url}
+                    size="sm"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      to={`/jobs/${job._id}`}
+                      className="text-base font-bold text-navy-900 hover:text-utt-700"
+                    >
+                      {job.title}
+                    </Link>
+                    <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                      <span className="inline-flex items-center gap-1">
+                        <Building2 className="h-3.5 w-3.5 text-utt-600" />
+                        {job.company_snapshot.name}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                        {job.location.city}
+                      </span>
+                      <span className="font-semibold text-utt-700">
+                        {formatSalaryRange(
+                          job.salary_range.min,
+                          job.salary_range.max,
+                          job.salary_range.currency
+                        )}
+                      </span>
+                      <span className="text-slate-400">
+                        Lưu ngày: {formatDateVi(item.created_at)}
+                      </span>
+                    </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">

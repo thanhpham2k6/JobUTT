@@ -4,8 +4,8 @@ info:
   version: 1.0.0
   description: >
     Tài liệu REST API cho **JobUTT — Hệ thống Tuyển dụng và Tìm việc làm trực tuyến**
-    (Đề tài 3, Nhóm 1 — Trường Đại học Công nghệ Giao thông Vận tải).
-    Hỗ trợ xác thực Bearer JWT và phân quyền RBAC 2 lớp (`CANDIDATE`, `HR`, `ADMIN` + cô lập doanh nghiệp).
+    (Đề tài 3, Nhóm 1, Lớp 75DCHT21 — GVHD: ThS. Trần Đức Thắng — Trường Đại học Công nghệ Giao thông Vận tải).
+    Hỗ trợ xác thực Bearer JWT, xác nhận email đăng ký (Nodemailer + SHA-256 token 24h) và phân quyền RBAC 2 lớp (`CANDIDATE`, `HR`, `ADMIN` + cô lập doanh nghiệp).
 servers:
   - url: http://localhost:5000/api
     description: Local Development Server
@@ -13,7 +13,7 @@ tags:
   - name: Health
     description: Kiểm tra trạng thái máy chủ và MongoDB Replica Set rs0
   - name: Auth
-    description: Đăng ký, đăng nhập và lấy hồ sơ hiện tại (JWT)
+    description: Đăng ký, xác nhận email, đăng nhập và lấy hồ sơ hiện tại (JWT)
   - name: Users
     description: Quản lý tài khoản người dùng (ADMIN)
   - name: Companies
@@ -160,6 +160,21 @@ components:
         password:
           type: string
           example: Admin@123456
+    VerifyEmailRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          minLength: 16
+          example: 9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e
+    ResendVerificationRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: nguyenvanan.utt@gmail.com
     CreateCompanyRequest:
       type: object
       required: [tax_code, name]
@@ -472,6 +487,56 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+
+  /auth/verify-email:
+    get:
+      tags: [Auth]
+      summary: Xác nhận địa chỉ email qua query token
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 16
+          description: Mã token xác nhận email 64 ký tự hex nhận qua hộp thư
+      responses:
+        '200':
+          description: Xác nhận email thành công, cập nhật email_verified = true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    post:
+      tags: [Auth]
+      summary: Xác nhận địa chỉ email qua body token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+      responses:
+        '200':
+          description: Xác nhận email thành công, cập nhật email_verified = true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /auth/resend-verification:
+    post:
+      tags: [Auth]
+      summary: Gửi lại email xác nhận tài khoản (theo Bearer JWT hoặc email)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResendVerificationRequest'
+      responses:
+        '200':
+          description: Đã phát hành token mới (24h) và gửi lại email xác nhận
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /users:
     get:

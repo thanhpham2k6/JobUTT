@@ -5,38 +5,38 @@ Lệnh thực thi  : npm --prefix backend run test:coverage
 Cấu hình       : backend/jest.config.ts (ts-jest, node, --runInBand, timeout 30s)
 Môi trường DB  : MongoDB 7.0 Replica Set rs0 (jobutt_db — 191,001 bản ghi seed)
 Thoát tiến trình: Sạch 100% (không cần --forceExit, 0 open handles)
-Thời gian chạy : 21.534 s
+Thời gian chạy : 19.135 s
 Kết quả tổng   : Test Suites: 4 passed, 4 total | Tests: 14 passed, 14 total (100% PASS)
 Bảo toàn DB    : 191,001 / 191,001 bản ghi nguyên vẹn trên 7 Collection + admin@jobutt.edu.vn
 
 --------------------------------------------------------------------------------
 1. CHI TIẾT 4 SUITE KIỂM THỬ TÍCH HỢP (14 TEST CASES)
 --------------------------------------------------------------------------------
-PASS tests/auth-rbac.test.ts (5.893 s)
-  Suite 1 — Auth, JWT, Admin Governance & 2-Layer RBAC
-    √ kiểm tra GET /api/health (Replica Set rs0 + 2 kết nối), /api/docs.json và 404 route không tồn tại (12 ms)
-    √ đăng ký & đăng nhập JWT cho HR/CANDIDATE, chặn sai mật khẩu và token không hợp lệ (427 ms)
-    √ Admin duyệt doanh nghiệp (VERIFIED), chặn HR đăng tin khi PENDING và khóa/mở tài khoản (LOCKED/ACTIVE) (183 ms)
-    √ cô lập dữ liệu theo company_id: HR công ty B đọc/sửa/đặt lịch/chốt HIRED tài nguyên công ty A -> 403 Forbidden (115 ms)
-    √ RBAC Lớp 2 (Database User jobutt_report_ro): đọc thành công 2 Views nhưng bị từ chối (code: 13 Unauthorized) trên bảng gốc (4353 ms)
+PASS tests/auth-rbac.test.ts (7.458 s)
+  Suite 1 — Auth, JWT, Email Verification, Admin Governance & 2-Layer RBAC
+    √ kiểm tra GET /api/health (Replica Set rs0 + 2 kết nối), /api/docs.json và 404 route không tồn tại (11 ms)
+    √ đăng ký & đăng nhập JWT cho HR/CANDIDATE, xác nhận email token 1 lần, chặn sai mật khẩu và token không hợp lệ (450 ms)
+    √ Admin duyệt doanh nghiệp (VERIFIED), chặn HR đăng tin khi PENDING và khóa/mở tài khoản (LOCKED/ACTIVE) (130 ms)
+    √ cô lập dữ liệu theo company_id: HR công ty B đọc/sửa/đặt lịch/chốt HIRED tài nguyên công ty A -> 403 Forbidden (104 ms)
+    √ RBAC Lớp 2 (Database User jobutt_report_ro): đọc thành công 2 Views nhưng bị từ chối (code: 13 Unauthorized) trên bảng gốc (3961 ms)
 
 PASS tests/schema-validation.test.ts
   Suite 2 — Validation 3 Tầng (Zod 400, MongoDB $jsonSchema 121 & Unique E11000)
-    √ Tầng 1 (Zod): chặn dữ liệu đầu vào sai với HTTP 400 VALIDATION_ERROR (18 ms)
-    √ Tầng 2 (MongoDB $jsonSchema strict): chèn trực tiếp native document sai enum/thiếu trường/lương âm -> lỗi code 121 (7 ms)
-    √ Tầng 3 (Unique & Compound Unique Index E11000): chặn trùng email, tax_code, nộp trùng CV và lưu trùng tin (136 ms)
+    √ Tầng 1 (Zod): chặn dữ liệu đầu vào sai với HTTP 400 VALIDATION_ERROR (14 ms)
+    √ Tầng 2 (MongoDB $jsonSchema strict): chèn trực tiếp native document sai enum/thiếu trường/lương âm -> lỗi code 121 (6 ms)
+    √ Tầng 3 (Unique & Compound Unique Index E11000): chặn trùng email, tax_code, nộp trùng CV và lưu trùng tin (117 ms)
 
-PASS tests/search-views-hooks.test.ts (11.569 s)
+PASS tests/search-views-hooks.test.ts (9.233 s)
   Suite 3 — Mongoose Hooks, Faceted Search ($facet) & 2 Read-only Views
-    √ Mongoose Hooks: chuẩn hóa tiếng Việt (Đ -> d), bỏ trùng skills[], quản lý CV mặc định và đồng bộ company_snapshot (126 ms)
-    √ Faceted Search (GET /api/jobs/search): tìm tiếng Việt có/không dấu, trả đủ 5 nhánh $facet và lọc đa tiêu chí (214 ms)
-    √ 2 API Thống kê (/api/analytics/*) đọc qua jobutt_report_ro và phân quyền HR/ADMIN/CANDIDATE (8796 ms)
+    √ Mongoose Hooks: chuẩn hóa tiếng Việt (Đ -> d), bỏ trùng skills[], quản lý CV mặc định và đồng bộ company_snapshot (80 ms)
+    √ Faceted Search (GET /api/jobs/search): tìm tiếng Việt có/không dấu, trả đủ 5 nhánh $facet và lọc đa tiêu chí (185 ms)
+    √ 2 API Thống kê (/api/analytics/*) đọc qua jobutt_report_ro và phân quyền HR/ADMIN/CANDIDATE (8390 ms)
 
 PASS tests/acid-transactions.test.ts
   Suite 4 — 3 Luồng Multi-document ACID Transaction, Tranh chấp Promise.all() & Rollback
-    √ Luồng 1 (Apply Job ACID): 6 ứng viên nộp đồng thời vào tin max_applications = 3 -> đúng 3x201, 3x409, applied_count = 3 (130 ms)
-    √ Luồng 2 (Schedule Interview ACID): đặt trùng ca HR/Ứng viên -> 1x201, 1x409 + Rollback nguyên về APPLIED; CANCELLED giải phóng ca thành công (153 ms)
-    √ Luồng 3 (Hire & Auto-Close ACID): 2 request chốt HIRED đồng thời vào suất cuối (hiring_quota = 1) -> 1x200 tự đóng CLOSED, 1x409 + Rollback (91 ms)
+    √ Luồng 1 (Apply Job ACID): 6 ứng viên nộp đồng thời vào tin max_applications = 3 -> đúng 3x201, 3x409, applied_count = 3 (84 ms)
+    √ Luồng 2 (Schedule Interview ACID): đặt trùng ca HR/Ứng viên -> 1x201, 1x409 + Rollback nguyên về APPLIED; CANCELLED giải phóng ca thành công (110 ms)
+    √ Luồng 3 (Hire & Auto-Close ACID): 2 request chốt HIRED đồng thời vào suất cuối (hiring_quota = 1) -> 1x200 tự đóng CLOSED, 1x409 + Rollback (66 ms)
 
 --------------------------------------------------------------------------------
 2. BẢNG ĐỘ PHỦ MÃ NGUỒN (CODE COVERAGE)
@@ -44,12 +44,12 @@ PASS tests/acid-transactions.test.ts
 ----------------------------|---------|----------|---------|---------|------------------------------------------
 File                        | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
 ----------------------------|---------|----------|---------|---------|------------------------------------------
-All files                   |   83.46 |    53.48 |    92.7 |   85.34 |
- src                        |   96.66 |       40 |     100 |   96.66 |
-  app.ts                    |   96.66 |       40 |     100 |   96.66 | 35
- src/config                 |   83.78 |    61.11 |     100 |   83.78 |
+All files                   |   81.64 |    52.76 |   90.72 |   83.49 |
+ src                        |   76.31 |    16.66 |      75 |   80.55 |
+  app.ts                    |   76.31 |    16.66 |      75 |   80.55 | 22-29,46
+ src/config                 |   84.61 |    68.18 |     100 |   84.61 |
   db.ts                     |      92 |     62.5 |     100 |      92 | 27,49
-  env.ts                    |   66.66 |       50 |     100 |   66.66 | 20-24
+  env.ts                    |   71.42 |    83.33 |     100 |   71.42 | 32-36
  src/controllers            |   85.71 |       50 |     100 |   85.71 |
   health.controller.ts      |   85.71 |       50 |     100 |   85.71 | 14
  src/middlewares            |   78.43 |    63.51 |   91.66 |   77.77 |
@@ -74,11 +74,11 @@ All files                   |   83.46 |    53.48 |    92.7 |   85.34 |
   application.route.ts      |     100 |      100 |     100 |     100 |
   application.schema.ts     |     100 |      100 |     100 |     100 |
   application.service.ts    |   84.33 |    66.66 |     100 |   86.41 | 33,45,55,117,138,152,237,244-245,276,298
- src/modules/auth           |   93.84 |    66.66 |     100 |   93.84 |
-  auth.controller.ts        |   89.47 |       50 |     100 |   89.47 | 46,54
+ src/modules/auth           |   94.48 |    73.68 |     100 |   94.48 |
+  auth.controller.ts        |   94.73 |    83.33 |     100 |   94.73 | 102,110
   auth.route.ts             |     100 |      100 |     100 |     100 |
   auth.schema.ts            |     100 |      100 |     100 |     100 |
-  auth.service.ts           |   93.75 |       70 |     100 |   93.75 | 78,103
+  auth.service.ts           |   92.85 |    69.23 |     100 |   92.85 | 136,141,169,186,204
  src/modules/companies      |   87.77 |    56.25 |    92.3 |   88.63 |
   company.controller.ts     |   80.64 |       50 |     100 |   80.64 | 13,41,57,68,77,94
   company.route.ts          |     100 |      100 |     100 |     100 |
@@ -90,7 +90,7 @@ All files                   |   83.46 |    53.48 |    92.7 |   85.34 |
   interview.schema.ts       |   85.71 |      100 |       0 |   85.71 | 32
   interview.service.ts      |      80 |    58.62 |     100 |    80.3 | 38,48,57-68,144,160,168,175-176,207
  src/modules/jobs           |   84.61 |    60.57 |   95.45 |   90.47 |
-  job.controller.ts         |   84.21 |       50 |     100 |   84.21 | 13,39,62,78,89,109
+  job.controller.ts         |   84.21 |       50 |     100 |    84.21 | 13,39,62,78,89,109
   job.route.ts              |     100 |      100 |     100 |     100 |
   job.schema.ts             |     100 |      100 |     100 |     100 |
   job.service.ts            |   81.35 |       60 |    92.3 |   90.38 | 65,74,177-178,205-208,293,305,329
@@ -113,21 +113,22 @@ All files                   |   83.46 |    53.48 |    92.7 |   85.34 |
   index.ts                  |     100 |      100 |     100 |     100 |
  src/services               |     100 |     62.5 |     100 |     100 |
   health.service.ts         |     100 |     62.5 |     100 |     100 | 14-16
- src/utils                  |      80 |    45.16 |      80 |   85.71 |
+ src/utils                  |   56.31 |       30 |   66.66 |   59.18 |
   app-error.ts              |     100 |        0 |     100 |     100 | 9-10
+  mailer.ts                 |   23.25 |     5.26 |      40 |    23.8 | 85-125,136-180
   normalize.ts              |   88.88 |    66.66 |     100 |     100 | 25-27
   pagination.ts             |     100 |      100 |     100 |     100 |
   transaction.ts            |   64.28 |    38.09 |      60 |   69.23 | 13-17,21-25,32,63-65
 ----------------------------|---------|----------|---------|---------|------------------------------------------
 
 =============================== Coverage summary ===============================
-Statements   : 83.46% ( 1050/1258 )
-Branches     : 53.48% ( 338/632 )
-Functions    : 92.7% ( 127/137 )
-Lines        : 85.34% ( 1037/1215 )
+Statements   : 81.64% ( 1121/1373 )
+Branches     : 52.76% ( 363/688 )
+Functions    : 90.72% ( 137/151 )
+Lines        : 83.49% ( 1108/1327 )
 ================================================================================
 Test Suites: 4 passed, 4 total
 Tests:       14 passed, 14 total
 Snapshots:   0 total
-Time:        21.534 s
+Time:        19.135 s
 Ran all test suites.
