@@ -61,9 +61,11 @@ export const Navbar: React.FC = () => {
             onClick={handleGoHomeSearch}
             className="flex items-center gap-2.5 text-left"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-utt-600 font-bold text-white shadow-sm">
-              <Briefcase className="h-5 w-5" />
-            </div>
+            <img
+              src="/jobutt-logo.png"
+              alt="Logo JobUTT"
+              className="h-10 w-10 shrink-0 rounded-xl object-contain shadow-sm"
+            />
             <div>
               <div className="text-base font-extrabold tracking-tight text-navy-800">
                 Job<span className="text-utt-600">UTT</span>
