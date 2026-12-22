@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Building2, Info, Save } from 'lucide-react';
+import { Building2, Save } from 'lucide-react';
 import {
   createCompanyApi,
   getCompanyByIdApi,
@@ -78,10 +78,7 @@ export const HrCompanyPage: React.FC = () => {
           description: description.trim(),
         });
         setCompany(res.data);
-        showSuccess(
-          'Đã cập nhật hồ sơ công ty — Mongoose Hook tự đồng bộ company_snapshot sang toàn bộ tin đăng!',
-          '200 OK · updateMany()'
-        );
+        showSuccess('Đã cập nhật hồ sơ doanh nghiệp thành công');
       } else {
         const res = await createCompanyApi({
           tax_code: taxCode.trim(),
@@ -94,10 +91,7 @@ export const HrCompanyPage: React.FC = () => {
         });
         setCompany(res.data);
         await refreshUser();
-        showSuccess(
-          res.message || 'Đăng ký doanh nghiệp thành công (trạng thái PENDING chờ ADMIN duyệt)',
-          '201 Created'
-        );
+        showSuccess('Đăng ký hồ sơ doanh nghiệp thành công! Hồ sơ đang chờ quản trị viên phê duyệt.');
       }
     } catch (err) {
       showError(err);
@@ -119,12 +113,11 @@ export const HrCompanyPage: React.FC = () => {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-extrabold text-navy-900">
-            <Building2 className="h-6 w-6 text-tealbrand-600" />
+            <Building2 className="h-6 w-6 text-utt-600" />
             {company ? 'Hồ sơ Doanh nghiệp của tôi' : 'Đăng ký Hồ sơ Doanh nghiệp'}
           </h1>
           <p className="mt-1 text-xs text-slate-600">
-            Bước 1 quy trình 6 bước: Mã số thuế (<code className="font-mono">tax_code</code>) duy
-            nhất toàn hệ thống (Unique Index chặn trùng trả <strong>HTTP 409</strong>).
+            Cập nhật thông tin doanh nghiệp hiển thị trên các tin tuyển dụng của bạn.
           </p>
         </div>
         {company && (
@@ -138,32 +131,11 @@ export const HrCompanyPage: React.FC = () => {
         )}
       </div>
 
-      {/* Mongoose Hook Snapshot Sync Callout */}
-      <div className="mb-5 flex items-start gap-3 rounded-xl border border-tealbrand-200 bg-tealbrand-50 p-4 text-xs text-tealbrand-950">
-        <Info className="mt-0.5 h-5 w-5 shrink-0 text-tealbrand-600" />
-        <div>
-          <p className="font-bold text-navy-900">
-            Cơ chế đồng bộ Extended Reference (Mongoose Post-Hook)
-          </p>
-          <p className="mt-1 leading-relaxed text-slate-700">
-            Khi HR cập nhật <strong>Tên doanh nghiệp</strong>, <strong>Logo URL</strong> hoặc{' '}
-            <strong>Thành phố</strong>, hook trên <code className="font-mono">CompanyModel</code>{' '}
-            tự động chạy{' '}
-            <code className="font-mono">
-              JobModel.updateMany(&#123; &quot;company_snapshot.company_id&quot;: id &#125;, ...)
-            </code>{' '}
-            để đồng bộ tức thời <code className="font-mono">company_snapshot</code> và{' '}
-            <code className="font-mono">search_normalized</code> trên mọi tin tuyển dụng thuộc công
-            ty.
-          </p>
-        </div>
-      </div>
-
       <form onSubmit={handleSubmit} className="card space-y-4 p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Mã số thuế (tax_code — Unique) *
+              Mã số thuế *
             </label>
             <input
               type="text"
@@ -190,7 +162,7 @@ export const HrCompanyPage: React.FC = () => {
 
           <div className="sm:col-span-2">
             <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Tên doanh nghiệp (đồng bộ sang company_snapshot.name) *
+              Tên doanh nghiệp *
             </label>
             <input
               type="text"
@@ -205,7 +177,7 @@ export const HrCompanyPage: React.FC = () => {
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Thành phố (đồng bộ sang company_snapshot.city)
+              Thành phố
             </label>
             <input
               type="text"
@@ -224,7 +196,7 @@ export const HrCompanyPage: React.FC = () => {
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Logo URL (đồng bộ sang company_snapshot.logo_url)
+              Đường dẫn Logo
             </label>
             <input
               type="url"
@@ -264,7 +236,7 @@ export const HrCompanyPage: React.FC = () => {
           {saving
             ? 'Đang lưu...'
             : company
-              ? 'Lưu thay đổi & Đồng bộ company_snapshot'
+              ? 'Lưu thay đổi'
               : 'Đăng ký Doanh nghiệp'}
         </button>
       </form>

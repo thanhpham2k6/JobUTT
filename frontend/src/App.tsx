@@ -24,7 +24,7 @@ export const App: React.FC = () => {
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <div className="flex min-h-screen flex-col bg-slate-50">
+          <div className="flex min-h-screen flex-col bg-[#F8F9FA]">
             <Navbar />
             <main className="flex-1">
               <Routes>
@@ -126,9 +126,9 @@ export const App: React.FC = () => {
               </Routes>
             </main>
 
-            <footer className="mt-10 border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
-              JobUTT — Đồ án Cơ sở Dữ liệu (Đề tài 3, Nhóm 1 · UTT) · React + Vite + Tailwind +
-              Axios · MongoDB 7.0 Replica Set <code className="font-mono">rs0</code>
+            <footer className="mt-10 border-t-2 border-utt-600 bg-navy-800 py-5 text-center text-xs text-slate-300">
+              © 2026 <span className="font-semibold text-utt-300">JobUTT</span> — Hệ thống Tuyển
+              dụng &amp; Tìm việc làm trực tuyến
             </footer>
           </div>
         </AuthProvider>

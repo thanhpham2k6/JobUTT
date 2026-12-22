@@ -26,7 +26,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
       <p className="text-xs text-slate-500">
         Trang <strong className="text-slate-800">{page.toLocaleString('vi-VN')}</strong> /{' '}
         <strong className="text-slate-800">{total_pages.toLocaleString('vi-VN')}</strong> · Tổng{' '}
-        <strong className="text-slate-800">{total.toLocaleString('vi-VN')}</strong> bản ghi
+        <strong className="text-slate-800">{total.toLocaleString('vi-VN')}</strong> kết quả
       </p>
       <div className="flex items-center gap-1.5">
         <button

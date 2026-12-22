@@ -69,7 +69,7 @@ axiosClient.interceptors.response.use(
     let message =
       payload?.message ||
       (status === 0
-        ? 'Không thể kết nối máy chủ Backend (http://localhost:5000). Hãy kiểm tra Backend & Docker.'
+        ? 'Không thể kết nối tới máy chủ. Vui lòng thử lại sau.'
         : error.message || 'Đã xảy ra lỗi không xác định');
 
     if (payload?.errors && payload.errors.length > 0) {

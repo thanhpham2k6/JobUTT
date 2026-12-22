@@ -6,7 +6,6 @@ import {
   Briefcase,
   Building2,
   CalendarClock,
-  Database,
   FileText,
   LogIn,
   LogOut,
@@ -17,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { ROLE_LABELS } from '../utils/format';
 
 export const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
@@ -24,32 +24,33 @@ export const Navbar: React.FC = () => {
   const navigate = useNavigate();
 
   const navCls = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+    `inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
       isActive
-        ? 'bg-tealbrand-600 text-white shadow-sm'
-        : 'text-slate-200 hover:bg-white/10 hover:text-white'
+        ? 'bg-utt-600 text-white shadow-sm'
+        : 'text-navy-800 hover:bg-utt-50 hover:text-utt-600'
     }`;
 
   const handleLogout = () => {
     logout();
-    showInfo('Đã đăng xuất khỏi phiên JWT hiện tại.');
+    showInfo('Đã đăng xuất thành công.');
     navigate('/');
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-navy-700 bg-navy-800 text-white shadow-md">
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white text-navy-900 shadow-sm">
+      <div className="h-1.5 w-full bg-gradient-to-r from-utt-700 via-utt-600 to-utt-400" />
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-3">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-tealbrand-600 font-bold text-white shadow">
-              <Database className="h-5 w-5" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-utt-600 font-bold text-white shadow-sm">
+              <Briefcase className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-base font-extrabold tracking-tight text-white">
-                Job<span className="text-tealbrand-500">UTT</span>
+              <div className="text-base font-extrabold tracking-tight text-navy-800">
+                Job<span className="text-utt-600">UTT</span>
               </div>
-              <div className="text-[11px] leading-none text-slate-300">
-                MongoDB 7.0 rs0 · Nhóm 1 UTT
+              <div className="text-[11px] leading-none text-slate-500">
+                Cổng việc làm trực tuyến
               </div>
             </div>
           </Link>
@@ -58,7 +59,7 @@ export const Navbar: React.FC = () => {
         <nav className="flex flex-wrap items-center gap-1">
           <NavLink to="/" end className={navCls}>
             <Search className="h-4 w-4" />
-            Tìm việc ($facet)
+            Tìm việc làm
           </NavLink>
 
           {user?.role === 'CANDIDATE' && (
@@ -102,7 +103,7 @@ export const Navbar: React.FC = () => {
               </NavLink>
               <NavLink to="/analytics" className={navCls}>
                 <BarChart3 className="h-4 w-4" />
-                Thống kê Views
+                Thống kê
               </NavLink>
             </>
           )}
@@ -111,11 +112,11 @@ export const Navbar: React.FC = () => {
             <>
               <NavLink to="/analytics" className={navCls}>
                 <BarChart3 className="h-4 w-4" />
-                Thống kê Views
+                Thống kê
               </NavLink>
               <NavLink to="/admin" className={navCls}>
                 <ShieldCheck className="h-4 w-4" />
-                Quản trị ADMIN
+                Quản trị
               </NavLink>
             </>
           )}
@@ -125,10 +126,10 @@ export const Navbar: React.FC = () => {
           {user ? (
             <>
               <div className="hidden text-right sm:block">
-                <div className="text-xs font-semibold text-white">{user.full_name}</div>
-                <div className="flex items-center justify-end gap-1.5 text-[11px] text-slate-300">
-                  <span className="rounded bg-tealbrand-600/30 px-1.5 py-0.5 font-mono text-[10px] font-bold text-tealbrand-100">
-                    {user.role}
+                <div className="text-xs font-semibold text-navy-900">{user.full_name}</div>
+                <div className="flex items-center justify-end gap-1.5 text-[11px] text-slate-500">
+                  <span className="rounded border border-utt-200 bg-utt-50 px-1.5 py-0.5 text-[10px] font-semibold text-utt-700">
+                    {ROLE_LABELS[user.role]}
                   </span>
                   <span className="max-w-[150px] truncate">{user.email}</span>
                 </div>
@@ -136,7 +137,7 @@ export const Navbar: React.FC = () => {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-navy-800 transition hover:border-utt-300 hover:bg-utt-50 hover:text-utt-700"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Đăng xuất
@@ -146,14 +147,14 @@ export const Navbar: React.FC = () => {
             <>
               <Link
                 to="/login"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/10"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-navy-800/25 px-3 py-1.5 text-xs font-semibold text-navy-800 transition hover:border-utt-400 hover:bg-utt-50 hover:text-utt-700"
               >
                 <LogIn className="h-3.5 w-3.5" />
                 Đăng nhập
               </Link>
               <Link
                 to="/register"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-tealbrand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-tealbrand-500"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-utt-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-utt-700"
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 Đăng ký

@@ -63,12 +63,11 @@ export const CandidateApplicationsPage: React.FC = () => {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-extrabold text-navy-900">
-            <Send className="h-6 w-6 text-tealbrand-600" />
+            <Send className="h-6 w-6 text-utt-600" />
             Đơn ứng tuyển &amp; Lịch sử trạng thái
           </h1>
           <p className="mt-1 text-xs text-slate-600">
-            Theo dõi mảng nhúng <code className="font-mono">status_history[]</code> được ghi tự động
-            qua các luồng ACID Transaction.
+            Theo dõi tiến độ xử lý hồ sơ của bạn qua từng vòng tuyển dụng.
           </p>
         </div>
 
@@ -114,7 +113,7 @@ export const CandidateApplicationsPage: React.FC = () => {
                       {job ? (
                         <Link
                           to={`/jobs/${job._id}`}
-                          className="text-base font-bold text-navy-900 hover:text-tealbrand-700"
+                          className="text-base font-bold text-navy-900 hover:text-utt-700"
                         >
                           {job.title}
                         </Link>
@@ -130,7 +129,7 @@ export const CandidateApplicationsPage: React.FC = () => {
                     <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-600">
                       {job && <span>{job.company_snapshot.name}</span>}
                       {resume && (
-                        <span className="inline-flex items-center gap-1 text-tealbrand-700">
+                        <span className="inline-flex items-center gap-1 text-utt-700">
                           <FileText className="h-3.5 w-3.5" />
                           CV: {resume.title}
                         </span>
@@ -142,18 +141,20 @@ export const CandidateApplicationsPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Embedded status_history[] timeline */}
+                {/* Status history timeline */}
                 <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3.5">
                   <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                    <Clock className="h-3.5 w-3.5 text-tealbrand-600" />
-                    Timeline status_history[] ({app.status_history.length} mốc)
+                    <Clock className="h-3.5 w-3.5 text-utt-600" />
+                    Lịch sử cập nhật ({app.status_history.length} mốc)
                   </div>
-                  <ol className="relative ml-2 space-y-2 border-l-2 border-tealbrand-200 pl-4">
+                  <ol className="relative ml-2 space-y-2 border-l-2 border-utt-200 pl-4">
                     {app.status_history.map((h, idx) => (
                       <li key={idx} className="relative text-xs">
-                        <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-tealbrand-600 ring-2 ring-white" />
+                        <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-utt-600 ring-2 ring-white" />
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono font-bold text-navy-900">{h.status}</span>
+                          <span className="font-semibold text-navy-900">
+                            {APP_STATUS_BADGE[h.status]?.label ?? h.status}
+                          </span>
                           <span className="text-slate-400">{formatDateTimeVi(h.changed_at)}</span>
                         </div>
                         {h.note && <p className="mt-0.5 text-slate-600">{h.note}</p>}

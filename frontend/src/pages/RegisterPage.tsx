@@ -25,7 +25,7 @@ export const RegisterPage: React.FC = () => {
         password,
         role,
       });
-      showSuccess('Đăng ký tài khoản thành công', `201 Created · ${user.role}`);
+      showSuccess('Đăng ký tài khoản thành công!');
       navigate(user.role === 'HR' ? '/hr/company' : '/candidate/resumes', { replace: true });
     } catch (err) {
       showError(err);
@@ -36,33 +36,35 @@ export const RegisterPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-lg px-4 py-10">
-      <div className="card p-6">
-        <div className="mb-5 flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-tealbrand-600 text-white">
+      <div className="card p-6 sm:p-7">
+        <div className="mb-6 flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-utt-600 text-white">
             <UserPlus className="h-5 w-5" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-navy-900">Đăng ký tài khoản JobUTT</h1>
             <p className="text-xs text-slate-500">
-              Email được bảo vệ bởi Unique Index (trùng trả HTTP 409 E11000)
+              Tạo tài khoản mới để bắt đầu tìm việc hoặc tuyển dụng nhân sự
             </p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Vai trò</label>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+              Bạn đăng ký với vai trò
+            </label>
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => setRole('CANDIDATE')}
                 className={`rounded-lg border p-3 text-left transition ${
                   role === 'CANDIDATE'
-                    ? 'border-tealbrand-600 bg-tealbrand-50 text-navy-900 ring-2 ring-tealbrand-500/20'
+                    ? 'border-utt-600 bg-utt-50 text-navy-900 ring-2 ring-utt-500/20'
                     : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                <div className="text-xs font-bold">Ứng viên (CANDIDATE)</div>
+                <div className="text-xs font-bold">Ứng viên</div>
                 <div className="mt-0.5 text-[11px] text-slate-500">
                   Tạo CV, lưu tin, nộp hồ sơ
                 </div>
@@ -72,20 +74,16 @@ export const RegisterPage: React.FC = () => {
                 onClick={() => setRole('HR')}
                 className={`rounded-lg border p-3 text-left transition ${
                   role === 'HR'
-                    ? 'border-tealbrand-600 bg-tealbrand-50 text-navy-900 ring-2 ring-tealbrand-500/20'
+                    ? 'border-utt-600 bg-utt-50 text-navy-900 ring-2 ring-utt-500/20'
                     : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                <div className="text-xs font-bold">Nhà tuyển dụng (HR)</div>
+                <div className="text-xs font-bold">Nhà tuyển dụng</div>
                 <div className="mt-0.5 text-[11px] text-slate-500">
                   Đăng ký công ty, đăng tin, duyệt đơn
                 </div>
               </button>
             </div>
-            <p className="mt-1 text-[11px] text-slate-500">
-              * Tài khoản <code className="font-mono">ADMIN</code> chỉ được cấp từ phía hệ thống (không
-              cho phép tự đăng ký qua API công khai).
-            </p>
           </div>
 
           <div>
@@ -128,14 +126,14 @@ export const RegisterPage: React.FC = () => {
             />
           </div>
 
-          <button type="submit" disabled={submitting} className="btn-teal w-full py-2.5">
+          <button type="submit" disabled={submitting} className="btn-utt w-full py-2.5">
             {submitting ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
           </button>
         </form>
 
         <p className="mt-5 text-center text-sm text-slate-600">
           Đã có tài khoản?{' '}
-          <Link to="/login" className="font-semibold text-navy-800 hover:underline">
+          <Link to="/login" className="font-semibold text-utt-600 hover:underline">
             Đăng nhập ngay
           </Link>
         </p>

@@ -16,7 +16,7 @@ import {
   UserRole,
   UserStatus,
 } from '../types/api';
-import { formatDateVi, VERIFIED_STATUS_BADGE } from '../utils/format';
+import { formatDateVi, ROLE_LABELS, VERIFIED_STATUS_BADGE } from '../utils/format';
 
 export const AdminPage: React.FC = () => {
   const { showSuccess, showError } = useToast();
@@ -97,8 +97,9 @@ export const AdminPage: React.FC = () => {
     try {
       await verifyCompanyApi(comp._id, nextStatus);
       showSuccess(
-        `Đã chuyển doanh nghiệp "${comp.name}" sang ${nextStatus}`,
-        `200 OK · ${nextStatus}`
+        nextStatus === 'VERIFIED'
+          ? `Đã phê duyệt doanh nghiệp "${comp.name}"`
+          : `Đã từ chối doanh nghiệp "${comp.name}"`
       );
       await loadCompanies();
     } catch (err) {
@@ -111,8 +112,9 @@ export const AdminPage: React.FC = () => {
     try {
       await updateUserStatusApi(u._id, nextStatus);
       showSuccess(
-        `Đã cập nhật tài khoản ${u.email} sang ${nextStatus}`,
-        `200 OK · ${nextStatus}`
+        nextStatus === 'LOCKED'
+          ? `Đã khóa tài khoản ${u.email}`
+          : `Đã mở khóa tài khoản ${u.email}`
       );
       await loadUsers();
     } catch (err) {
@@ -124,13 +126,11 @@ export const AdminPage: React.FC = () => {
     <div className="mx-auto max-w-6xl px-4 py-6">
       <div className="mb-5">
         <h1 className="flex items-center gap-2 text-2xl font-extrabold text-navy-900">
-          <ShieldCheck className="h-6 w-6 text-tealbrand-600" />
-          Quản trị Hệ thống (Chỉ dành cho ADMIN)
+          <ShieldCheck className="h-6 w-6 text-utt-600" />
+          Quản trị Hệ thống
         </h1>
         <p className="mt-1 text-xs text-slate-600">
-          Kiểm duyệt hồ sơ doanh nghiệp (<code className="font-mono">VERIFIED / REJECTED</code>) và
-          quản lý trạng thái tài khoản (<code className="font-mono">ACTIVE / LOCKED</code> — chặn
-          cả token JWT cũ ngay lập tức).
+          Kiểm duyệt hồ sơ doanh nghiệp và quản lý trạng thái hoạt động của tài khoản người dùng.
         </p>
       </div>
 
@@ -150,7 +150,7 @@ export const AdminPage: React.FC = () => {
           className={activeTab === 'users' ? 'btn-primary' : 'btn-secondary'}
         >
           <Users className="h-4 w-4" />
-          Quản lý Tài khoản (Users)
+          Quản lý Tài khoản
         </button>
       </div>
 
@@ -169,9 +169,9 @@ export const AdminPage: React.FC = () => {
               className="input-base !w-52"
             >
               <option value="">Tất cả trạng thái</option>
-              <option value="PENDING">Chờ duyệt (PENDING)</option>
-              <option value="VERIFIED">Đã duyệt (VERIFIED)</option>
-              <option value="REJECTED">Từ chối (REJECTED)</option>
+              <option value="PENDING">Chờ duyệt</option>
+              <option value="VERIFIED">Đã xác thực</option>
+              <option value="REJECTED">Từ chối</option>
             </select>
           </div>
 
@@ -206,7 +206,7 @@ export const AdminPage: React.FC = () => {
                           <span
                             className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.cls}`}
                           >
-                            {c.verified_status}
+                            {badge.label}
                           </span>
                         </td>
                         <td className="px-3 py-2.5 text-right">
@@ -215,7 +215,7 @@ export const AdminPage: React.FC = () => {
                               type="button"
                               disabled={c.verified_status === 'VERIFIED'}
                               onClick={() => handleVerifyCompany(c, 'VERIFIED')}
-                              className="btn-teal !px-2.5 !py-1 text-[11px]"
+                              className="btn-utt !px-2.5 !py-1 text-[11px]"
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" />
                               Duyệt
@@ -257,9 +257,9 @@ export const AdminPage: React.FC = () => {
                 className="input-base !w-40"
               >
                 <option value="">Tất cả vai trò</option>
-                <option value="CANDIDATE">CANDIDATE</option>
-                <option value="HR">HR</option>
-                <option value="ADMIN">ADMIN</option>
+                <option value="CANDIDATE">Ứng viên</option>
+                <option value="HR">Nhà tuyển dụng</option>
+                <option value="ADMIN">Quản trị viên</option>
               </select>
               <select
                 value={userStatusFilter}
@@ -267,11 +267,11 @@ export const AdminPage: React.FC = () => {
                   setUserStatusFilter(e.target.value as UserStatus | '');
                   setUserPage(1);
                 }}
-                className="input-base !w-40"
+                className="input-base !w-44"
               >
                 <option value="">Tất cả trạng thái</option>
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="LOCKED">LOCKED</option>
+                <option value="ACTIVE">Đang hoạt động</option>
+                <option value="LOCKED">Đã khóa</option>
               </select>
             </div>
           </div>
@@ -298,8 +298,8 @@ export const AdminPage: React.FC = () => {
                         <div className="font-mono text-[11px] text-slate-500">{u.email}</div>
                       </td>
                       <td className="px-3 py-2.5">
-                        <span className="rounded bg-navy-50 px-2 py-0.5 font-mono text-[11px] font-bold text-navy-800">
-                          {u.role}
+                        <span className="rounded bg-navy-50 px-2 py-0.5 text-[11px] font-semibold text-navy-800">
+                          {ROLE_LABELS[u.role]}
                         </span>
                       </td>
                       <td className="px-3 py-2.5">
@@ -310,7 +310,7 @@ export const AdminPage: React.FC = () => {
                               : 'border-rose-200 bg-rose-50 text-rose-700'
                           }`}
                         >
-                          {u.status}
+                          {u.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã khóa'}
                         </span>
                       </td>
                       <td className="px-3 py-2.5 text-slate-600">{formatDateVi(u.created_at)}</td>
@@ -321,18 +321,18 @@ export const AdminPage: React.FC = () => {
                           className={
                             u.status === 'ACTIVE'
                               ? 'btn-danger !px-2.5 !py-1 text-[11px]'
-                              : 'btn-teal !px-2.5 !py-1 text-[11px]'
+                              : 'btn-utt !px-2.5 !py-1 text-[11px]'
                           }
                         >
                           {u.status === 'ACTIVE' ? (
                             <>
                               <Lock className="h-3.5 w-3.5" />
-                              Khóa (LOCKED)
+                              Khóa tài khoản
                             </>
                           ) : (
                             <>
                               <Unlock className="h-3.5 w-3.5" />
-                              Mở khóa (ACTIVE)
+                              Mở khóa
                             </>
                           )}
                         </button>

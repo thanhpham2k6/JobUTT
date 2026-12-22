@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BarChart3, Database, Lock, TrendingUp } from 'lucide-react';
+import { BarChart3, TrendingUp } from 'lucide-react';
 import { getHotSkillsApi, getRecruitmentFunnelApi } from '../api/services';
 import { PaginationBar } from '../components/PaginationBar';
 import { useAuth } from '../context/AuthContext';
@@ -30,7 +30,7 @@ export const AnalyticsPage: React.FC = () => {
       setFunnelRows(res.items);
       setFunnelPagination(res.pagination);
     } catch (err) {
-      showError(err, 'Lỗi đọc View v_recruitment_funnel');
+      showError(err, 'Không thể tải dữ liệu phễu tuyển dụng');
     } finally {
       setLoadingFunnel(false);
     }
@@ -42,7 +42,7 @@ export const AnalyticsPage: React.FC = () => {
       const rows = await getHotSkillsApi(15);
       setHotSkills(rows);
     } catch (err) {
-      showError(err, 'Lỗi đọc View v_hot_skills_stats');
+      showError(err, 'Không thể tải dữ liệu kỹ năng nổi bật');
     } finally {
       setLoadingSkills(false);
     }
@@ -73,39 +73,30 @@ export const AnalyticsPage: React.FC = () => {
 
   const funnelStages = [
     { key: 'Tổng hồ sơ tiếp nhận', value: funnelTotals.total, color: 'bg-navy-800' },
-    { key: 'Đang chờ / Đã nộp (APPLIED)', value: funnelTotals.applied, color: 'bg-sky-600' },
-    { key: 'Sàng lọc (SCREENING)', value: funnelTotals.screening, color: 'bg-indigo-600' },
+    { key: 'Đang chờ xử lý', value: funnelTotals.applied, color: 'bg-navy-600' },
+    { key: 'Đang sàng lọc', value: funnelTotals.screening, color: 'bg-utt-400' },
     {
-      key: 'Vào Phỏng vấn (INTERVIEW + OFFER + HIRED)',
+      key: 'Vào vòng phỏng vấn & Đề nghị',
       value: funnelTotals.interview + funnelTotals.offer + funnelTotals.hired,
-      color: 'bg-tealbrand-600',
+      color: 'bg-utt-600',
     },
-    { key: 'Trúng tuyển (HIRED)', value: funnelTotals.hired, color: 'bg-emerald-600' },
+    { key: 'Trúng tuyển', value: funnelTotals.hired, color: 'bg-emerald-600' },
   ];
 
   const maxSkillCount = Math.max(1, ...hotSkills.map((s) => s.job_count));
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
-      {/* Header + RBAC Layer 2 Read-only Views Badge */}
+      {/* Header */}
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-navy-200 bg-navy-50 px-3 py-1 text-xs font-bold text-navy-800">
-            <Lock className="h-3.5 w-3.5 text-tealbrand-600" />
-            Nguồn dữ liệu: 2 MongoDB Read-only Views qua tài khoản jobutt_report_ro
-          </div>
-          <h1 className="mt-2 flex items-center gap-2 text-2xl font-extrabold text-navy-900">
-            <BarChart3 className="h-6 w-6 text-tealbrand-600" />
+          <h1 className="flex items-center gap-2 text-2xl font-extrabold text-navy-900">
+            <BarChart3 className="h-6 w-6 text-utt-600" />
             Thống kê Tuyển dụng &amp; Thị trường Kỹ năng
           </h1>
           <p className="mt-1 text-xs text-slate-600">
-            Kênh kết nối phụ <code className="font-mono">reportConnection</code> dùng custom role{' '}
-            <code className="font-mono">readJobuttViewsOnly</code> — chỉ được phép{' '}
-            <code className="font-mono">find</code> trên{' '}
-            <code className="font-mono">v_recruitment_funnel</code> &amp;{' '}
-            <code className="font-mono">v_hot_skills_stats</code> (chặn ghi &amp; chặn đọc trực tiếp
-            7 collection gốc). Phạm vi xem hiện tại:{' '}
-            <strong>{user?.role === 'ADMIN' ? 'Toàn hệ thống (ADMIN)' : 'Công ty của HR'}</strong>.
+            Tổng quan hiệu quả chuyển đổi hồ sơ và xu hướng mức lương theo kỹ năng. Phạm vi hiển
+            thị: <strong>{user?.role === 'ADMIN' ? 'Toàn hệ thống' : 'Doanh nghiệp của bạn'}</strong>.
           </p>
         </div>
       </div>
@@ -115,12 +106,12 @@ export const AnalyticsPage: React.FC = () => {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
             <h2 className="flex items-center gap-2 text-base font-bold text-navy-900">
-              <Database className="h-4 w-4 text-tealbrand-600" />
-              View 1: Phễu chuyển đổi tuyển dụng (<code className="font-mono">v_recruitment_funnel</code>)
+              <BarChart3 className="h-4 w-4 text-utt-600" />
+              Phễu chuyển đổi tuyển dụng
             </h2>
             <p className="text-xs text-slate-500">
-              Hiển thị tỷ lệ chuyển đổi Nộp đơn → Phỏng vấn → Trúng tuyển (HIRED) theo từng tin đăng (
-              {funnelPagination.total.toLocaleString('vi-VN')} nhóm tin trong View).
+              Tỷ lệ chuyển đổi từ tiếp nhận hồ sơ đến phỏng vấn và trúng tuyển theo từng tin đăng (
+              {funnelPagination.total.toLocaleString('vi-VN')} tin tuyển dụng).
             </p>
           </div>
         </div>
@@ -160,7 +151,7 @@ export const AnalyticsPage: React.FC = () => {
 
         {loadingFunnel ? (
           <div className="py-8 text-center text-sm text-slate-500">
-            Đang đọc View v_recruitment_funnel qua jobutt_report_ro...
+            Đang tải dữ liệu phễu tuyển dụng...
           </div>
         ) : funnelRows.length === 0 ? (
           <div className="py-8 text-center text-sm text-slate-500">
@@ -174,9 +165,9 @@ export const AnalyticsPage: React.FC = () => {
                   <th className="px-3 py-2.5">Tin tuyển dụng / Doanh nghiệp</th>
                   <th className="px-3 py-2.5 text-right">Tổng đơn</th>
                   <th className="px-3 py-2.5 text-right">Lịch PV</th>
-                  <th className="px-3 py-2.5 text-right">HIRED / Quota</th>
+                  <th className="px-3 py-2.5 text-right">Trúng tuyển / Chỉ tiêu</th>
                   <th className="px-3 py-2.5 text-right">Tỷ lệ PV (%)</th>
-                  <th className="px-3 py-2.5 text-right">Tỷ lệ HIRED (%)</th>
+                  <th className="px-3 py-2.5 text-right">Tỷ lệ trúng tuyển (%)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -197,7 +188,7 @@ export const AnalyticsPage: React.FC = () => {
                     <td className="px-3 py-2.5 text-right font-mono font-bold text-emerald-700">
                       {row.by_status.HIRED} / {row.hiring_quota}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-tealbrand-700">
+                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-utt-700">
                       {row.interview_rate_pct}%
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono font-semibold text-emerald-700">
@@ -220,19 +211,17 @@ export const AnalyticsPage: React.FC = () => {
       <section className="card p-6">
         <div className="mb-4 border-b border-slate-100 pb-3">
           <h2 className="flex items-center gap-2 text-base font-bold text-navy-900">
-            <TrendingUp className="h-4 w-4 text-tealbrand-600" />
-            View 2: Top Kỹ năng được săn đón &amp; Lương trung bình (
-            <code className="font-mono">v_hot_skills_stats</code>)
+            <TrendingUp className="h-4 w-4 text-utt-600" />
+            Top Kỹ năng được săn đón &amp; Mức lương trung bình
           </h2>
           <p className="text-xs text-slate-500">
-            Tính toán trực tiếp bằng <code className="font-mono">$unwind: &quot;$skills&quot;</code>{' '}
-            + <code className="font-mono">$group</code> trên toàn bộ tin <code className="font-mono">OPEN</code>.
+            Tổng hợp từ các tin tuyển dụng đang mở trên toàn hệ thống.
           </p>
         </div>
 
         {loadingSkills ? (
           <div className="py-8 text-center text-sm text-slate-500">
-            Đang đọc View v_hot_skills_stats qua jobutt_report_ro...
+            Đang tải thống kê kỹ năng...
           </div>
         ) : (
           <div className="grid gap-6 lg:grid-cols-2">
@@ -249,14 +238,14 @@ export const AnalyticsPage: React.FC = () => {
                       </span>
                       <span className="font-mono text-slate-600">
                         <strong>{item.job_count.toLocaleString('vi-VN')}</strong> tin · TB{' '}
-                        <strong className="text-tealbrand-700">
+                        <strong className="text-utt-700">
                           {formatSalaryVnd(item.avg_salary)}
                         </strong>
                       </span>
                     </div>
                     <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-navy-800 to-tealbrand-600"
+                        className="h-full rounded-full bg-gradient-to-r from-navy-800 to-utt-600"
                         style={{ width: `${widthPct}%` }}
                       />
                     </div>
@@ -271,7 +260,7 @@ export const AnalyticsPage: React.FC = () => {
                 <thead className="bg-navy-800 uppercase text-white">
                   <tr>
                     <th className="px-3 py-2.5">Kỹ năng</th>
-                    <th className="px-3 py-2.5 text-right">Số tin OPEN</th>
+                    <th className="px-3 py-2.5 text-right">Số tin đang tuyển</th>
                     <th className="px-3 py-2.5 text-right">Lương Min TB</th>
                     <th className="px-3 py-2.5 text-right">Lương Max TB</th>
                     <th className="px-3 py-2.5 text-right">Lương TB</th>
@@ -292,7 +281,7 @@ export const AnalyticsPage: React.FC = () => {
                       <td className="px-3 py-2 text-right font-mono text-slate-600">
                         {formatSalaryVnd(item.avg_salary_max)}
                       </td>
-                      <td className="px-3 py-2 text-right font-mono font-bold text-tealbrand-700">
+                      <td className="px-3 py-2 text-right font-mono font-bold text-utt-700">
                         {formatSalaryVnd(item.avg_salary)}
                       </td>
                     </tr>

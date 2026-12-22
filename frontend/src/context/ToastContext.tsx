@@ -49,7 +49,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     (err: unknown, fallbackPrefix?: string) => {
       const info = extractErrorInfo(err);
       const msg = fallbackPrefix ? `${fallbackPrefix}: ${info.message}` : info.message;
-      pushToast('error', msg, info.badge);
+      pushToast('error', msg);
     },
     [pushToast]
   );
@@ -65,12 +65,6 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               : t.type === 'error'
                 ? 'border-rose-300 bg-rose-50 text-rose-950'
                 : 'border-sky-300 bg-sky-50 text-sky-950';
-          const badgeStyle =
-            t.type === 'success'
-              ? 'bg-emerald-700 text-white'
-              : t.type === 'error'
-                ? 'bg-rose-700 text-white'
-                : 'bg-navy-800 text-white';
 
           return (
             <div
@@ -83,13 +77,6 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 {t.type === 'info' && <Info className="h-5 w-5 text-sky-600" />}
               </div>
               <div className="min-w-0 flex-1 text-sm">
-                {t.badge && (
-                  <span
-                    className={`mb-1 inline-block rounded px-1.5 py-0.5 font-mono text-[11px] font-bold ${badgeStyle}`}
-                  >
-                    {t.badge}
-                  </span>
-                )}
                 <p className="leading-snug">{t.message}</p>
               </div>
               <button

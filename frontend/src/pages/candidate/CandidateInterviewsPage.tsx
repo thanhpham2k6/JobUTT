@@ -10,7 +10,12 @@ import {
   PopulatedCandidate,
   PopulatedJobSummary,
 } from '../../types/api';
-import { formatDateVi, INTERVIEW_STATUS_BADGE } from '../../utils/format';
+import {
+  formatDateVi,
+  INTERVIEW_MODE_LABELS,
+  INTERVIEW_RESULT_LABELS,
+  INTERVIEW_STATUS_BADGE,
+} from '../../utils/format';
 
 export const CandidateInterviewsPage: React.FC = () => {
   const { showError } = useToast();
@@ -51,12 +56,11 @@ export const CandidateInterviewsPage: React.FC = () => {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-extrabold text-navy-900">
-            <CalendarClock className="h-6 w-6 text-tealbrand-600" />
+            <CalendarClock className="h-6 w-6 text-utt-600" />
             Lịch phỏng vấn của tôi
           </h1>
           <p className="mt-1 text-xs text-slate-600">
-            Bảo vệ bởi Partial Unique Index <code className="font-mono">puq_interviews_candidate_slot</code>{' '}
-            (ứng viên không bao giờ bị xếp 2 lịch <code className="font-mono">SCHEDULED</code> cùng ca).
+            Theo dõi thời gian, hình thức và kết quả các buổi phỏng vấn sắp tới của bạn.
           </p>
         </div>
 
@@ -69,9 +73,9 @@ export const CandidateInterviewsPage: React.FC = () => {
           className="input-base !w-52"
         >
           <option value="">Tất cả trạng thái</option>
-          <option value="SCHEDULED">Đã đặt lịch (SCHEDULED)</option>
-          <option value="COMPLETED">Hoàn thành (COMPLETED)</option>
-          <option value="CANCELLED">Đã hủy (CANCELLED)</option>
+          <option value="SCHEDULED">Đã đặt lịch</option>
+          <option value="COMPLETED">Hoàn thành</option>
+          <option value="CANCELLED">Đã hủy</option>
         </select>
       </div>
 
@@ -105,8 +109,8 @@ export const CandidateInterviewsPage: React.FC = () => {
                       >
                         {badge.label}
                       </span>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
-                        Kết quả: {iv.result}
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                        Kết quả: {INTERVIEW_RESULT_LABELS[iv.result] ?? iv.result}
                       </span>
                     </div>
                     {job && (
@@ -119,7 +123,7 @@ export const CandidateInterviewsPage: React.FC = () => {
                     <div className="font-mono text-xs font-bold text-navy-900">
                       {formatDateVi(iv.interview_date)}
                     </div>
-                    <div className="font-mono text-xs font-semibold text-tealbrand-700">
+                    <div className="font-mono text-xs font-semibold text-utt-700">
                       {iv.time_slot}
                     </div>
                   </div>
@@ -128,14 +132,14 @@ export const CandidateInterviewsPage: React.FC = () => {
                 <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-slate-600">
                   <span className="inline-flex items-center gap-1 font-medium">
                     {iv.mode === 'ONLINE' ? (
-                      <Video className="h-3.5 w-3.5 text-tealbrand-600" />
+                      <Video className="h-3.5 w-3.5 text-utt-600" />
                     ) : (
                       <MapPin className="h-3.5 w-3.5 text-navy-700" />
                     )}
-                    {iv.mode}
+                    {INTERVIEW_MODE_LABELS[iv.mode] ?? iv.mode}
                   </span>
                   {iv.location_or_link && (
-                    <span className="inline-flex items-center gap-1 text-tealbrand-700">
+                    <span className="inline-flex items-center gap-1 text-utt-700">
                       {iv.location_or_link.startsWith('http') ? (
                         <a
                           href={iv.location_or_link}
