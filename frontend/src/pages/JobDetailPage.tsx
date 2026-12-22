@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   Bookmark,
   Briefcase,
-  Building2,
   Calendar,
   CheckCircle2,
   DollarSign,
@@ -20,6 +19,7 @@ import {
   listMyResumesApi,
   saveJobApi,
 } from '../api/services';
+import { CompanyLogo } from '../components/CompanyLogo';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Job, Resume } from '../types/api';
@@ -167,10 +167,13 @@ export const JobDetailPage: React.FC = () => {
             </div>
 
             {/* Embedded Company Snapshot */}
-            <div className="mt-4 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-navy-800 text-sm font-bold text-white">
-                <Building2 className="h-5 w-5" />
-              </div>
+            <div className="mt-4 flex items-center gap-3.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <CompanyLogo
+                companyId={job.company_snapshot.company_id}
+                name={job.company_snapshot.name}
+                logoUrl={job.company_snapshot.logo_url}
+                size="md"
+              />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-bold text-navy-900">
                   {job.company_snapshot.name}

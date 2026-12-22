@@ -1,12 +1,15 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env';
 import { IUserDocument, UserModel } from '../../models/user.model';
 import { AppError } from '../../utils/app-error';
+import { EmailSendResult, sendVerificationEmail } from '../../utils/mailer';
 import { LoginInput, RegisterInput } from './auth.schema';
 
 const SALT_ROUNDS = 10;
 const JWT_EXPIRES_IN = '7d';
+const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 
 export interface SafeUser {
   _id: string;
@@ -15,6 +18,7 @@ export interface SafeUser {
   role: IUserDocument['role'];
   status: IUserDocument['status'];
   company_id: string | null;
+  email_verified: boolean;
   created_at: Date;
   updated_at: Date;
 }
@@ -26,6 +30,7 @@ function toSafeUser(doc: {
   role: IUserDocument['role'];
   status: IUserDocument['status'];
   company_id: { toString(): string } | null;
+  email_verified?: boolean;
   created_at: Date;
   updated_at: Date;
 }): SafeUser {
@@ -36,6 +41,8 @@ function toSafeUser(doc: {
     role: doc.role,
     status: doc.status,
     company_id: doc.company_id ? doc.company_id.toString() : null,
+    // Các tài khoản cũ được tạo trước khi bật tính năng xác nhận email mặc định coi là đã xác nhận
+    email_verified: doc.email_verified !== false,
     created_at: doc.created_at,
     updated_at: doc.updated_at,
   };
@@ -47,11 +54,25 @@ function signAccessToken(userId: string, role: IUserDocument['role']): string {
   });
 }
 
+function createVerificationTokenPair(): { rawToken: string; hashedToken: string; expiresAt: Date } {
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const expiresAt = new Date(Date.now() + VERIFICATION_TTL_MS);
+  return { rawToken, hashedToken, expiresAt };
+}
+
+function buildVerifyUrl(rawToken: string): string {
+  const base = env.FRONTEND_URL.replace(/\/+$/, '');
+  return `${base}/verify-email?token=${rawToken}`;
+}
+
 export async function registerUser(input: RegisterInput): Promise<{
   access_token: string;
   user: SafeUser;
+  email_verification: EmailSendResult;
 }> {
   const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
+  const { rawToken, hashedToken, expiresAt } = createVerificationTokenPair();
 
   const created = await UserModel.create({
     email: input.email.toLowerCase(),
@@ -60,12 +81,82 @@ export async function registerUser(input: RegisterInput): Promise<{
     role: input.role,
     status: 'ACTIVE',
     company_id: null,
+    email_verified: false,
+    email_verification_token: hashedToken,
+    email_verification_expires: expiresAt,
+  });
+
+  const email_verification = await sendVerificationEmail({
+    to: created.email,
+    fullName: created.full_name,
+    verifyUrl: buildVerifyUrl(rawToken),
   });
 
   const user = toSafeUser(created);
   const access_token = signAccessToken(user._id, user.role);
 
-  return { access_token, user };
+  return { access_token, user, email_verification };
+}
+
+export async function verifyEmailToken(rawToken: string): Promise<SafeUser> {
+  const hashedToken = crypto.createHash('sha256').update(rawToken.trim()).digest('hex');
+
+  const userDoc = await UserModel.findOne({
+    email_verification_token: hashedToken,
+    email_verification_expires: { $gt: new Date() },
+  });
+
+  if (!userDoc) {
+    throw new AppError(
+      'Liên kết xác nhận email không hợp lệ hoặc đã hết hạn',
+      400,
+      'INVALID_VERIFICATION_TOKEN'
+    );
+  }
+
+  userDoc.email_verified = true;
+  userDoc.email_verification_token = null;
+  userDoc.email_verification_expires = null;
+  await userDoc.save();
+
+  return toSafeUser(userDoc);
+}
+
+export async function resendVerificationEmail(options: {
+  userId?: string;
+  email?: string;
+}): Promise<{ email: string; email_verification: EmailSendResult }> {
+  const query = options.userId
+    ? { _id: options.userId }
+    : options.email
+      ? { email: options.email.toLowerCase() }
+      : null;
+
+  if (!query) {
+    throw new AppError('Vui lòng cung cấp địa chỉ email cần xác nhận', 400, 'EMAIL_REQUIRED');
+  }
+
+  const userDoc = await UserModel.findOne(query);
+  if (!userDoc) {
+    throw new AppError('Không tìm thấy tài khoản tương ứng với email này', 404, 'USER_NOT_FOUND');
+  }
+
+  if (userDoc.email_verified !== false) {
+    throw new AppError('Địa chỉ email này đã được xác nhận trước đó', 400, 'EMAIL_ALREADY_VERIFIED');
+  }
+
+  const { rawToken, hashedToken, expiresAt } = createVerificationTokenPair();
+  userDoc.email_verification_token = hashedToken;
+  userDoc.email_verification_expires = expiresAt;
+  await userDoc.save();
+
+  const email_verification = await sendVerificationEmail({
+    to: userDoc.email,
+    fullName: userDoc.full_name,
+    verifyUrl: buildVerifyUrl(rawToken),
+  });
+
+  return { email: userDoc.email, email_verification };
 }
 
 export async function loginUser(input: LoginInput): Promise<{
@@ -91,6 +182,14 @@ export async function loginUser(input: LoginInput): Promise<{
     );
   }
 
+  if (env.REQUIRE_EMAIL_VERIFICATION && userDoc.email_verified === false) {
+    throw new AppError(
+      'Vui lòng xác nhận địa chỉ email trước khi đăng nhập',
+      403,
+      'EMAIL_NOT_VERIFIED'
+    );
+  }
+
   const user = toSafeUser(userDoc);
   const access_token = signAccessToken(user._id, user.role);
 
@@ -98,7 +197,9 @@ export async function loginUser(input: LoginInput): Promise<{
 }
 
 export async function getCurrentUser(userId: string): Promise<SafeUser> {
-  const userDoc = await UserModel.findById(userId).select('-password_hash').lean();
+  const userDoc = await UserModel.findById(userId)
+    .select('-password_hash -email_verification_token')
+    .lean();
   if (!userDoc) {
     throw new AppError('Không tìm thấy tài khoản', 404, 'USER_NOT_FOUND');
   }

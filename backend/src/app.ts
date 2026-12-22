@@ -18,6 +18,17 @@ const allowedOrigins = env.CORS_ORIGIN.split(',')
   .map((o) => o.trim())
   .filter(Boolean);
 
+function isAllowedOrigin(origin: string): boolean {
+  for (const pattern of allowedOrigins) {
+    if (pattern === '*' || pattern === origin) return true;
+    if (pattern.includes('*')) {
+      const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+      if (new RegExp(`^${escaped}$`, 'i').test(origin)) return true;
+    }
+  }
+  return false;
+}
+
 app.use(
   helmet({
     contentSecurityPolicy: false,
@@ -27,8 +38,8 @@ app.use(
   cors({
     origin(origin, callback) {
       // Cho phép request không kèm Origin (Swagger, Postman, curl, server-to-server)
-      // và mọi origin nằm trong CORS_ORIGIN (mặc định bao gồm http://localhost:5173)
-      if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+      // và mọi origin nằm trong CORS_ORIGIN (hỗ trợ cả wildcard như https://*.vercel.app)
+      if (!origin || isAllowedOrigin(origin)) {
         callback(null, true);
         return;
       }

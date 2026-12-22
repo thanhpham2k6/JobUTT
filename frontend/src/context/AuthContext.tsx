@@ -16,7 +16,7 @@ interface AuthContextValue {
     password: string;
     full_name: string;
     role: Extract<UserRole, 'CANDIDATE' | 'HR'>;
-  }) => Promise<SafeUser>;
+  }) => Promise<AuthPayload>;
   refreshUser: () => Promise<SafeUser | null>;
   logout: () => void;
 }
@@ -98,13 +98,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       password: string;
       full_name: string;
       role: Extract<UserRole, 'CANDIDATE' | 'HR'>;
-    }): Promise<SafeUser> => {
+    }): Promise<AuthPayload> => {
       const res = await axiosClient.post<ApiSuccessResponse<AuthPayload>>(
         '/auth/register',
         payload
       );
       persistAuth(res.data.data.access_token, res.data.data.user);
-      return res.data.data.user;
+      return res.data.data;
     },
     [persistAuth]
   );

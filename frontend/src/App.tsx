@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { EmailVerificationBanner } from './components/EmailVerificationBanner';
 import { Navbar } from './components/Navbar';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
@@ -10,6 +11,7 @@ import { HomeSearchPage } from './pages/HomeSearchPage';
 import { JobDetailPage } from './pages/JobDetailPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { VerifyEmailPage } from './pages/VerifyEmailPage';
 import { CandidateApplicationsPage } from './pages/candidate/CandidateApplicationsPage';
 import { CandidateInterviewsPage } from './pages/candidate/CandidateInterviewsPage';
 import { CandidateResumesPage } from './pages/candidate/CandidateResumesPage';
@@ -26,6 +28,7 @@ export const App: React.FC = () => {
         <AuthProvider>
           <div className="flex min-h-screen flex-col bg-[#F8F9FA]">
             <Navbar />
+            <EmailVerificationBanner />
             <main className="flex-1">
               <Routes>
                 {/* Public & Search */}
@@ -33,6 +36,7 @@ export const App: React.FC = () => {
                 <Route path="/jobs/:id" element={<JobDetailPage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
+                <Route path="/verify-email" element={<VerifyEmailPage />} />
 
                 {/* Candidate Space */}
                 <Route

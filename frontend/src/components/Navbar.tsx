@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
   Bookmark,
@@ -7,6 +7,8 @@ import {
   Building2,
   CalendarClock,
   FileText,
+  Flame,
+  Laptop,
   LogIn,
   LogOut,
   Search,
@@ -22,13 +24,26 @@ export const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
   const { showInfo } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const navCls = ({ isActive }: { isActive: boolean }) =>
+  const searchParams = new URLSearchParams(location.search);
+  const isHomeAll =
+    location.pathname === '/' && !searchParams.get('salary') && !searchParams.get('work_mode');
+  const isHomeHighSalary = location.pathname === '/' && searchParams.get('salary') === '30000000';
+  const isHomeRemote = location.pathname === '/' && searchParams.get('work_mode') === 'REMOTE';
+
+  const tabClass = (active: boolean) =>
     `inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-      isActive
-        ? 'bg-utt-600 text-white shadow-sm'
-        : 'text-navy-800 hover:bg-utt-50 hover:text-utt-600'
+      active
+        ? 'bg-utt-50 text-utt-700 ring-1 ring-inset ring-utt-200'
+        : 'text-navy-800 hover:bg-utt-50/70 hover:text-utt-600'
     }`;
+
+  const navCls = ({ isActive }: { isActive: boolean }) => tabClass(isActive);
+
+  const handleGoHomeSearch = () => {
+    navigate('/', { state: { resetAt: Date.now() } });
+  };
 
   const handleLogout = () => {
     logout();
@@ -41,7 +56,11 @@ export const Navbar: React.FC = () => {
       <div className="h-1.5 w-full bg-gradient-to-r from-utt-700 via-utt-600 to-utt-400" />
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-3">
-          <Link to="/" className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleGoHomeSearch}
+            className="flex items-center gap-2.5 text-left"
+          >
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-utt-600 font-bold text-white shadow-sm">
               <Briefcase className="h-5 w-5" />
             </div>
@@ -53,14 +72,31 @@ export const Navbar: React.FC = () => {
                 Cổng việc làm trực tuyến
               </div>
             </div>
-          </Link>
+          </button>
         </div>
 
         <nav className="flex flex-wrap items-center gap-1">
-          <NavLink to="/" end className={navCls}>
+          <button type="button" onClick={handleGoHomeSearch} className={tabClass(isHomeAll)}>
             <Search className="h-4 w-4" />
-            Tìm việc làm
-          </NavLink>
+            Việc làm
+          </button>
+
+          {!user && (
+            <>
+              <Link to="/?salary=30000000" className={tabClass(isHomeHighSalary)}>
+                <Flame className="h-4 w-4 text-utt-600" />
+                Việc lương cao
+              </Link>
+              <Link to="/?work_mode=REMOTE" className={tabClass(isHomeRemote)}>
+                <Laptop className="h-4 w-4" />
+                Làm từ xa
+              </Link>
+              <Link to="/candidate/resumes" className={tabClass(false)}>
+                <FileText className="h-4 w-4" />
+                Tạo CV
+              </Link>
+            </>
+          )}
 
           {user?.role === 'CANDIDATE' && (
             <>
@@ -158,6 +194,14 @@ export const Navbar: React.FC = () => {
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 Đăng ký
+              </Link>
+              <span className="hidden h-5 w-px bg-slate-200 md:inline-block" />
+              <Link
+                to="/register?role=HR"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-navy-800 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-navy-700"
+              >
+                <Building2 className="h-3.5 w-3.5 text-utt-300" />
+                Đăng tuyển &amp; Tìm hồ sơ
               </Link>
             </>
           )}

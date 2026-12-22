@@ -5,6 +5,7 @@ import {
   ApplicationStatus,
   Company,
   CompanyVerifiedStatus,
+  EmailVerificationInfo,
   HotSkillRow,
   InterviewItem,
   InterviewMode,
@@ -24,6 +25,21 @@ import {
   UserRole,
   UserStatus,
 } from '../types/api';
+
+// ---------- AUTH EMAIL VERIFICATION ----------
+export async function verifyEmailApi(token: string) {
+  const res = await axiosClient.post<ApiSuccessResponse<SafeUser>>('/auth/verify-email', {
+    token,
+  });
+  return res.data;
+}
+
+export async function resendVerificationApi(email?: string) {
+  const res = await axiosClient.post<
+    ApiSuccessResponse<{ email: string; email_verification: EmailVerificationInfo }>
+  >('/auth/resend-verification', email ? { email } : {});
+  return res.data;
+}
 
 export interface SearchJobsParams {
   q?: string;
