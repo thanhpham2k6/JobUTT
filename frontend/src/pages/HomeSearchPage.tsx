@@ -344,8 +344,15 @@ export const HomeSearchPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Main Content: Sidebar Filters + Job Grid */}
-      <div className="mx-auto max-w-7xl px-4 py-6">
+      {/* Main Content: Sidebar Filters + Job Grid with subtle modern high-speed rail & bridge watermark */}
+      <div className="relative overflow-hidden">
+        <img
+          src="/patterns/modern-transport-bridge.svg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[860px] w-full select-none object-cover object-center opacity-[0.22]"
+        />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 py-6">
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Sidebar Filters */}
           <aside className="space-y-4 lg:col-span-3">
@@ -676,6 +683,7 @@ export const HomeSearchPage: React.FC = () => {
 
             <PaginationBar pagination={pagination} onPageChange={(p) => setPage(p)} />
           </div>
+        </div>
         </div>
       </div>
 
