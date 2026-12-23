@@ -76,11 +76,15 @@ export const HomeSearchPage: React.FC = () => {
   const initialSalary = searchParams.get('salary') || '';
   const initialWorkMode = (searchParams.get('work_mode') as JobWorkMode | null) || '';
 
-  const [queryInput, setQueryInput] = useState('');
-  const [appliedQ, setAppliedQ] = useState('');
-  const [city, setCity] = useState<string>('');
+  const initialQ = searchParams.get('q') || '';
+  const initialCity = searchParams.get('city') || '';
+  const initialSkill = searchParams.get('skill') || '';
+
+  const [queryInput, setQueryInput] = useState(initialQ);
+  const [appliedQ, setAppliedQ] = useState(initialQ);
+  const [city, setCity] = useState<string>(initialCity);
   const [workMode, setWorkMode] = useState<JobWorkMode | ''>(initialWorkMode);
-  const [skill, setSkill] = useState<string>('');
+  const [skill, setSkill] = useState<string>(initialSkill);
   const [salaryBucket, setSalaryBucket] = useState<string>(initialSalary);
   const [page, setPage] = useState<number>(1);
 
@@ -139,11 +143,14 @@ export const HomeSearchPage: React.FC = () => {
   useEffect(() => {
     const paramSalary = searchParams.get('salary') || '';
     const paramWorkMode = (searchParams.get('work_mode') as JobWorkMode | null) || '';
-    if (paramSalary || paramWorkMode) {
-      setQueryInput('');
-      setAppliedQ('');
-      setCity('');
-      setSkill('');
+    const paramQ = searchParams.get('q') || '';
+    const paramCity = searchParams.get('city') || '';
+    const paramSkill = searchParams.get('skill') || '';
+    if (paramSalary || paramWorkMode || paramQ || paramCity || paramSkill) {
+      setQueryInput(paramQ);
+      setAppliedQ(paramQ);
+      setCity(paramCity);
+      setSkill(paramSkill);
       setSalaryBucket(paramSalary);
       setWorkMode(paramWorkMode);
       setPage(1);
