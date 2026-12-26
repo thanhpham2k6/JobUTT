@@ -161,6 +161,7 @@ export const AdminPage: React.FC = () => {
               Danh sách Doanh nghiệp ({compPagination.total.toLocaleString('vi-VN')})
             </div>
             <select
+              aria-label="Lọc trạng thái doanh nghiệp"
               value={compStatusFilter}
               onChange={(e) => {
                 setCompStatusFilter(e.target.value as CompanyVerifiedStatus | '');
@@ -179,12 +180,12 @@ export const AdminPage: React.FC = () => {
             <div className="py-8 text-center text-sm text-slate-500">Đang tải...</div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[740px] text-left text-xs">
+              <table className="w-full min-w-[520px] text-left text-xs">
                 <thead className="bg-navy-800 uppercase text-white">
                   <tr>
                     <th className="px-3 py-2.5">Mã số thuế</th>
                     <th className="px-3 py-2.5">Tên doanh nghiệp / Địa chỉ</th>
-                    <th className="px-3 py-2.5">Thành phố</th>
+                    <th className="hidden px-3 py-2.5 md:table-cell">Thành phố</th>
                     <th className="px-3 py-2.5">Trạng thái</th>
                     <th className="px-3 py-2.5 text-right">Kiểm duyệt</th>
                   </tr>
@@ -194,22 +195,29 @@ export const AdminPage: React.FC = () => {
                     const badge = VERIFIED_STATUS_BADGE[c.verified_status];
                     return (
                       <tr key={c._id} className="hover:bg-slate-50">
-                        <td className="px-3 py-2.5 font-mono font-bold text-navy-900">
+                        <td className="whitespace-nowrap px-3 py-2.5 font-mono font-bold text-navy-900">
                           {c.tax_code}
                         </td>
                         <td className="px-3 py-2.5">
                           <div className="font-semibold text-navy-900">{c.name}</div>
-                          <div className="text-[11px] text-slate-500">{c.address || '—'}</div>
+                          <div className="text-[11px] text-slate-500">
+                            <span className="md:hidden">
+                              {c.city ? `${c.city} · ` : ''}
+                            </span>
+                            {c.address || '—'}
+                          </div>
                         </td>
-                        <td className="px-3 py-2.5 text-slate-700">{c.city || '—'}</td>
-                        <td className="px-3 py-2.5">
+                        <td className="hidden px-3 py-2.5 text-slate-700 md:table-cell">
+                          {c.city || '—'}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2.5">
                           <span
                             className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.cls}`}
                           >
                             {badge.label}
                           </span>
                         </td>
-                        <td className="px-3 py-2.5 text-right">
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right">
                           <div className="inline-flex gap-1.5">
                             <button
                               type="button"
@@ -249,6 +257,7 @@ export const AdminPage: React.FC = () => {
             </div>
             <div className="flex flex-wrap gap-2">
               <select
+                aria-label="Lọc vai trò tài khoản"
                 value={roleFilter}
                 onChange={(e) => {
                   setRoleFilter(e.target.value as UserRole | '');
@@ -262,6 +271,7 @@ export const AdminPage: React.FC = () => {
                 <option value="ADMIN">Quản trị viên</option>
               </select>
               <select
+                aria-label="Lọc trạng thái tài khoản"
                 value={userStatusFilter}
                 onChange={(e) => {
                   setUserStatusFilter(e.target.value as UserStatus | '');
@@ -280,13 +290,13 @@ export const AdminPage: React.FC = () => {
             <div className="py-8 text-center text-sm text-slate-500">Đang tải...</div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-left text-xs">
+              <table className="w-full min-w-[520px] text-left text-xs">
                 <thead className="bg-navy-800 uppercase text-white">
                   <tr>
                     <th className="px-3 py-2.5">Họ tên / Email</th>
                     <th className="px-3 py-2.5">Vai trò</th>
                     <th className="px-3 py-2.5">Trạng thái</th>
-                    <th className="px-3 py-2.5">Ngày tạo</th>
+                    <th className="hidden px-3 py-2.5 md:table-cell">Ngày tạo</th>
                     <th className="px-3 py-2.5 text-right">Thao tác</th>
                   </tr>
                 </thead>
@@ -295,14 +305,19 @@ export const AdminPage: React.FC = () => {
                     <tr key={u._id} className="hover:bg-slate-50">
                       <td className="px-3 py-2.5">
                         <div className="font-semibold text-navy-900">{u.full_name}</div>
-                        <div className="font-mono text-[11px] text-slate-500">{u.email}</div>
+                        <div className="break-all font-mono text-[11px] text-slate-500">
+                          {u.email}
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-slate-400 md:hidden">
+                          Tạo: {formatDateVi(u.created_at)}
+                        </div>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="whitespace-nowrap px-3 py-2.5">
                         <span className="rounded bg-navy-50 px-2 py-0.5 text-[11px] font-semibold text-navy-800">
                           {ROLE_LABELS[u.role]}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="whitespace-nowrap px-3 py-2.5">
                         <span
                           className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
                             u.status === 'ACTIVE'
@@ -313,8 +328,10 @@ export const AdminPage: React.FC = () => {
                           {u.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã khóa'}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5 text-slate-600">{formatDateVi(u.created_at)}</td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="hidden px-3 py-2.5 text-slate-600 md:table-cell">
+                        {formatDateVi(u.created_at)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right">
                         <button
                           type="button"
                           onClick={() => handleToggleUserStatus(u)}

@@ -61,11 +61,25 @@ function deriveLevel(title: string): string {
   return 'Nhân viên';
 }
 
+const PROTECTED_DOT = '\u0000';
+const ABBREV_REGEX =
+  /\b(TP|Tp|ThS|TS|PGS|GS|KS|CN|BS|Q|P|TX|TT|Mr|Mrs|Ms|Dr|Prof|Jr|Sr|St|No|vs|vd|VD)\./g;
+
 function splitSentences(text: string): string[] {
-  return text
-    .split(/(?<=[.!?])\s+|\n+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  return text.split(/\r?\n+/).flatMap((rawLine) => {
+    const cleaned = rawLine
+      .trim()
+      .replace(/^[-•*+]\s+/, '')
+      .replace(/^\d+[.)]\s+/, '');
+    if (!cleaned) return [];
+    const safe = cleaned
+      .replace(/\bv\.v\./gi, `v${PROTECTED_DOT}v${PROTECTED_DOT}`)
+      .replace(ABBREV_REGEX, `$1${PROTECTED_DOT}`);
+    return safe
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.replace(/\u0000/g, '.').trim())
+      .filter(Boolean);
+  });
 }
 
 function timeAgoVi(value: string): string {
@@ -151,6 +165,7 @@ export const JobDetailPage: React.FC = () => {
   const detailRef = useRef<HTMLDivElement | null>(null);
   const relatedRef = useRef<HTMLDivElement | null>(null);
   const applyRef = useRef<HTMLDivElement | null>(null);
+  const stickyBarRef = useRef<HTMLDivElement | null>(null);
 
   /* ---------------- Data loading ---------------- */
   const loadJob = useCallback(async () => {
@@ -241,6 +256,20 @@ export const JobDetailPage: React.FC = () => {
     onScroll();
     return () => window.removeEventListener('scroll', onScroll);
   }, [job]);
+
+  useEffect(() => {
+    if (showStickyBar) {
+      document.body.dataset.jobSticky = 'true';
+    } else {
+      delete document.body.dataset.jobSticky;
+    }
+    if (stickyBarRef.current) {
+      (stickyBarRef.current as HTMLElement & { inert?: boolean }).inert = !showStickyBar;
+    }
+    return () => {
+      delete document.body.dataset.jobSticky;
+    };
+  }, [showStickyBar]);
 
   const scrollToRef = (ref: React.RefObject<HTMLDivElement>) => {
     const el = ref.current;
@@ -396,12 +425,29 @@ export const JobDetailPage: React.FC = () => {
     </button>
   );
 
+  const ShareLinkButton: React.FC<{ className?: string }> = ({ className = '' }) => (
+    <button
+      type="button"
+      onClick={handleCopyLink}
+      title="Sao chép liên kết"
+      aria-label="Sao chép liên kết tin tuyển dụng"
+      className={`inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-700 transition hover:border-utt-400 hover:bg-utt-50 hover:text-utt-700 xl:hidden ${className}`}
+    >
+      <Link2 className="h-4 w-4" />
+      <span className="hidden sm:inline">Chia sẻ</span>
+    </button>
+  );
+
   return (
     <div className="bg-[#F4F5F7] pb-12">
       {/* ===== Sticky tab bar (hiện khi cuộn qua thẻ tiêu đề) ===== */}
       <div
-        className={`fixed inset-x-0 top-0 z-50 border-b border-slate-200 bg-white shadow-md transition-transform duration-200 ${
-          showStickyBar ? 'translate-y-0' : '-translate-y-full'
+        ref={stickyBarRef}
+        aria-hidden={!showStickyBar}
+        className={`fixed inset-x-0 top-0 z-50 border-b border-slate-200 bg-white shadow-md transition-[transform,visibility] duration-200 ${
+          showStickyBar
+            ? 'visible translate-y-0 pointer-events-auto'
+            : 'invisible -translate-y-full pointer-events-none'
         }`}
       >
         <div className="mx-auto flex h-[65px] max-w-6xl items-center gap-4 px-4">
@@ -462,6 +508,7 @@ export const JobDetailPage: React.FC = () => {
                 type="button"
                 onClick={handleCopyLink}
                 title="Sao chép liên kết"
+                aria-label="Sao chép liên kết tin tuyển dụng"
                 className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-utt-50 hover:text-utt-600"
               >
                 <Link2 className="h-4 w-4" />
@@ -470,6 +517,7 @@ export const JobDetailPage: React.FC = () => {
                 type="button"
                 onClick={handleToggleSave}
                 title={isSaved ? 'Bỏ lưu tin' : 'Lưu tin'}
+                aria-label={isSaved ? 'Bỏ lưu tin tuyển dụng' : 'Lưu tin tuyển dụng'}
                 className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-utt-50 hover:text-utt-600"
               >
                 <Heart className={`h-4 w-4 ${isSaved ? 'fill-utt-600 text-utt-600' : ''}`} />
@@ -526,16 +574,20 @@ export const JobDetailPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="mt-4 flex gap-3">
+              <div className="mt-4 flex flex-wrap gap-3">
                 {user && user.role !== 'CANDIDATE' ? (
-                  <div className="flex-1 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-                    Bạn đang đăng nhập với vai trò <strong>{ROLE_LABELS[user.role]}</strong>. Chức
-                    năng Lưu tin và Ứng tuyển chỉ dành cho Ứng viên.
-                  </div>
+                  <>
+                    <div className="flex-1 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+                      Bạn đang đăng nhập với vai trò <strong>{ROLE_LABELS[user.role]}</strong>. Chức
+                      năng Lưu tin và Ứng tuyển chỉ dành cho Ứng viên.
+                    </div>
+                    <ShareLinkButton />
+                  </>
                 ) : (
                   <>
                     <ApplyButton className="flex-1" />
                     <SaveButton className="w-[112px]" />
+                    <ShareLinkButton />
                   </>
                 )}
               </div>
@@ -741,10 +793,14 @@ export const JobDetailPage: React.FC = () => {
                     ) : (
                       <form onSubmit={handleApplySubmit} className="mt-4 space-y-4">
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          <label
+                            htmlFor="apply-resume-select"
+                            className="mb-1 block text-xs font-semibold text-slate-700"
+                          >
                             Chọn CV để ứng tuyển
                           </label>
                           <select
+                            id="apply-resume-select"
                             value={selectedResumeId}
                             onChange={(e) => setSelectedResumeId(e.target.value)}
                             className="input-base"
@@ -758,10 +814,14 @@ export const JobDetailPage: React.FC = () => {
                           </select>
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          <label
+                            htmlFor="apply-cover-letter"
+                            className="mb-1 block text-xs font-semibold text-slate-700"
+                          >
                             Thư giới thiệu
                           </label>
                           <textarea
+                            id="apply-cover-letter"
                             rows={4}
                             value={coverLetter}
                             onChange={(e) => setCoverLetter(e.target.value)}

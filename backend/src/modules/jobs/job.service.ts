@@ -76,7 +76,7 @@ export async function createJob(input: CreateJobInput, requester: AuthUser) {
 
   if (company.verified_status !== 'VERIFIED') {
     throw new AppError(
-      'Doanh nghiệp chưa được ADMIN xác thực (VERIFIED) nên chưa thể đăng tin tuyển dụng',
+      'Doanh nghiệp đang chờ quản trị viên phê duyệt nên chưa thể đăng tin tuyển dụng',
       403,
       'COMPANY_NOT_VERIFIED'
     );

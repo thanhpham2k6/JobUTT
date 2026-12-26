@@ -249,13 +249,33 @@ describe('Suite 4 — 3 Luồng Multi-document ACID Transaction, Tranh chấp Pr
     const newInterviewId = rescheduleRes.body.data.interview._id as string;
     tracker.trackInterview(newInterviewId);
 
+    // Đặt lại ca mới cho chính đơn winner (đã ở trạng thái INTERVIEW) -> không ghi lặp mốc INTERVIEW trong status_history
+    const secondSlot = '15:30-16:30';
+    const winnerRescheduleRes = await request(app)
+      .post('/api/interviews')
+      .set('Authorization', `Bearer ${hr1.token}`)
+      .send({
+        application_id: winner!.appId,
+        interview_date: interviewDate,
+        time_slot: secondSlot,
+        mode: 'OFFLINE',
+        location_or_link: 'Phòng 302 - Nhà A1 UTT',
+      });
+    expect(winnerRescheduleRes.status).toBe(201);
+    tracker.trackInterview(winnerRescheduleRes.body.data.interview._id as string);
+
+    const winnerAppAfterReschedule = await ApplicationModel.findById(winner!.appId).lean();
+    expect(winnerAppAfterReschedule?.status).toBe('INTERVIEW');
+    expect(winnerAppAfterReschedule?.status_history.length).toBe(2);
+    expect(winnerAppAfterReschedule?.status_history[1].note).toContain('Cập nhật lịch phỏng vấn');
+
     // Kiểm tra GET /api/interviews (cho cả HR & Candidate) & cập nhật COMPLETED (PASS)
     const hrInterviews = await request(app)
       .get('/api/interviews')
       .query({ job_id: flow1JobId })
       .set('Authorization', `Bearer ${hr1.token}`);
     expect(hrInterviews.status).toBe(200);
-    expect(hrInterviews.body.data.length).toBe(2);
+    expect(hrInterviews.body.data.length).toBe(3);
 
     const candInterviews = await request(app)
       .get('/api/interviews')

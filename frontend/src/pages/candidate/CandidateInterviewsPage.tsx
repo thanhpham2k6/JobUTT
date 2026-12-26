@@ -65,6 +65,7 @@ export const CandidateInterviewsPage: React.FC = () => {
         </div>
 
         <select
+          aria-label="Lọc trạng thái lịch phỏng vấn"
           value={status}
           onChange={(e) => {
             setStatus(e.target.value as InterviewStatus | '');

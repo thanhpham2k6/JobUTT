@@ -98,6 +98,7 @@ export const HrInterviewsPage: React.FC = () => {
         </div>
 
         <select
+          aria-label="Lọc trạng thái lịch phỏng vấn"
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value as InterviewStatus | '');

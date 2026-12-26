@@ -55,8 +55,11 @@ export const LoginPage: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Email</label>
+            <label htmlFor="login-email" className="mb-1 block text-xs font-semibold text-slate-700">
+              Email
+            </label>
             <input
+              id="login-email"
               type="email"
               required
               value={email}
@@ -67,8 +70,14 @@ export const LoginPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Mật khẩu</label>
+            <label
+              htmlFor="login-password"
+              className="mb-1 block text-xs font-semibold text-slate-700"
+            >
+              Mật khẩu
+            </label>
             <input
+              id="login-password"
               type="password"
               required
               value={password}

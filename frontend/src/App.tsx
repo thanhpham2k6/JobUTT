@@ -1,5 +1,5 @@
-import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmailVerificationBanner } from './components/EmailVerificationBanner';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
@@ -22,9 +22,18 @@ import { HrCompanyPage } from './pages/hr/HrCompanyPage';
 import { HrInterviewsPage } from './pages/hr/HrInterviewsPage';
 import { HrJobsPage } from './pages/hr/HrJobsPage';
 
+const ScrollToTop: React.FC = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [pathname]);
+  return null;
+};
+
 export const App: React.FC = () => {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <ToastProvider>
         <AuthProvider>
           <div className="flex min-h-screen flex-col bg-[#F8F9FA]">

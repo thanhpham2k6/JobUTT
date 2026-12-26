@@ -33,6 +33,8 @@ const TIME_SLOTS = [
   '16:30-17:30',
 ];
 
+const DEFAULT_ONLINE_LINK = 'https://meet.google.com/utt-interview';
+
 export const HrApplicationsPage: React.FC = () => {
   const { showSuccess, showError } = useToast();
 
@@ -54,9 +56,38 @@ export const HrApplicationsPage: React.FC = () => {
   );
   const [timeSlot, setTimeSlot] = useState('09:00-10:00');
   const [mode, setMode] = useState<InterviewMode>('ONLINE');
-  const [locationOrLink, setLocationOrLink] = useState('https://meet.google.com/utt-interview');
+  const [locationOrLink, setLocationOrLink] = useState(DEFAULT_ONLINE_LINK);
   const [notes, setNotes] = useState('Phỏng vấn chuyên môn kỹ thuật vòng 1');
   const [submitting, setSubmitting] = useState(false);
+
+  const openScheduleModal = (app: ApplicationItem) => {
+    setSchedulingApp(app);
+    setTimeSlot('09:00-10:00');
+    setMode('ONLINE');
+    setLocationOrLink(DEFAULT_ONLINE_LINK);
+    setNotes('Phỏng vấn chuyên môn kỹ thuật vòng 1');
+  };
+
+  const handleModeChange = (nextMode: InterviewMode) => {
+    setMode(nextMode);
+    const trimmed = locationOrLink.trim();
+    if (nextMode === 'OFFLINE' && (trimmed === DEFAULT_ONLINE_LINK || /^https?:\/\//i.test(trimmed))) {
+      setLocationOrLink('');
+    } else if (nextMode === 'ONLINE' && !trimmed) {
+      setLocationOrLink(DEFAULT_ONLINE_LINK);
+    }
+  };
+
+  useEffect(() => {
+    if (!schedulingApp) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSchedulingApp(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [schedulingApp]);
 
   const loadApps = useCallback(async () => {
     setLoading(true);
@@ -133,6 +164,7 @@ export const HrApplicationsPage: React.FC = () => {
         </div>
 
         <select
+          aria-label="Lọc trạng thái đơn ứng tuyển"
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value as ApplicationStatus | '');
@@ -154,10 +186,15 @@ export const HrApplicationsPage: React.FC = () => {
       {/* Modal Đặt lịch phỏng vấn */}
       {schedulingApp && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="card w-full max-w-lg p-6 shadow-2xl">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="schedule-modal-title"
+            className="card w-full max-w-lg p-6 shadow-2xl"
+          >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h2 className="text-base font-bold text-navy-900">
+                <h2 id="schedule-modal-title" className="text-base font-bold text-navy-900">
                   Đặt lịch phỏng vấn
                 </h2>
                 <p className="text-xs text-slate-500">
@@ -166,6 +203,8 @@ export const HrApplicationsPage: React.FC = () => {
               </div>
               <button
                 type="button"
+                title="Đóng hộp thoại"
+                aria-label="Đóng hộp thoại đặt lịch phỏng vấn"
                 onClick={() => setSchedulingApp(null)}
                 className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
@@ -176,10 +215,14 @@ export const HrApplicationsPage: React.FC = () => {
             <form onSubmit={handleScheduleSubmit} className="mt-4 space-y-3.5">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="interview-date"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     Ngày phỏng vấn *
                   </label>
                   <input
+                    id="interview-date"
                     type="date"
                     required
                     value={interviewDate}
@@ -188,10 +231,14 @@ export const HrApplicationsPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="interview-time-slot"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
                     Khung giờ *
                   </label>
                   <select
+                    id="interview-time-slot"
                     value={timeSlot}
                     onChange={(e) => setTimeSlot(e.target.value)}
                     className="input-base"
@@ -207,10 +254,16 @@ export const HrApplicationsPage: React.FC = () => {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Hình thức</label>
+                  <label
+                    htmlFor="interview-mode"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
+                    Hình thức
+                  </label>
                   <select
+                    id="interview-mode"
                     value={mode}
-                    onChange={(e) => setMode(e.target.value as InterviewMode)}
+                    onChange={(e) => handleModeChange(e.target.value as InterviewMode)}
                     className="input-base"
                   >
                     <option value="ONLINE">Trực tuyến</option>
@@ -218,11 +271,20 @@ export const HrApplicationsPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Link họp / Phòng phỏng vấn
+                  <label
+                    htmlFor="interview-location"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
+                    {mode === 'ONLINE' ? 'Link họp trực tuyến' : 'Địa điểm / Phòng phỏng vấn'}
                   </label>
                   <input
+                    id="interview-location"
                     type="text"
+                    placeholder={
+                      mode === 'ONLINE'
+                        ? 'https://meet.google.com/...'
+                        : 'VD: Phòng 302 - Nhà A1, 54 Triều Khúc, Hà Nội'
+                    }
                     value={locationOrLink}
                     onChange={(e) => setLocationOrLink(e.target.value)}
                     className="input-base"
@@ -231,8 +293,14 @@ export const HrApplicationsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Ghi chú</label>
+                <label
+                  htmlFor="interview-notes"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
+                  Ghi chú
+                </label>
                 <textarea
+                  id="interview-notes"
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
@@ -320,6 +388,7 @@ export const HrApplicationsPage: React.FC = () => {
                     <div className="mt-2 text-[11px] text-slate-400">
                       Nộp lúc: {formatDateTimeVi(app.created_at)} · Tiến trình:{' '}
                       {app.status_history
+                        .filter((h, idx, arr) => idx === 0 || h.status !== arr[idx - 1].status)
                         .map((h) => APP_STATUS_BADGE[h.status]?.label ?? h.status)
                         .join(' → ')}
                     </div>
@@ -329,7 +398,7 @@ export const HrApplicationsPage: React.FC = () => {
                     <button
                       type="button"
                       disabled={!canAct}
-                      onClick={() => setSchedulingApp(app)}
+                      onClick={() => openScheduleModal(app)}
                       className="btn-secondary !px-3 !py-1.5 text-xs"
                     >
                       <CalendarPlus className="h-3.5 w-3.5 text-utt-600" />

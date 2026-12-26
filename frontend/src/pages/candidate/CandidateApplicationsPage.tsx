@@ -72,6 +72,7 @@ export const CandidateApplicationsPage: React.FC = () => {
         </div>
 
         <select
+          aria-label="Lọc trạng thái đơn ứng tuyển"
           value={status}
           onChange={(e) => {
             setStatus(e.target.value as ApplicationStatus | '');

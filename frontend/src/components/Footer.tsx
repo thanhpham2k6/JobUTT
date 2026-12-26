@@ -90,12 +90,16 @@ export const Footer: React.FC = () => {
             </h3>
             <ul className="mt-3 space-y-2 text-xs">
               <li>
-                <Link to="/" className="transition hover:text-utt-300">
+                <Link
+                  to="/"
+                  state={{ resetAt: Date.now() }}
+                  className="transition hover:text-utt-300"
+                >
                   Tìm kiếm việc làm mới nhất
                 </Link>
               </li>
               <li>
-                <Link to="/?salary=30000000" className="transition hover:text-utt-300">
+                <Link to="/?salary=30000000%2B" className="transition hover:text-utt-300">
                   Việc làm mức lương cao
                 </Link>
               </li>

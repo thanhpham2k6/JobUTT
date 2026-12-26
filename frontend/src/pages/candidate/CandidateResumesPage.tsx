@@ -194,10 +194,12 @@ export const CandidateResumesPage: React.FC = () => {
             Tạo và quản lý nhiều phiên bản CV phù hợp cho từng vị trí ứng tuyển.
           </p>
         </div>
-        <button type="button" onClick={openCreate} className="btn-utt">
-          <Plus className="h-4 w-4" />
-          Tạo phiên bản CV mới
-        </button>
+        {!(showForm && !editingId) && (
+          <button type="button" onClick={openCreate} className="btn-utt">
+            <Plus className="h-4 w-4" />
+            Tạo phiên bản CV mới
+          </button>
+        )}
       </div>
 
       {showForm && (
@@ -208,8 +210,14 @@ export const CandidateResumesPage: React.FC = () => {
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Tiêu đề CV *</label>
+              <label
+                htmlFor="resume-title"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                Tiêu đề CV *
+              </label>
               <input
+                id="resume-title"
                 type="text"
                 required
                 minLength={2}
@@ -221,10 +229,14 @@ export const CandidateResumesPage: React.FC = () => {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label
+                htmlFor="resume-summary"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
                 Tóm tắt bản thân
               </label>
               <textarea
+                id="resume-summary"
                 rows={2}
                 value={form.summary}
                 onChange={(e) => setForm({ ...form, summary: e.target.value })}
@@ -233,10 +245,14 @@ export const CandidateResumesPage: React.FC = () => {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label
+                htmlFor="resume-skills"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
                 Kỹ năng (cách nhau bằng dấu phẩy)
               </label>
               <input
+                id="resume-skills"
                 type="text"
                 value={form.skillsText}
                 onChange={(e) => setForm({ ...form, skillsText: e.target.value })}
@@ -245,8 +261,12 @@ export const CandidateResumesPage: React.FC = () => {
               />
             </div>
 
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="resume-is-default"
+              className="flex items-center gap-2 text-xs font-semibold text-slate-700"
+            >
               <input
+                id="resume-is-default"
                 type="checkbox"
                 checked={form.is_default}
                 onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
@@ -286,6 +306,7 @@ export const CandidateResumesPage: React.FC = () => {
                 >
                   <input
                     type="text"
+                    aria-label={`Tên công ty kinh nghiệm thứ ${idx + 1}`}
                     placeholder="Công ty *"
                     value={exp.company}
                     onChange={(e) => {
@@ -297,6 +318,7 @@ export const CandidateResumesPage: React.FC = () => {
                   />
                   <input
                     type="text"
+                    aria-label={`Vị trí kinh nghiệm thứ ${idx + 1}`}
                     placeholder="Vị trí *"
                     value={exp.position}
                     onChange={(e) => {
@@ -308,6 +330,7 @@ export const CandidateResumesPage: React.FC = () => {
                   />
                   <input
                     type="date"
+                    aria-label={`Ngày bắt đầu kinh nghiệm thứ ${idx + 1}`}
                     value={exp.from}
                     onChange={(e) => {
                       const next = [...form.experiences];
@@ -319,6 +342,7 @@ export const CandidateResumesPage: React.FC = () => {
                   <div className="flex gap-2">
                     <input
                       type="date"
+                      aria-label={`Ngày kết thúc kinh nghiệm thứ ${idx + 1}`}
                       value={exp.to}
                       onChange={(e) => {
                         const next = [...form.experiences];
@@ -336,7 +360,8 @@ export const CandidateResumesPage: React.FC = () => {
                         })
                       }
                       className="rounded-lg border border-rose-200 px-2 text-rose-600 hover:bg-rose-50"
-                      title="Xóa"
+                      title="Xóa kinh nghiệm này"
+                      aria-label={`Xóa kinh nghiệm thứ ${idx + 1}`}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -376,6 +401,7 @@ export const CandidateResumesPage: React.FC = () => {
                 >
                   <input
                     type="text"
+                    aria-label={`Trường học thứ ${idx + 1}`}
                     placeholder="Trường *"
                     value={edu.school}
                     onChange={(e) => {
@@ -387,6 +413,7 @@ export const CandidateResumesPage: React.FC = () => {
                   />
                   <input
                     type="text"
+                    aria-label={`Chuyên ngành học vấn thứ ${idx + 1}`}
                     placeholder="Chuyên ngành *"
                     value={edu.major}
                     onChange={(e) => {
@@ -398,6 +425,7 @@ export const CandidateResumesPage: React.FC = () => {
                   />
                   <input
                     type="date"
+                    aria-label={`Ngày bắt đầu học vấn thứ ${idx + 1}`}
                     value={edu.from}
                     onChange={(e) => {
                       const next = [...form.educations];
@@ -411,6 +439,7 @@ export const CandidateResumesPage: React.FC = () => {
                     step="0.01"
                     min="0"
                     max="4"
+                    aria-label={`Điểm GPA học vấn thứ ${idx + 1}`}
                     placeholder="GPA (0–4)"
                     value={edu.gpa}
                     onChange={(e) => {
@@ -422,6 +451,7 @@ export const CandidateResumesPage: React.FC = () => {
                   />
                   <button
                     type="button"
+                    aria-label={`Xóa học vấn thứ ${idx + 1}`}
                     onClick={() =>
                       setForm({
                         ...form,
@@ -451,12 +481,14 @@ export const CandidateResumesPage: React.FC = () => {
       {loading ? (
         <div className="card p-8 text-center text-sm text-slate-500">Đang tải danh sách CV...</div>
       ) : resumes.length === 0 ? (
-        <div className="card p-10 text-center">
-          <p className="text-sm font-semibold text-slate-700">Bạn chưa có phiên bản CV nào.</p>
-          <button type="button" onClick={openCreate} className="btn-utt mt-3">
-            Tạo CV đầu tiên
-          </button>
-        </div>
+        !showForm && (
+          <div className="card p-10 text-center">
+            <p className="text-sm font-semibold text-slate-700">Bạn chưa có phiên bản CV nào.</p>
+            <button type="button" onClick={openCreate} className="btn-utt mt-3">
+              Tạo CV đầu tiên
+            </button>
+          </div>
+        )
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {resumes.map((r) => (

@@ -57,7 +57,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   return (
     <ToastContext.Provider value={{ showSuccess, showInfo, showError }}>
       {children}
-      <div className="pointer-events-none fixed right-4 top-4 z-50 flex w-full max-w-md flex-col gap-2.5">
+      <div className="pointer-events-none fixed bottom-5 right-4 z-50 flex w-full max-w-md flex-col gap-2.5">
         {toasts.map((t) => {
           const styles =
             t.type === 'success'
