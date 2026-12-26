@@ -5,21 +5,44 @@ mongoose.set('autoCreate', false);
 mongoose.set('autoIndex', false);
 
 let reportConnection: Connection | null = null;
+let connectPromise: Promise<void> | null = null;
 
 export async function connectDatabase(): Promise<void> {
-  await mongoose.connect(env.MONGO_APP_URI, {
-    autoCreate: false,
-    autoIndex: false,
-  });
-
-  if (!reportConnection || reportConnection.readyState === 0) {
-    reportConnection = await mongoose
-      .createConnection(env.MONGO_REPORT_URI, {
-        autoCreate: false,
-        autoIndex: false,
-      })
-      .asPromise();
+  if (
+    mongoose.connection.readyState === 1 &&
+    reportConnection &&
+    reportConnection.readyState === 1
+  ) {
+    return;
   }
+
+  if (connectPromise) {
+    return connectPromise;
+  }
+
+  connectPromise = (async () => {
+    try {
+      if (mongoose.connection.readyState !== 1) {
+        await mongoose.connect(env.MONGO_APP_URI, {
+          autoCreate: false,
+          autoIndex: false,
+        });
+      }
+
+      if (!reportConnection || reportConnection.readyState !== 1) {
+        reportConnection = await mongoose
+          .createConnection(env.MONGO_REPORT_URI, {
+            autoCreate: false,
+            autoIndex: false,
+          })
+          .asPromise();
+      }
+    } finally {
+      connectPromise = null;
+    }
+  })();
+
+  return connectPromise;
 }
 
 export function getReportConnection(): Connection {
