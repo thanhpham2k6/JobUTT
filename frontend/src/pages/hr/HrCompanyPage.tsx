@@ -134,10 +134,14 @@ export const HrCompanyPage: React.FC = () => {
       <form onSubmit={handleSubmit} className="card space-y-4 p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="company-tax-code"
+              className="mb-1 block text-xs font-semibold text-slate-700"
+            >
               Mã số thuế *
             </label>
             <input
+              id="company-tax-code"
               type="text"
               required
               minLength={5}
@@ -150,8 +154,18 @@ export const HrCompanyPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Quy mô nhân sự</label>
-            <select value={size} onChange={(e) => setSize(e.target.value)} className="input-base">
+            <label
+              htmlFor="company-size"
+              className="mb-1 block text-xs font-semibold text-slate-700"
+            >
+              Quy mô nhân sự
+            </label>
+            <select
+              id="company-size"
+              value={size}
+              onChange={(e) => setSize(e.target.value)}
+              className="input-base"
+            >
               <option value="10-50">10-50 nhân viên</option>
               <option value="50-100">50-100 nhân viên</option>
               <option value="100-500">100-500 nhân viên</option>
@@ -161,10 +175,14 @@ export const HrCompanyPage: React.FC = () => {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="company-name"
+              className="mb-1 block text-xs font-semibold text-slate-700"
+            >
               Tên doanh nghiệp *
             </label>
             <input
+              id="company-name"
               type="text"
               required
               minLength={2}
@@ -176,10 +194,14 @@ export const HrCompanyPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="company-city"
+              className="mb-1 block text-xs font-semibold text-slate-700"
+            >
               Thành phố
             </label>
             <input
+              id="company-city"
               type="text"
               list="vn-cities"
               value={city}
@@ -195,10 +217,14 @@ export const HrCompanyPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="company-logo-url"
+              className="mb-1 block text-xs font-semibold text-slate-700"
+            >
               Đường dẫn Logo
             </label>
             <input
+              id="company-logo-url"
               type="url"
               value={logoUrl}
               onChange={(e) => setLogoUrl(e.target.value)}
@@ -208,8 +234,14 @@ export const HrCompanyPage: React.FC = () => {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Địa chỉ</label>
+            <label
+              htmlFor="company-address"
+              className="mb-1 block text-xs font-semibold text-slate-700"
+            >
+              Địa chỉ
+            </label>
             <input
+              id="company-address"
               type="text"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
@@ -219,10 +251,14 @@ export const HrCompanyPage: React.FC = () => {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="company-description"
+              className="mb-1 block text-xs font-semibold text-slate-700"
+            >
               Giới thiệu doanh nghiệp
             </label>
             <textarea
+              id="company-description"
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}

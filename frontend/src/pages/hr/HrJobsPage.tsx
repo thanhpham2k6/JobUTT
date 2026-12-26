@@ -210,6 +210,7 @@ export const HrJobsPage: React.FC = () => {
         </div>
         <div className="flex items-center gap-2">
           <select
+            aria-label="Lọc trạng thái tin tuyển dụng"
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value as JobStatus | '');
@@ -237,10 +238,14 @@ export const HrJobsPage: React.FC = () => {
           </h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="sm:col-span-2 lg:col-span-3">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label
+                htmlFor="job-title"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
                 Tiêu đề tin tuyển dụng *
               </label>
               <input
+                id="job-title"
                 type="text"
                 required
                 minLength={3}
@@ -252,8 +257,14 @@ export const HrJobsPage: React.FC = () => {
             </div>
 
             <div className="sm:col-span-2 lg:col-span-3">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Mô tả công việc</label>
+              <label
+                htmlFor="job-description"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                Mô tả công việc
+              </label>
               <textarea
+                id="job-description"
                 rows={3}
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -262,10 +273,14 @@ export const HrJobsPage: React.FC = () => {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label
+                htmlFor="job-skills"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
                 Kỹ năng yêu cầu (cách nhau bởi dấu phẩy)
               </label>
               <input
+                id="job-skills"
                 type="text"
                 value={form.skillsText}
                 onChange={(e) => setForm({ ...form, skillsText: e.target.value })}
@@ -274,8 +289,14 @@ export const HrJobsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Hình thức làm việc</label>
+              <label
+                htmlFor="job-work-mode"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                Hình thức làm việc
+              </label>
               <select
+                id="job-work-mode"
                 value={form.work_mode}
                 onChange={(e) => setForm({ ...form, work_mode: e.target.value as JobWorkMode })}
                 className="input-base"
@@ -287,8 +308,14 @@ export const HrJobsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Lương tối thiểu (VND)</label>
+              <label
+                htmlFor="job-salary-min"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                Lương tối thiểu (VND)
+              </label>
               <input
+                id="job-salary-min"
                 type="number"
                 required
                 min={0}
@@ -299,8 +326,14 @@ export const HrJobsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Lương tối đa (VND)</label>
+              <label
+                htmlFor="job-salary-max"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                Lương tối đa (VND)
+              </label>
               <input
+                id="job-salary-max"
                 type="number"
                 required
                 min={0}
@@ -311,8 +344,14 @@ export const HrJobsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Thành phố *</label>
+              <label
+                htmlFor="job-city"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                Thành phố *
+              </label>
               <input
+                id="job-city"
                 type="text"
                 required
                 value={form.city}
@@ -322,8 +361,14 @@ export const HrJobsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Địa chỉ làm việc</label>
+              <label
+                htmlFor="job-address"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                Địa chỉ làm việc
+              </label>
               <input
+                id="job-address"
                 type="text"
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
@@ -332,10 +377,14 @@ export const HrJobsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label
+                htmlFor="job-hiring-quota"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
                 Chỉ tiêu cần tuyển *
               </label>
               <input
+                id="job-hiring-quota"
                 type="number"
                 required
                 min={1}
@@ -346,10 +395,14 @@ export const HrJobsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label
+                htmlFor="job-max-applications"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
                 Số hồ sơ tiếp nhận tối đa *
               </label>
               <input
+                id="job-max-applications"
                 type="number"
                 required
                 min={1}
@@ -360,8 +413,14 @@ export const HrJobsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Hạn nộp hồ sơ *</label>
+              <label
+                htmlFor="job-deadline"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                Hạn nộp hồ sơ *
+              </label>
               <input
+                id="job-deadline"
                 type="date"
                 required
                 value={form.deadline}
@@ -371,8 +430,14 @@ export const HrJobsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Trạng thái</label>
+              <label
+                htmlFor="job-status"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                Trạng thái
+              </label>
               <select
+                id="job-status"
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value as JobStatus })}
                 className="input-base"
@@ -467,6 +532,8 @@ export const HrJobsPage: React.FC = () => {
                         </button>
                         <button
                           type="button"
+                          title={`Xóa tin: ${job.title}`}
+                          aria-label={`Xóa tin tuyển dụng ${job.title}`}
                           onClick={() => handleDelete(job._id)}
                           className="btn-secondary !border-rose-200 !px-2.5 !py-1 text-xs !text-rose-600 hover:!bg-rose-50"
                         >

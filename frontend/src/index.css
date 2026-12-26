@@ -6,6 +6,12 @@
   body {
     font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   }
+
+  body[data-job-sticky='true'] #site-navbar {
+    transform: translateY(-100%);
+    visibility: hidden;
+    pointer-events: none;
+  }
 }
 
 @layer components {

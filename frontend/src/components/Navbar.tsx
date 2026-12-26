@@ -29,7 +29,10 @@ export const Navbar: React.FC = () => {
   const searchParams = new URLSearchParams(location.search);
   const isHomeAll =
     location.pathname === '/' && !searchParams.get('salary') && !searchParams.get('work_mode');
-  const isHomeHighSalary = location.pathname === '/' && searchParams.get('salary') === '30000000';
+  const rawSalary = searchParams.get('salary');
+  const isHomeHighSalary =
+    location.pathname === '/' &&
+    (rawSalary === '30000000+' || rawSalary?.trim() === '30000000' && rawSalary.endsWith(' '));
   const isHomeRemote = location.pathname === '/' && searchParams.get('work_mode') === 'REMOTE';
 
   const tabClass = (active: boolean) =>
@@ -52,7 +55,10 @@ export const Navbar: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white text-navy-900 shadow-sm">
+    <header
+      id="site-navbar"
+      className="sticky top-0 z-40 border-b border-slate-200 bg-white text-navy-900 shadow-sm transition-[transform,visibility] duration-200"
+    >
       <div className="h-1.5 w-full bg-gradient-to-r from-utt-700 via-utt-600 to-utt-400" />
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-3">
@@ -85,7 +91,7 @@ export const Navbar: React.FC = () => {
 
           {!user && (
             <>
-              <Link to="/?salary=30000000" className={tabClass(isHomeHighSalary)}>
+              <Link to="/?salary=30000000%2B" className={tabClass(isHomeHighSalary)}>
                 <Flame className="h-4 w-4 text-utt-600" />
                 Việc lương cao
               </Link>

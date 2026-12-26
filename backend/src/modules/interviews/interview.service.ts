@@ -20,6 +20,11 @@ interface MongoDupError {
 }
 
 const NON_SCHEDULABLE_APP_STATUSES = ['HIRED', 'REJECTED', 'WITHDRAWN'] as const;
+const APP_STATUS_LABELS: Record<string, string> = {
+  HIRED: 'Trúng tuyển',
+  REJECTED: 'Từ chối',
+  WITHDRAWN: 'Đã rút hồ sơ',
+};
 
 /**
  * ACID Transaction — Luồng 2: Đặt lịch phỏng vấn chống trùng ca
@@ -46,7 +51,7 @@ export async function scheduleInterview(
       )
     ) {
       throw new AppError(
-        `Không thể đặt lịch phỏng vấn cho đơn đang ở trạng thái ${application.status}`,
+        `Không thể đặt lịch phỏng vấn cho đơn đang ở trạng thái ${APP_STATUS_LABELS[application.status] ?? application.status}`,
         400,
         'INVALID_APPLICATION_STATUS'
       );
@@ -73,21 +78,39 @@ export async function scheduleInterview(
       }
     }
 
-    const updatedApplication = await ApplicationModel.findByIdAndUpdate(
-      application._id,
-      {
-        $set: { status: 'INTERVIEW' },
-        $push: {
-          status_history: {
-            status: 'INTERVIEW',
-            changed_by: new Types.ObjectId(requester.id),
-            note: `Đặt lịch phỏng vấn (${input.time_slot}, ${input.mode})`,
-            changed_at: new Date(),
+    const modeLabel = input.mode === 'ONLINE' ? 'Trực tuyến' : 'Trực tiếp';
+    const lastHistoryIdx = application.status_history.length - 1;
+    const isAlreadyInInterview =
+      application.status === 'INTERVIEW' &&
+      lastHistoryIdx >= 0 &&
+      application.status_history[lastHistoryIdx].status === 'INTERVIEW';
+
+    let updatedApplication;
+    if (isAlreadyInInterview) {
+      // Cập nhật tại chỗ mốc cuối để không sinh lặp "Phỏng vấn -> Phỏng vấn" khi đặt lại ca
+      application.status_history[lastHistoryIdx].changed_by = new Types.ObjectId(requester.id);
+      application.status_history[lastHistoryIdx].note =
+        `Cập nhật lịch phỏng vấn (${input.time_slot}, ${modeLabel})`;
+      application.status_history[lastHistoryIdx].changed_at = new Date();
+      application.markModified('status_history');
+      updatedApplication = await application.save({ session });
+    } else {
+      updatedApplication = await ApplicationModel.findByIdAndUpdate(
+        application._id,
+        {
+          $set: { status: 'INTERVIEW' },
+          $push: {
+            status_history: {
+              status: 'INTERVIEW',
+              changed_by: new Types.ObjectId(requester.id),
+              note: `Đặt lịch phỏng vấn (${input.time_slot}, ${modeLabel})`,
+              changed_at: new Date(),
+            },
           },
         },
-      },
-      { new: true, session }
-    );
+        { new: true, session }
+      );
+    }
 
     try {
       const [createdInterview] = await InterviewModel.create(
@@ -127,7 +150,7 @@ export async function scheduleInterview(
 
         if (isInterviewerConflict) {
           throw new AppError(
-            'Trùng khung giờ phỏng vấn: người phỏng vấn (HR) đã có lịch SCHEDULED vào ca này',
+            'Trùng khung giờ phỏng vấn: người phỏng vấn đã có lịch hẹn khác vào ca này',
             409,
             'INTERVIEWER_SLOT_CONFLICT',
             { index: 'puq_interviews_interviewer_slot' }
@@ -135,14 +158,14 @@ export async function scheduleInterview(
         }
         if (isCandidateConflict) {
           throw new AppError(
-            'Trùng khung giờ phỏng vấn: ứng viên đã có lịch SCHEDULED vào ca này',
+            'Trùng khung giờ phỏng vấn: ứng viên đã có lịch hẹn khác vào ca này',
             409,
             'CANDIDATE_SLOT_CONFLICT',
             { index: 'puq_interviews_candidate_slot' }
           );
         }
         throw new AppError(
-          'Trùng khung giờ phỏng vấn SCHEDULED',
+          'Trùng khung giờ phỏng vấn đã có lịch hẹn trước đó',
           409,
           'INTERVIEW_SLOT_CONFLICT'
         );

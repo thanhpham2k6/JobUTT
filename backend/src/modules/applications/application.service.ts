@@ -17,6 +17,18 @@ interface MongoDupError {
   code?: number;
 }
 
+const JOB_STATUS_LABELS: Record<string, string> = {
+  OPEN: 'Đang tuyển',
+  DRAFT: 'Bản nháp',
+  CLOSED: 'Đã đóng',
+  EXPIRED: 'Hết hạn',
+};
+
+const APP_STATUS_LABELS: Record<string, string> = {
+  REJECTED: 'Từ chối',
+  WITHDRAWN: 'Đã rút hồ sơ',
+};
+
 /**
  * ACID Transaction — Luồng 1: Nộp đơn ứng tuyển (Apply Job)
  *  1. Kiểm tra CV thuộc chính ứng viên (403/404) & tin tuyển dụng đang OPEN, còn hạn deadline.
@@ -46,14 +58,14 @@ export async function applyToJob(input: ApplyJobInput, requester: AuthUser) {
     }
     if (job.status !== 'OPEN') {
       throw new AppError(
-        `Tin tuyển dụng hiện ở trạng thái ${job.status}, không tiếp nhận hồ sơ`,
+        `Tin tuyển dụng hiện ở trạng thái ${JOB_STATUS_LABELS[job.status] ?? job.status}, không tiếp nhận hồ sơ`,
         400,
         'JOB_NOT_OPEN'
       );
     }
     if (job.deadline && new Date(job.deadline).getTime() < Date.now()) {
       throw new AppError(
-        'Tin tuyển dụng đã quá hạn nộp hồ sơ (deadline)',
+        'Tin tuyển dụng đã quá hạn nộp hồ sơ',
         400,
         'JOB_EXPIRED'
       );
@@ -71,7 +83,7 @@ export async function applyToJob(input: ApplyJobInput, requester: AuthUser) {
 
     if (!updatedJob) {
       throw new AppError(
-        'Tin tuyển dụng đã đạt giới hạn tối đa số lượng hồ sơ (max_applications)',
+        'Tin tuyển dụng đã nhận đủ số lượng hồ sơ tối đa',
         409,
         'MAX_APPLICATIONS_REACHED'
       );
@@ -142,7 +154,7 @@ export async function hireApplication(
 
     if (application.status === 'HIRED') {
       throw new AppError(
-        'Đơn ứng tuyển này đã được chốt trúng tuyển (HIRED) trước đó',
+        'Đơn ứng tuyển này đã được xác nhận trúng tuyển trước đó',
         409,
         'ALREADY_HIRED'
       );
@@ -150,7 +162,7 @@ export async function hireApplication(
 
     if (application.status === 'REJECTED' || application.status === 'WITHDRAWN') {
       throw new AppError(
-        `Không thể chốt HIRED cho đơn đang ở trạng thái ${application.status}`,
+        `Không thể xác nhận trúng tuyển cho đơn đang ở trạng thái ${APP_STATUS_LABELS[application.status] ?? application.status}`,
         400,
         'INVALID_APPLICATION_STATUS'
       );
@@ -164,7 +176,7 @@ export async function hireApplication(
           status_history: {
             status: 'HIRED',
             changed_by: new Types.ObjectId(requester.id),
-            note: input.note?.trim() || 'Chốt trúng tuyển HIRED',
+            note: input.note?.trim() || 'Xác nhận ứng viên trúng tuyển',
             changed_at: new Date(),
           },
         },
@@ -183,7 +195,7 @@ export async function hireApplication(
 
     if (!incrementedJob) {
       throw new AppError(
-        'Tin tuyển dụng đã tuyển đủ chỉ tiêu (hiring_quota)',
+        'Tin tuyển dụng đã tuyển đủ chỉ tiêu',
         409,
         'HIRING_QUOTA_REACHED'
       );

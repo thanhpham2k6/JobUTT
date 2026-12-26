@@ -43,12 +43,16 @@ const QUICK_QUERIES = [
   'Data Engineer',
 ];
 
-const SALARY_BUCKET_RANGES: Record<string, { min?: number; max?: number }> = {
-  '0': { min: 0, max: 14_999_999 },
-  '15000000': { min: 15_000_000, max: 29_999_999 },
-  '30000000': { min: 30_000_000, max: 49_999_999 },
-  '50000000+': { min: 50_000_000 },
+const SALARY_BUCKET_RANGES: Record<string, { min?: number; max?: number; label: string }> = {
+  '0': { min: 0, max: 14_999_999, label: '< 15 triệu' },
+  '15000000': { min: 15_000_000, max: 29_999_999, label: '15 - 30 triệu' },
+  '30000000': { min: 30_000_000, max: 49_999_999, label: '30 - 50 triệu' },
+  '50000000+': { min: 50_000_000, label: '>= 50 triệu' },
+  '30000000+': { min: 30_000_000, label: '>= 30 triệu (Lương cao)' },
 };
+
+const WORK_MODE_ORDER: JobWorkMode[] = ['ONSITE', 'HYBRID', 'REMOTE'];
+const SALARY_BUCKET_ORDER = ['0', '15000000', '30000000', '50000000+'] as const;
 
 function getSkillIcon(skillName: string) {
   const s = skillName.toLowerCase();
@@ -64,6 +68,11 @@ function getSkillIcon(skillName: string) {
   return Layers;
 }
 
+function normalizeSalaryParam(raw: string | null): string {
+  if (!raw) return '';
+  return raw.endsWith(' ') ? `${raw.trim()}+` : raw.trim();
+}
+
 export const HomeSearchPage: React.FC = () => {
   const { user } = useAuth();
   const { showSuccess, showError, showInfo } = useToast();
@@ -72,8 +81,9 @@ export const HomeSearchPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const jobListRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const lastSearchStringRef = useRef<string>(searchParams.toString());
 
-  const initialSalary = searchParams.get('salary') || '';
+  const initialSalary = normalizeSalaryParam(searchParams.get('salary'));
   const initialWorkMode = (searchParams.get('work_mode') as JobWorkMode | null) || '';
 
   const initialQ = searchParams.get('q') || '';
@@ -90,6 +100,13 @@ export const HomeSearchPage: React.FC = () => {
 
   const [loading, setLoading] = useState<boolean>(true);
   const [facetData, setFacetData] = useState<JobFacetSearchData | null>(null);
+  const [cityOptions, setCityOptions] = useState<Array<{ city: string; count: number }>>([]);
+  const [workModeOptions, setWorkModeOptions] = useState<
+    Array<{ work_mode: JobWorkMode; count: number }>
+  >([]);
+  const [salaryOptions, setSalaryOptions] = useState<
+    Array<{ bucket: string; label: string; count: number }>
+  >([]);
   const [featuredSkills, setFeaturedSkills] = useState<Array<{ skill: string; count: number }>>([]);
   const [savedJobIds, setSavedJobIds] = useState<Set<string>>(new Set());
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
@@ -99,6 +116,13 @@ export const HomeSearchPage: React.FC = () => {
     total: 0,
     total_pages: 1,
   });
+
+  const clearUrlSearchParamsIfAny = useCallback(() => {
+    if (searchParams.toString()) {
+      lastSearchStringRef.current = '';
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const fetchSearch = useCallback(async () => {
     setLoading(true);
@@ -115,9 +139,55 @@ export const HomeSearchPage: React.FC = () => {
         page,
         limit: 12,
       };
-      const res = await searchJobsApi(params);
+      const [res, cityRes, workModeRes, salaryRes] = await Promise.all([
+        searchJobsApi(params),
+        city ? searchJobsApi({ ...params, city: undefined, page: 1, limit: 1 }) : Promise.resolve(null),
+        workMode
+          ? searchJobsApi({ ...params, work_mode: undefined, page: 1, limit: 1 })
+          : Promise.resolve(null),
+        salaryBucket
+          ? searchJobsApi({
+              ...params,
+              salary_min: undefined,
+              salary_max: undefined,
+              page: 1,
+              limit: 1,
+            })
+          : Promise.resolve(null),
+      ]);
+
       setFacetData(res.data);
       setPagination(res.pagination);
+
+      // Disjunctive city facet: giữ các thành phố anh em hiển thị để chuyển trực tiếp 1 cú nhấp
+      const rawCities = (cityRes ?? res).data.by_city;
+      if (city && !rawCities.some((item) => item.city === city)) {
+        setCityOptions([...rawCities, { city, count: 0 }]);
+      } else {
+        setCityOptions(rawCities);
+      }
+
+      // Disjunctive work mode facet theo thứ tự chuẩn
+      const rawWorkModes = (workModeRes ?? res).data.by_work_mode;
+      const workModeMap = new Map(rawWorkModes.map((item) => [item.work_mode, item.count]));
+      setWorkModeOptions(
+        WORK_MODE_ORDER.map((mode) => ({
+          work_mode: mode,
+          count: workModeMap.get(mode) ?? 0,
+        }))
+      );
+
+      // Disjunctive salary facet theo thứ tự chuẩn
+      const rawSalaries = (salaryRes ?? res).data.by_salary_bucket;
+      const salaryMap = new Map(rawSalaries.map((item) => [String(item.bucket), item.count]));
+      setSalaryOptions(
+        SALARY_BUCKET_ORDER.map((bucket) => ({
+          bucket,
+          label: SALARY_BUCKET_RANGES[bucket].label,
+          count: salaryMap.get(bucket) ?? 0,
+        }))
+      );
+
       if (
         !appliedQ &&
         !city &&
@@ -139,22 +209,30 @@ export const HomeSearchPage: React.FC = () => {
     void fetchSearch();
   }, [fetchSearch]);
 
-  // Đồng bộ khi người dùng chọn nhanh từ thanh điều hướng (Việc lương cao / Làm từ xa)
+  // Đồng bộ khi URL query thay đổi (từ Navbar, Footer hoặc điều hướng liên kết chéo)
   useEffect(() => {
-    const paramSalary = searchParams.get('salary') || '';
+    const currentStr = searchParams.toString();
+    if (currentStr === lastSearchStringRef.current) return;
+    lastSearchStringRef.current = currentStr;
+
+    const paramSalary = normalizeSalaryParam(searchParams.get('salary'));
     const paramWorkMode = (searchParams.get('work_mode') as JobWorkMode | null) || '';
     const paramQ = searchParams.get('q') || '';
     const paramCity = searchParams.get('city') || '';
     const paramSkill = searchParams.get('skill') || '';
+
+    setQueryInput(paramQ);
+    setAppliedQ(paramQ);
+    setCity(paramCity);
+    setSkill(paramSkill);
+    setSalaryBucket(paramSalary);
+    setWorkMode(paramWorkMode);
+    setPage(1);
+
     if (paramSalary || paramWorkMode || paramQ || paramCity || paramSkill) {
-      setQueryInput(paramQ);
-      setAppliedQ(paramQ);
-      setCity(paramCity);
-      setSkill(paramSkill);
-      setSalaryBucket(paramSalary);
-      setWorkMode(paramWorkMode);
-      setPage(1);
       jobListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
     }
   }, [searchParams]);
 
@@ -162,6 +240,7 @@ export const HomeSearchPage: React.FC = () => {
   useEffect(() => {
     const resetAt = (location.state as { resetAt?: number } | null)?.resetAt;
     if (!resetAt) return;
+    lastSearchStringRef.current = '';
     setQueryInput('');
     setAppliedQ('');
     setCity('');
@@ -240,6 +319,7 @@ export const HomeSearchPage: React.FC = () => {
   };
 
   const handleSelectFeaturedSkill = (selectedSkill: string) => {
+    clearUrlSearchParamsIfAny();
     setSkill((prev) => (prev === selectedSkill ? '' : selectedSkill));
     setPage(1);
     jobListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -247,6 +327,7 @@ export const HomeSearchPage: React.FC = () => {
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    clearUrlSearchParamsIfAny();
     setPage(1);
     setAppliedQ(queryInput.trim());
   };
@@ -259,12 +340,13 @@ export const HomeSearchPage: React.FC = () => {
     setSkill('');
     setSalaryBucket('');
     setPage(1);
-    if (searchParams.toString()) {
-      setSearchParams({}, { replace: true });
-    }
+    clearUrlSearchParamsIfAny();
   };
 
   const hasFilters = Boolean(appliedQ || city || workMode || skill || salaryBucket);
+  const highSalaryCount =
+    (salaryOptions.find((item) => item.bucket === '30000000')?.count ?? 0) +
+    (salaryOptions.find((item) => item.bucket === '50000000+')?.count ?? 0);
 
   return (
     <div>
@@ -309,6 +391,7 @@ export const HomeSearchPage: React.FC = () => {
               <input
                 ref={searchInputRef}
                 type="text"
+                aria-label="Tìm kiếm vị trí công việc, kỹ năng hoặc tên công ty"
                 value={queryInput}
                 onChange={(e) => setQueryInput(e.target.value)}
                 placeholder="Nhập vị trí công việc, kỹ năng hoặc tên công ty (vd: Kỹ sư DevOps, Backend, Flutter...)"
@@ -378,13 +461,14 @@ export const HomeSearchPage: React.FC = () => {
                   Thành phố
                 </h3>
                 <div className="space-y-1">
-                  {(facetData?.by_city ?? []).map((item) => {
+                  {cityOptions.map((item) => {
                     const active = city === item.city;
                     return (
                       <button
                         key={item.city}
                         type="button"
                         onClick={() => {
+                          clearUrlSearchParamsIfAny();
                           setCity(active ? '' : item.city);
                           setPage(1);
                         }}
@@ -405,7 +489,7 @@ export const HomeSearchPage: React.FC = () => {
                       </button>
                     );
                   })}
-                  {!loading && (facetData?.by_city.length ?? 0) === 0 && (
+                  {!loading && cityOptions.length === 0 && (
                     <p className="text-xs text-slate-400">Không có dữ liệu</p>
                   )}
                 </div>
@@ -418,13 +502,14 @@ export const HomeSearchPage: React.FC = () => {
                   Hình thức làm việc
                 </h3>
                 <div className="space-y-1">
-                  {(facetData?.by_work_mode ?? []).map((item) => {
+                  {workModeOptions.map((item) => {
                     const active = workMode === item.work_mode;
                     return (
                       <button
                         key={item.work_mode}
                         type="button"
                         onClick={() => {
+                          clearUrlSearchParamsIfAny();
                           setWorkMode(active ? '' : item.work_mode);
                           setPage(1);
                         }}
@@ -455,14 +540,46 @@ export const HomeSearchPage: React.FC = () => {
                   Mức lương
                 </h3>
                 <div className="space-y-1">
-                  {(facetData?.by_salary_bucket ?? []).map((item) => {
-                    const key = String(item.bucket);
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearUrlSearchParamsIfAny();
+                      setSalaryBucket(salaryBucket === '30000000+' ? '' : '30000000+');
+                      setPage(1);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+                      salaryBucket === '30000000+'
+                        ? 'bg-navy-800 font-semibold text-white'
+                        : 'bg-utt-50/60 font-medium text-utt-800 hover:bg-utt-100/70'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <Flame
+                        className={`h-3 w-3 ${
+                          salaryBucket === '30000000+' ? 'text-utt-300' : 'text-utt-600'
+                        }`}
+                      />
+                      &gt;= 30 triệu (Lương cao)
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
+                        salaryBucket === '30000000+'
+                          ? 'bg-utt-600 text-white'
+                          : 'bg-white text-utt-700'
+                      }`}
+                    >
+                      {highSalaryCount.toLocaleString('vi-VN')}
+                    </span>
+                  </button>
+                  {salaryOptions.map((item) => {
+                    const key = item.bucket;
                     const active = salaryBucket === key;
                     return (
                       <button
                         key={key}
                         type="button"
                         onClick={() => {
+                          clearUrlSearchParamsIfAny();
                           setSalaryBucket(active ? '' : key);
                           setPage(1);
                         }}
@@ -499,6 +616,7 @@ export const HomeSearchPage: React.FC = () => {
                         key={item.skill}
                         type="button"
                         onClick={() => {
+                          clearUrlSearchParamsIfAny();
                           setSkill(active ? '' : item.skill);
                           setPage(1);
                         }}
@@ -559,7 +677,7 @@ export const HomeSearchPage: React.FC = () => {
                   )}
                   {salaryBucket && (
                     <span className="rounded-full bg-amber-50 px-2.5 py-0.5 font-medium text-amber-800">
-                      Mức lương đã chọn
+                      Lương: {SALARY_BUCKET_RANGES[salaryBucket]?.label ?? 'Đã chọn'}
                     </span>
                   )}
                 </div>
@@ -688,7 +806,13 @@ export const HomeSearchPage: React.FC = () => {
               </div>
             )}
 
-            <PaginationBar pagination={pagination} onPageChange={(p) => setPage(p)} />
+            <PaginationBar
+              pagination={pagination}
+              onPageChange={(p) => {
+                setPage(p);
+                jobListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+            />
           </div>
         </div>
         </div>

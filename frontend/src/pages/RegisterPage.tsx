@@ -139,12 +139,20 @@ export const RegisterPage: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+            <div
+              id="register-role-label"
+              className="mb-1.5 block text-xs font-semibold text-slate-700"
+            >
               Bạn đăng ký với vai trò
-            </label>
-            <div className="grid grid-cols-2 gap-2.5">
+            </div>
+            <div
+              role="radiogroup"
+              aria-labelledby="register-role-label"
+              className="grid grid-cols-2 gap-2.5"
+            >
               <button
                 type="button"
+                aria-pressed={role === 'CANDIDATE'}
                 onClick={() => setRole('CANDIDATE')}
                 className={`rounded-lg border p-3 text-left transition ${
                   role === 'CANDIDATE'
@@ -159,6 +167,7 @@ export const RegisterPage: React.FC = () => {
               </button>
               <button
                 type="button"
+                aria-pressed={role === 'HR'}
                 onClick={() => setRole('HR')}
                 className={`rounded-lg border p-3 text-left transition ${
                   role === 'HR'
@@ -175,8 +184,14 @@ export const RegisterPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Họ và tên</label>
+            <label
+              htmlFor="register-full-name"
+              className="mb-1 block text-xs font-semibold text-slate-700"
+            >
+              Họ và tên
+            </label>
             <input
+              id="register-full-name"
               type="text"
               required
               minLength={2}
@@ -188,8 +203,14 @@ export const RegisterPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Email</label>
+            <label
+              htmlFor="register-email"
+              className="mb-1 block text-xs font-semibold text-slate-700"
+            >
+              Email
+            </label>
             <input
+              id="register-email"
               type="email"
               required
               value={email}
@@ -200,10 +221,14 @@ export const RegisterPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="register-password"
+              className="mb-1 block text-xs font-semibold text-slate-700"
+            >
               Mật khẩu (tối thiểu 6 ký tự)
             </label>
             <input
+              id="register-password"
               type="password"
               required
               minLength={6}

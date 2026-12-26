@@ -112,10 +112,14 @@ export const VerifyEmailPage: React.FC = () => {
               onSubmit={handleResend}
               className="mt-6 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-left"
             >
-              <label className="block text-xs font-semibold text-slate-700">
+              <label
+                htmlFor="verify-resend-email"
+                className="block text-xs font-semibold text-slate-700"
+              >
                 Gửi lại liên kết xác nhận mới
               </label>
               <input
+                id="verify-resend-email"
                 type="email"
                 required
                 value={resendEmail}
