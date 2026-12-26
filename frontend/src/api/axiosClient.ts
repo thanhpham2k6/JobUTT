@@ -61,7 +61,23 @@ axiosClient.interceptors.request.use((config) => {
 });
 
 axiosClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const contentType = String(response.headers?.['content-type'] ?? '');
+    if (
+      contentType.includes('text/html') ||
+      (typeof response.data === 'string' && response.data.trimStart().startsWith('<'))
+    ) {
+      return Promise.reject(
+        new NormalizedApiError({
+          status: 503,
+          code: 'API_NOT_CONFIGURED',
+          message:
+            'Chưa kết nối máy chủ Backend Cloud (VITE_API_BASE_URL). Giao diện trên Vercel đã sẵn sàng — hãy cấu hình Backend & MongoDB Atlas để tải dữ liệu thực.',
+        })
+      );
+    }
+    return response;
+  },
   (error: AxiosError<BackendErrorPayload>) => {
     const status = error.response?.status ?? 0;
     const payload = error.response?.data;

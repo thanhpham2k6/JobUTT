@@ -5,14 +5,21 @@ import helmet from 'helmet';
 import path from 'path';
 import swaggerUi from 'swagger-ui-express';
 import YAML from 'yaml';
+import { connectDatabase } from './config/db';
 import { env } from './config/env';
 import { errorMiddleware, notFoundMiddleware } from './middlewares/error.middleware';
 import apiRoutes from './routes';
 
 const app = express();
 
-const openApiPath = path.resolve(__dirname, '../docs/openapi.yaml');
-const openApiSpec = YAML.parse(fs.readFileSync(openApiPath, 'utf8'));
+const openApiCandidates = [
+  path.resolve(__dirname, '../docs/openapi.yaml'),
+  path.resolve(process.cwd(), 'docs/openapi.yaml'),
+];
+const openApiPath = openApiCandidates.find((p) => fs.existsSync(p));
+const openApiSpec = openApiPath
+  ? YAML.parse(fs.readFileSync(openApiPath, 'utf8'))
+  : { openapi: '3.0.3', info: { title: 'JobUTT API', version: '1.0.0' }, paths: {} };
 
 const allowedOrigins = env.CORS_ORIGIN.split(',')
   .map((o) => o.trim())
@@ -50,6 +57,17 @@ app.use(
 );
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
+
+if (process.env.VERCEL) {
+  app.use(async (_req, _res, next) => {
+    try {
+      await connectDatabase();
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
+}
 
 app.get('/api/docs.json', (_req, res) => {
   res.status(200).json(openApiSpec);
