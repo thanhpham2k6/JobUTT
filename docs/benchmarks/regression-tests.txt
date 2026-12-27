@@ -1,0 +1,81 @@
+=== final.log ===
+MIGRATED UP: 20261201000001-init-7-collections-schema-and-indexes.js
+MIGRATED UP: 20261209000001-create-readonly-views.js
+MIGRATED UP: 20261209000002-add-performance-indexes.js
+MIGRATED UP: 20261226000001-data-integrity.js
+MIGRATED UP: 20261226000002-analytics.js
+  TOTAL DOCUMENTS : 191,001 documents
+  TOTAL TIME      : 22.18s
+[db:verify] jobutt_test | 191001 documents | 23 indexes
+  adminAccountIntact: true,
+  baseAccessFailures: [],
+  issues: {},
+  baselineMatches: null
+Statements   : 85.42% ( 1330/1557 )
+Branches     : 63.23% ( 516/816 )
+Functions    : 94.68% ( 178/188 )
+Lines        : 86.49% ( 1306/1510 )
+Test Suites: 7 passed, 7 total
+Tests:       34 passed, 34 total
+│ 0       │ 'Stress 1: POST /api/applications (max_applications=5)'    │ 30           │ '5 x 201'  │ '25 x 409'  │ 'applied_count=5, apps=5'                  │ 530     │ 'PASS' │
+│ 1       │ 'Stress 2: POST /api/interviews (1 HR + 1 slot)'           │ 20           │ '1 x 201'  │ '19 x 409'  │ 'interviews=1, INTERVIEW=1, rolledBack=19' │ 194.5   │ 'PASS' │
+│ 2       │ 'Stress 3: PATCH /api/applications/:id/hire (quota=3)'     │ 20           │ '3 x 200'  │ '17 x 409'  │ 'hired_count=3, job=CLOSED, rolledBack=17' │ 234.6   │ 'PASS' │
+│ 3       │ 'Stress 4: GET /api/jobs/search ($facet, 40000 seed jobs)' │ 30           │ '30 x 200' │ '0'         │ 'avg=66.27ms, p95=97.84ms, VN_match=75'    │ 99.6    │ 'PASS' │
+[Stress 4 Latency] min=16.95ms | p50=71.93ms | avg=66.27ms | p95=97.84ms | max=98.69ms
+[test:stress] Cleanup verified: CLEAN (exact pre-test counts preserved) | Total remaining docs: 191,001
+│ 0       │ 'Stress 1: POST /api/applications (max_applications=5)'    │ 100          │ '5 x 201'  │ '95 x 409'  │ 'applied_count=5, apps=5'                  │ 1413.7  │ 'PASS' │
+│ 1       │ 'Stress 2: POST /api/interviews (1 HR + 1 slot)'           │ 20           │ '1 x 201'  │ '19 x 409'  │ 'interviews=1, INTERVIEW=1, rolledBack=19' │ 187.3   │ 'PASS' │
+│ 2       │ 'Stress 3: PATCH /api/applications/:id/hire (quota=1)'     │ 20           │ '1 x 200'  │ '19 x 409'  │ 'hired_count=1, job=CLOSED, rolledBack=19' │ 135.7   │ 'PASS' │
+│ 3       │ 'Stress 4: GET /api/jobs/search ($facet, 40000 seed jobs)' │ 30           │ '30 x 200' │ '0'         │ 'avg=74.07ms, p95=100.62ms, VN_match=75'   │ 102.1   │ 'PASS' │
+[Stress 4 Latency] min=62.04ms | p50=72.44ms | avg=74.07ms | p95=100.62ms | max=101.17ms
+[test:stress] Cleanup verified: CLEAN (exact pre-test counts preserved) | Total remaining docs: 191,001
+[db:verify] jobutt_test | 191001 documents | 23 indexes
+  adminAccountIntact: true,
+  baseAccessFailures: [],
+  issues: {},
+  baselineMatches: true
+  1 passed (4.4s)
+=== scale500.log ===
+MIGRATED UP: 20261201000001-init-7-collections-schema-and-indexes.js
+MIGRATED UP: 20261209000001-create-readonly-views.js
+MIGRATED UP: 20261209000002-add-performance-indexes.js
+MIGRATED UP: 20261226000001-data-integrity.js
+MIGRATED UP: 20261226000002-analytics.js
+  TOTAL DOCUMENTS : 500,000 documents
+  TOTAL TIME      : 94.41s
+[db:verify] jobutt_test | 500000 documents | 23 indexes
+  adminAccountIntact: true,
+  baseAccessFailures: [],
+  issues: {},
+  baselineMatches: null
+Statements   : 85.42% ( 1330/1557 )
+Branches     : 63.23% ( 516/816 )
+Functions    : 94.68% ( 178/188 )
+Lines        : 86.49% ( 1306/1510 )
+Test Suites: 7 passed, 7 total
+Tests:       34 passed, 34 total
+│ 0       │ 'Stress 1: POST /api/applications (max_applications=5)'     │ 30           │ '5 x 201'  │ '25 x 409'  │ 'applied_count=5, apps=5'                  │ 530.2   │ 'PASS' │
+│ 1       │ 'Stress 2: POST /api/interviews (1 HR + 1 slot)'            │ 20           │ '1 x 201'  │ '19 x 409'  │ 'interviews=1, INTERVIEW=1, rolledBack=19' │ 211.9   │ 'PASS' │
+│ 2       │ 'Stress 3: PATCH /api/applications/:id/hire (quota=3)'      │ 20           │ '3 x 200'  │ '17 x 409'  │ 'hired_count=3, job=CLOSED, rolledBack=17' │ 298.5   │ 'PASS' │
+│ 3       │ 'Stress 4: GET /api/jobs/search ($facet, 104712 seed jobs)' │ 30           │ '30 x 200' │ '0'         │ 'avg=123.47ms, p95=229.86ms, VN_match=155' │ 239.6   │ 'PASS' │
+[Stress 4 Latency] min=49.8ms | p50=94.33ms | avg=123.47ms | p95=229.86ms | max=238.67ms
+[test:stress] Cleanup verified: CLEAN (exact pre-test counts preserved) | Total remaining docs: 500,000
+│ 0       │ 'Stress 1: POST /api/applications (max_applications=5)'     │ 100          │ '5 x 201'  │ '95 x 409'  │ 'applied_count=5, apps=5'                  │ 1344.1  │ 'PASS' │
+│ 1       │ 'Stress 2: POST /api/interviews (1 HR + 1 slot)'            │ 20           │ '1 x 201'  │ '19 x 409'  │ 'interviews=1, INTERVIEW=1, rolledBack=19' │ 189.7   │ 'PASS' │
+│ 2       │ 'Stress 3: PATCH /api/applications/:id/hire (quota=1)'      │ 20           │ '1 x 200'  │ '19 x 409'  │ 'hired_count=1, job=CLOSED, rolledBack=19' │ 132.6   │ 'PASS' │
+│ 3       │ 'Stress 4: GET /api/jobs/search ($facet, 104712 seed jobs)' │ 30           │ '30 x 200' │ '0'         │ 'avg=208.26ms, p95=305.06ms, VN_match=155' │ 306     │ 'PASS' │
+[Stress 4 Latency] min=62.41ms | p50=216.71ms | avg=208.26ms | p95=305.06ms | max=305.44ms
+[test:stress] Cleanup verified: CLEAN (exact pre-test counts preserved) | Total remaining docs: 500,000
+[db:verify] jobutt_test | 500000 documents | 23 indexes
+  adminAccountIntact: true,
+  baseAccessFailures: [],
+  issues: {},
+  baselineMatches: true
+=== ui-tests.log ===
+  11 passed (8.5s)
+=== after-restore.log ===
+[db:verify] jobutt_test | 191001 documents | 23 indexes
+  adminAccountIntact: true,
+  baseAccessFailures: [],
+  issues: {},
+  baselineMatches: true

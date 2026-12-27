@@ -1,13 +1,16 @@
 import { z } from 'zod';
 import { paginationQuerySchema } from '../../utils/pagination';
 
+const validRange = ({ from, to }: { from: Date; to: Date | null }) => !to || to >= from;
+const invalidRange = { path: ['to'], message: 'Ngày kết thúc không thể trước ngày bắt đầu' };
+
 const experienceItemSchema = z.object({
   company: z.string().trim().min(1, 'Tên công ty là bắt buộc').max(200),
   position: z.string().trim().min(1, 'Vị trí công việc là bắt buộc').max(200),
   from: z.coerce.date(),
   to: z.coerce.date().nullable().default(null),
   description: z.string().trim().max(2000).default(''),
-});
+}).refine(validRange, invalidRange);
 
 const educationItemSchema = z.object({
   school: z.string().trim().min(1, 'Tên trường là bắt buộc').max(200),
@@ -15,7 +18,7 @@ const educationItemSchema = z.object({
   from: z.coerce.date(),
   to: z.coerce.date().nullable().default(null),
   gpa: z.number().min(0).max(4).nullable().default(null),
-});
+}).refine(validRange, invalidRange);
 
 export const createResumeBodySchema = z.object({
   title: z.string().trim().min(2, 'Tiêu đề CV tối thiểu 2 ký tự').max(200),

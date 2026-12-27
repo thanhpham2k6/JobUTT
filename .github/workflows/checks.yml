@@ -1,0 +1,43 @@
+name: JobUTT
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Install dependencies
+        run: |
+          npm --prefix backend ci
+          npm --prefix frontend ci
+      - name: Build and typecheck backend (src + tests)
+        working-directory: backend
+        run: |
+          npm run build
+          npx tsc -p tsconfig.tests.json --noEmit
+      - name: Build and typecheck frontend (src + e2e)
+        working-directory: frontend
+        run: |
+          npm run build
+          npx tsc -p tsconfig.e2e.json --noEmit
+      - name: Install Playwright Chromium once
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Run frontend mocked E2E
+        working-directory: frontend
+        run: npm run test:e2e
+      - name: Run isolated fullstack verification (Jest + Stress + Browser E2E)
+        working-directory: backend
+        run: npm run test:fullstack

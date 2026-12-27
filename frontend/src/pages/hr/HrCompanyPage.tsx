@@ -166,11 +166,15 @@ export const HrCompanyPage: React.FC = () => {
               onChange={(e) => setSize(e.target.value)}
               className="input-base"
             >
+              <option value="">-- Chọn quy mô --</option>
               <option value="10-50">10-50 nhân viên</option>
               <option value="50-100">50-100 nhân viên</option>
               <option value="100-500">100-500 nhân viên</option>
               <option value="500-1000">500-1000 nhân viên</option>
               <option value="1000+">1000+ nhân viên</option>
+              {size && !['10-50', '50-100', '100-500', '500-1000', '1000+'].includes(size) && (
+                <option value={size}>{size}</option>
+              )}
             </select>
           </div>
 

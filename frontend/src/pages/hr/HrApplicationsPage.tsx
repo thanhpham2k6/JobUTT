@@ -1,17 +1,22 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CalendarPlus, CheckCircle2, FileText, Send, X } from 'lucide-react';
 import {
   hireApplicationApi,
-  listApplicationsApi,
   scheduleInterviewApi,
+  updateApplicationStatusApi,
 } from '../../api/services';
+import { HrCompanyRequiredNotice } from '../../components/HrCompanyRequiredNotice';
 import { PaginationBar } from '../../components/PaginationBar';
+import { SubmittedResume } from '../../components/ResumePreview';
+import { useAuth } from '../../context/AuthContext';
+import { useApplicationList } from '../../hooks/useApplicationList';
+import { isActiveApplication } from '../../utils/application';
 import { useToast } from '../../context/ToastContext';
 import {
   ApplicationItem,
   ApplicationStatus,
+  ApplicationStatusChange,
   InterviewMode,
-  PaginationMeta,
   PopulatedCandidate,
   PopulatedJobSummary,
   PopulatedResumeSummary,
@@ -20,6 +25,7 @@ import {
   APP_STATUS_BADGE,
   formatDateTimeVi,
   JOB_STATUS_BADGE,
+  vietnamDateInput,
 } from '../../utils/format';
 
 const TIME_SLOTS = [
@@ -33,49 +39,35 @@ const TIME_SLOTS = [
   '16:30-17:30',
 ];
 
-const DEFAULT_ONLINE_LINK = 'https://meet.google.com/utt-interview';
-
 export const HrApplicationsPage: React.FC = () => {
+  const { user } = useAuth();
   const { showSuccess, showError } = useToast();
+  const needsCompany = user?.role === 'HR' && !user.company_id;
 
-  const [items, setItems] = useState<ApplicationItem[]>([]);
-  const [statusFilter, setStatusFilter] = useState<ApplicationStatus | ''>('');
-  const [page, setPage] = useState(1);
-  const [pagination, setPagination] = useState<PaginationMeta>({
-    page: 1,
-    limit: 10,
-    total: 0,
-    total_pages: 1,
-  });
-  const [loading, setLoading] = useState(true);
+  const { items, statusFilter, setStatusFilter, setPage, pagination, loading, reload } =
+    useApplicationList(!needsCompany);
 
   // Modal đặt lịch PV (ACID Luồng 2)
   const [schedulingApp, setSchedulingApp] = useState<ApplicationItem | null>(null);
-  const [interviewDate, setInterviewDate] = useState(
-    new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10)
-  );
+  const [interviewDate, setInterviewDate] = useState('');
   const [timeSlot, setTimeSlot] = useState('09:00-10:00');
   const [mode, setMode] = useState<InterviewMode>('ONLINE');
-  const [locationOrLink, setLocationOrLink] = useState(DEFAULT_ONLINE_LINK);
-  const [notes, setNotes] = useState('Phỏng vấn chuyên môn kỹ thuật vòng 1');
+  const [locationOrLink, setLocationOrLink] = useState('');
+  const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const openScheduleModal = (app: ApplicationItem) => {
     setSchedulingApp(app);
+    setInterviewDate(vietnamDateInput(Date.now() + 3 * 86_400_000));
     setTimeSlot('09:00-10:00');
     setMode('ONLINE');
-    setLocationOrLink(DEFAULT_ONLINE_LINK);
-    setNotes('Phỏng vấn chuyên môn kỹ thuật vòng 1');
+    setLocationOrLink('');
+    setNotes('');
   };
 
   const handleModeChange = (nextMode: InterviewMode) => {
     setMode(nextMode);
-    const trimmed = locationOrLink.trim();
-    if (nextMode === 'OFFLINE' && (trimmed === DEFAULT_ONLINE_LINK || /^https?:\/\//i.test(trimmed))) {
-      setLocationOrLink('');
-    } else if (nextMode === 'ONLINE' && !trimmed) {
-      setLocationOrLink(DEFAULT_ONLINE_LINK);
-    }
+    setLocationOrLink('');
   };
 
   useEffect(() => {
@@ -89,30 +81,34 @@ export const HrApplicationsPage: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [schedulingApp]);
 
-  const loadApps = useCallback(async () => {
-    setLoading(true);
+  const handleStatusChange = async (
+    id: string,
+    status: Exclude<ApplicationStatusChange, 'WITHDRAWN'>
+  ) => {
+    const label = APP_STATUS_BADGE[status].label;
+    const note = window.prompt(
+      `Chuyển đơn sang “${label}”? Bạn có thể gửi kèm ghi chú cho ứng viên.`
+    );
+    if (note === null) return;
+    setSubmitting(true);
     try {
-      const res = await listApplicationsApi({
-        status: statusFilter || undefined,
-        page,
-        limit: 10,
-      });
-      setItems(res.items);
-      setPagination(res.pagination);
+      await updateApplicationStatusApi(id, status, note.trim() || undefined);
+      showSuccess(`Đã chuyển đơn sang “${label}”.`);
+      reload();
     } catch (err) {
-      showError(err);
+      showError(err, 'Không thể cập nhật đơn ứng tuyển');
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
-  }, [statusFilter, page, showError]);
-
-  useEffect(() => {
-    void loadApps();
-  }, [loadApps]);
+  };
 
   const handleScheduleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!schedulingApp) return;
+    if (Date.parse(`${interviewDate}T${timeSlot.slice(0, 5)}:00+07:00`) <= Date.now()) {
+      showError(new Error('Vui lòng chọn thời điểm phỏng vấn trong tương lai.'));
+      return;
+    }
     setSubmitting(true);
     try {
       await scheduleInterviewApi({
@@ -125,7 +121,7 @@ export const HrApplicationsPage: React.FC = () => {
       });
       showSuccess('Đặt lịch phỏng vấn thành công!');
       setSchedulingApp(null);
-      await loadApps();
+      reload();
     } catch (err) {
       showError(err, 'Không thể đặt lịch phỏng vấn');
     } finally {
@@ -134,9 +130,10 @@ export const HrApplicationsPage: React.FC = () => {
   };
 
   const handleHire = async (app: ApplicationItem) => {
-    const note = window.prompt('Ghi chú xác nhận trúng tuyển (tùy chọn):', 'Đạt yêu cầu chuyên môn');
+    const note = window.prompt('Xác nhận trúng tuyển? Bạn có thể gửi kèm ghi chú cho ứng viên.');
     if (note === null) return;
 
+    setSubmitting(true);
     try {
       const res = await hireApplicationApi(app._id, note);
       showSuccess(
@@ -144,11 +141,17 @@ export const HrApplicationsPage: React.FC = () => {
           ? 'Đã xác nhận trúng tuyển — Tin tuyển dụng đã tự động đóng do tuyển đủ chỉ tiêu.'
           : 'Đã xác nhận ứng viên trúng tuyển thành công!'
       );
-      await loadApps();
+      reload();
     } catch (err) {
       showError(err, 'Không thể xác nhận trúng tuyển');
+    } finally {
+      setSubmitting(false);
     }
   };
+
+  if (needsCompany) {
+    return <HrCompanyRequiredNotice />;
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
@@ -190,7 +193,7 @@ export const HrApplicationsPage: React.FC = () => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="schedule-modal-title"
-            className="card w-full max-w-lg p-6 shadow-2xl"
+            className="card max-h-[90vh] w-full max-w-lg overflow-y-auto p-6 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
@@ -198,7 +201,7 @@ export const HrApplicationsPage: React.FC = () => {
                   Đặt lịch phỏng vấn
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Chọn ngày, khung giờ và hình thức phỏng vấn phù hợp với ứng viên.
+                  Giờ Việt Nam (UTC+7). Nếu đơn đã có lịch đang chờ, lịch mới sẽ thay thế lịch đó.
                 </p>
               </div>
               <button
@@ -224,6 +227,7 @@ export const HrApplicationsPage: React.FC = () => {
                   <input
                     id="interview-date"
                     type="date"
+                    min={vietnamDateInput()}
                     required
                     value={interviewDate}
                     onChange={(e) => setInterviewDate(e.target.value)}
@@ -279,7 +283,8 @@ export const HrApplicationsPage: React.FC = () => {
                   </label>
                   <input
                     id="interview-location"
-                    type="text"
+                    type={mode === 'ONLINE' ? 'url' : 'text'}
+                    maxLength={500}
                     placeholder={
                       mode === 'ONLINE'
                         ? 'https://meet.google.com/...'
@@ -342,8 +347,8 @@ export const HrApplicationsPage: React.FC = () => {
             const resume =
               typeof app.resume_id === 'object' ? (app.resume_id as PopulatedResumeSummary) : null;
             const badge = APP_STATUS_BADGE[app.status];
-            const canAct =
-              app.status !== 'HIRED' && app.status !== 'REJECTED' && app.status !== 'WITHDRAWN';
+            const canAct = isActiveApplication(app.status);
+            const canSchedule = canAct && app.status !== 'OFFER';
 
             return (
               <div key={app._id} className="card p-5">
@@ -362,11 +367,17 @@ export const HrApplicationsPage: React.FC = () => {
                     </div>
 
                     <div className="mt-1 text-xs font-semibold text-utt-700">
-                      Vị trí: {job ? job.title : String(app.job_id)}
-                      {job?.status && (
-                        <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                          {JOB_STATUS_BADGE[job.status]?.label ?? job.status}
+                      Vị trí: {job ? job.title : app.job_id ? String(app.job_id) : 'Tin tuyển dụng đã bị xóa'}
+                      {job?.archived_at ? (
+                        <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                          Tin đã ẩn
                         </span>
+                      ) : (
+                        job?.status && (
+                          <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                            {JOB_STATUS_BADGE[job.status]?.label ?? job.status}
+                          </span>
+                        )
                       )}
                     </div>
 
@@ -394,27 +405,40 @@ export const HrApplicationsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={!canAct}
-                      onClick={() => openScheduleModal(app)}
-                      className="btn-secondary !px-3 !py-1.5 text-xs"
-                    >
-                      <CalendarPlus className="h-3.5 w-3.5 text-utt-600" />
-                      Đặt lịch PV
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!canAct}
-                      onClick={() => handleHire(app)}
-                      className="btn-utt !px-3 !py-1.5 text-xs"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Xác nhận trúng tuyển
-                    </button>
-                  </div>
+                  {canAct && (
+                    <fieldset disabled={submitting} className="flex flex-wrap gap-2 sm:max-w-md sm:justify-end">
+                      {app.status === 'APPLIED' && (
+                        <button type="button" className="btn-secondary !px-3 !py-1.5 text-xs"
+                          onClick={() => handleStatusChange(app._id, 'SCREENING')}>
+                          Sàng lọc
+                        </button>
+                      )}
+                      {canSchedule && (
+                        <>
+                          <button type="button" onClick={() => openScheduleModal(app)}
+                            className="btn-secondary !px-3 !py-1.5 text-xs">
+                            <CalendarPlus className="h-3.5 w-3.5 text-utt-600" />
+                            {app.status === 'INTERVIEW' ? 'Đặt lại lịch PV' : 'Đặt lịch PV'}
+                          </button>
+                          <button type="button" className="btn-secondary !px-3 !py-1.5 text-xs"
+                            onClick={() => handleStatusChange(app._id, 'OFFER')}>
+                            Đề nghị nhận việc
+                          </button>
+                        </>
+                      )}
+                      <button type="button" className="btn-secondary !px-3 !py-1.5 text-xs !text-rose-700"
+                        onClick={() => handleStatusChange(app._id, 'REJECTED')}>
+                        Từ chối
+                      </button>
+                      <button type="button" onClick={() => handleHire(app)}
+                        className="btn-utt !px-3 !py-1.5 text-xs">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Xác nhận trúng tuyển
+                      </button>
+                    </fieldset>
+                  )}
                 </div>
+                <SubmittedResume applicationId={app._id} />
               </div>
             );
           })}

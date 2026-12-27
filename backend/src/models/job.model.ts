@@ -39,6 +39,7 @@ export interface IJob {
   applied_count: number;
   hired_count: number;
   deadline: Date;
+  archived_at?: Date;
   status: JobStatus;
   created_by: Types.ObjectId;
   created_at: Date;
@@ -125,6 +126,26 @@ const jobLocationSchema = new Schema<IJobLocation>(
   { _id: false }
 );
 
+export type JobSnapshot = Pick<IJob,
+  'title' | 'description' | 'skills' | 'location' | 'work_mode' | 'salary_range' | 'company_snapshot' | 'deadline'
+>;
+
+export function captureJob(job: JobSnapshot): JobSnapshot {
+  const { title, description, skills, location, work_mode, salary_range, company_snapshot, deadline } = job;
+  return { title, description, skills, location, work_mode, salary_range, company_snapshot, deadline };
+}
+
+export const jobSnapshotSchema = new Schema<JobSnapshot>({
+  title: { type: String, required: true },
+  description: String,
+  skills: [String],
+  location: jobLocationSchema,
+  work_mode: { type: String, enum: JOB_WORK_MODES },
+  salary_range: salaryRangeSchema,
+  company_snapshot: companySnapshotSchema,
+  deadline: Date,
+}, { _id: false });
+
 const jobSchema = new Schema<IJobDocument>(
   {
     title: {
@@ -184,6 +205,7 @@ const jobSchema = new Schema<IJobDocument>(
       default: 0,
       min: 0,
     },
+    archived_at: Date,
     deadline: {
       type: Date,
       required: true,
@@ -248,7 +270,7 @@ jobSchema.pre('findOneAndUpdate', async function (next) {
   );
 
   if (touchesSearchFields) {
-    const existing = await this.model.findOne(this.getQuery()).lean<IJob | null>();
+    const existing = await this.model.findOne(this.getQuery()).session(this.getOptions().session ?? null).lean<IJob | null>();
     if (existing) {
       const nextTitle = (setObj.title ?? update.title ?? existing.title) as string;
       const nextDescription = (setObj.description ??

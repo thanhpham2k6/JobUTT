@@ -11,9 +11,12 @@ export async function register(
 ): Promise<void> {
   try {
     const result = await authService.registerUser(req.body);
+    const message = result.email_verification.sent
+      ? 'Đăng ký tài khoản thành công. Vui lòng kiểm tra hộp thư để xác nhận email.'
+      : 'Đăng ký tài khoản thành công, nhưng hiện chưa gửi được email xác nhận. Vui lòng thử gửi lại sau.';
     res.status(201).json({
       success: true,
-      message: 'Đăng ký tài khoản thành công. Vui lòng kiểm tra hộp thư để xác nhận email.',
+      message,
       data: result,
     });
   } catch (err) {
@@ -50,9 +53,13 @@ export async function resendVerification(
   next: NextFunction
 ): Promise<void> {
   try {
-    let userId: string | undefined = req.user?.id;
+    const explicitEmail =
+      typeof req.body?.email === 'string' && req.body.email.trim()
+        ? req.body.email.trim()
+        : undefined;
+    let userId: string | undefined = explicitEmail ? undefined : req.user?.id;
     const authHeader = req.headers.authorization;
-    if (!userId && authHeader?.startsWith('Bearer ')) {
+    if (!explicitEmail && !userId && authHeader?.startsWith('Bearer ')) {
       try {
         const decoded = jwt.verify(authHeader.slice(7).trim(), env.JWT_SECRET) as { sub?: string };
         userId = decoded.sub;
@@ -63,11 +70,20 @@ export async function resendVerification(
 
     const result = await authService.resendVerificationEmail({
       userId,
-      email: typeof req.body?.email === 'string' ? req.body.email : undefined,
+      email: explicitEmail,
     });
+    if (!result.email_verification.sent) {
+      res.status(503).json({
+        success: false,
+        code: 'EMAIL_DELIVERY_FAILED',
+        message: 'Hiện chưa thể gửi email xác nhận. Vui lòng thử lại sau.',
+        data: result,
+      });
+      return;
+    }
     res.status(200).json({
       success: true,
-      message: 'Đã gửi lại email xác nhận. Vui lòng kiểm tra hộp thư của bạn.',
+      message: 'Nếu tài khoản tồn tại và chưa xác nhận, email xác nhận đã được gửi. Vui lòng kiểm tra hộp thư.',
       data: result,
     });
   } catch (err) {

@@ -23,6 +23,22 @@ export async function applyToJob(
   }
 }
 
+export async function updateApplicationStatus(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.user) {
+      throw new AppError('Chưa xác thực người dùng', 401, 'UNAUTHORIZED');
+    }
+    const data = await applicationService.updateApplicationStatus(req.params.id, req.body, req.user);
+    res.status(200).json({ success: true, message: 'Đã cập nhật trạng thái đơn ứng tuyển', data });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function hireApplication(
   req: Request,
   res: Response,

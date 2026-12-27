@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ExternalLink, MailCheck, RefreshCw, UserPlus } from 'lucide-react';
-import { resendVerificationApi } from '../api/services';
+import { useResendVerification } from '../hooks/useResendVerification';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { AuthPayload } from '../types/api';
@@ -20,8 +20,7 @@ export const RegisterPage: React.FC = () => {
   const [role, setRole] = useState<'CANDIDATE' | 'HR'>(initialRole);
   const [submitting, setSubmitting] = useState(false);
   const [registered, setRegistered] = useState<AuthPayload | null>(null);
-  const [resending, setResending] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState<string | undefined>();
+  const { resend, resending, verification } = useResendVerification();
 
   useEffect(() => {
     const paramRole = searchParams.get('role')?.toUpperCase();
@@ -41,8 +40,8 @@ export const RegisterPage: React.FC = () => {
         role,
       });
       setRegistered(payload);
-      setPreviewUrl(payload.email_verification?.preview_url);
-      showSuccess('Đăng ký tài khoản thành công! Vui lòng kiểm tra email để xác nhận.');
+      setPassword('');
+      showSuccess('Đã tạo tài khoản JobUTT.');
     } catch (err) {
       showError(err);
     } finally {
@@ -50,23 +49,10 @@ export const RegisterPage: React.FC = () => {
     }
   };
 
-  const handleResend = async () => {
-    if (!registered) return;
-    setResending(true);
-    try {
-      const res = await resendVerificationApi(registered.user.email);
-      setPreviewUrl(res.data.email_verification?.preview_url);
-      showSuccess('Đã gửi lại email xác nhận. Vui lòng kiểm tra hộp thư.');
-    } catch (err) {
-      showError(err);
-    } finally {
-      setResending(false);
-    }
-  };
-
   if (registered) {
     const nextPath = registered.user.role === 'HR' ? '/hr/company' : '/candidate/resumes';
-    const isRealSmtp = registered.email_verification?.mode === 'smtp';
+    const delivery = verification ?? registered.email_verification;
+    const previewUrl = delivery?.preview_url;
 
     return (
       <div className="mx-auto max-w-lg px-4 py-12">
@@ -74,17 +60,21 @@ export const RegisterPage: React.FC = () => {
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-utt-50 text-utt-600">
             <MailCheck className="h-8 w-8" />
           </div>
-          <h1 className="text-xl font-bold text-navy-900">Kiểm tra email để xác nhận tài khoản</h1>
+          <h1 className="text-xl font-bold text-navy-900">
+            {delivery?.sent ? 'Xác nhận địa chỉ email' : 'Chưa gửi được email xác nhận'}
+          </h1>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            Chúng tôi đã gửi liên kết xác nhận đến địa chỉ{' '}
-            <strong className="text-navy-900">{registered.user.email}</strong>. Vui lòng mở hộp thư
-            (kể cả mục Thư rác) và nhấn vào nút xác nhận trong vòng 24 giờ.
+            Đã tạo tài khoản cho <strong className="text-navy-900">{registered.user.email}</strong>.
+            {!delivery?.sent
+              ? ' Vui lòng chọn “Gửi lại email” sau ít phút.'
+              : !previewUrl && ' Vui lòng mở liên kết xác nhận trong hộp thư, kể cả mục thư rác.'}
+            {!registered.access_token && ' Bạn cần xác nhận email trước khi đăng nhập.'}
           </p>
 
-          {!isRealSmtp && previewUrl && (
+          {previewUrl && (
             <div className="mt-4 rounded-xl border border-utt-200 bg-utt-50/70 p-3.5 text-xs text-utt-800">
               <p className="font-semibold">
-                Hộp thư xem trước (chưa cấu hình máy chủ SMTP gửi thư thật):
+                Đây là thư mẫu dùng cho môi trường thử nghiệm.
               </p>
               <a
                 href={previewUrl}
@@ -101,16 +91,16 @@ export const RegisterPage: React.FC = () => {
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
             <button
               type="button"
-              onClick={() => navigate(nextPath, { replace: true })}
+              onClick={() => navigate(registered.access_token ? nextPath : '/login', { replace: true })}
               className="btn-primary px-5 py-2.5"
             >
-              Tiếp tục vào JobUTT
+              {registered.access_token ? 'Tiếp tục vào JobUTT' : 'Đến trang đăng nhập'}
               <ArrowRight className="h-4 w-4" />
             </button>
             <button
               type="button"
               disabled={resending}
-              onClick={handleResend}
+              onClick={() => resend(registered.user.email)}
               className="btn-secondary px-4 py-2.5"
             >
               <RefreshCw className={`h-4 w-4 ${resending ? 'animate-spin' : ''}`} />

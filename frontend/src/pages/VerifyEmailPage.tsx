@@ -1,15 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ExternalLink, Loader2, MailCheck, RefreshCw, XCircle } from 'lucide-react';
-import { resendVerificationApi, verifyEmailApi } from '../api/services';
+import { verifyEmailApi } from '../api/services';
+import { extractErrorInfo } from '../api/axiosClient';
 import { useAuth } from '../context/AuthContext';
-import { useToast } from '../context/ToastContext';
+import { useResendVerification } from '../hooks/useResendVerification';
 
 export const VerifyEmailPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') || '';
   const { user, refreshUser } = useAuth();
-  const { showSuccess, showError } = useToast();
+  const { resend, resending, verification } = useResendVerification();
+  const previewUrl = verification?.preview_url;
+  const pending = useRef<{ token: string; request: ReturnType<typeof verifyEmailApi> }>();
 
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>(
     token ? 'loading' : 'error'
@@ -21,14 +24,22 @@ export const VerifyEmailPage: React.FC = () => {
   );
 
   const [resendEmail, setResendEmail] = useState(user?.email || '');
-  const [resending, setResending] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState<string | undefined>();
 
   useEffect(() => {
-    if (!token) return;
+    if (!token) {
+      setStatus('error');
+      setMessage('Thiếu mã xác nhận trong đường dẫn. Vui lòng kiểm tra lại email của bạn.');
+      return;
+    }
     let cancelled = false;
+    setStatus('loading');
+    setMessage('Đang kiểm tra liên kết xác nhận email...');
 
-    verifyEmailApi(token)
+    // StrictMode có thể chạy effect nhiều lần nhưng liên kết chỉ dùng được một lần.
+    if (pending.current?.token !== token) {
+      pending.current = { token, request: verifyEmailApi(token) };
+    }
+    pending.current.request
       .then(async (res) => {
         if (cancelled) return;
         setStatus('success');
@@ -38,10 +49,7 @@ export const VerifyEmailPage: React.FC = () => {
       .catch((err) => {
         if (cancelled) return;
         setStatus('error');
-        const serverMsg =
-          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          'Liên kết xác nhận không hợp lệ hoặc đã hết hạn.';
-        setMessage(serverMsg);
+        setMessage(extractErrorInfo(err).message);
       });
 
     return () => {
@@ -51,17 +59,7 @@ export const VerifyEmailPage: React.FC = () => {
 
   const handleResend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resendEmail.trim()) return;
-    setResending(true);
-    try {
-      const res = await resendVerificationApi(resendEmail.trim());
-      setPreviewUrl(res.data.email_verification?.preview_url);
-      showSuccess('Đã gửi lại email xác nhận. Vui lòng kiểm tra hộp thư của bạn.');
-    } catch (err) {
-      showError(err);
-    } finally {
-      setResending(false);
-    }
+    await resend(resendEmail);
   };
 
   return (

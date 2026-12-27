@@ -11,10 +11,14 @@
 param(
   [string]$ContainerName = "jobutt-mongo-rs0",
   [string]$AdminUser = $(if ($env:MONGO_ADMIN_USER) { $env:MONGO_ADMIN_USER } else { "admin" }),
-  [string]$AdminPassword = $(if ($env:MONGO_ADMIN_PASSWORD) { $env:MONGO_ADMIN_PASSWORD } else { "AdminPassword123" }),
+  [string]$AdminPassword = $env:MONGO_ADMIN_PASSWORD,
   [string]$OutputDir = ""
 )
 
+$ErrorActionPreference = "Stop"
+if ([string]::IsNullOrWhiteSpace($AdminPassword)) {
+  throw "Can cau hinh MONGO_ADMIN_PASSWORD truoc khi sao luu."
+}
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 if ([string]::IsNullOrWhiteSpace($OutputDir)) {
   $OutputDir = Join-Path $RepoRoot "backups"
@@ -28,6 +32,9 @@ $Timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
 $ArchiveName = "jobutt_backup_$Timestamp.archive.gz"
 $ContainerArchive = "/tmp/$ArchiveName"
 $HostArchive = Join-Path $OutputDir $ArchiveName
+if (Test-Path -LiteralPath $HostArchive) {
+  throw "File sao luu da ton tai. Khong ghi de."
+}
 
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host " JobUTT — Sao luu nong MongoDB Replica Set (mongodump --oplog)" -ForegroundColor Cyan
@@ -44,16 +51,16 @@ if ($LASTEXITCODE -ne 0 -or $Running.Trim() -ne "true") {
 
 $Stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 
+$BackupSucceeded = $false
+
 try {
   # Lưu ý: KHÔNG truyền --db khi dùng --oplog (mongodump yêu cầu full dump để nhất quán với local.oplog.rs)
   Write-Host "`n[1/3] Dang chay mongodump --oplog --gzip trong container..." -ForegroundColor Yellow
-  & docker exec $ContainerName mongodump `
-    "--username=$AdminUser" `
-    "--password=$AdminPassword" `
-    "--authenticationDatabase=admin" `
-    "--oplog" `
-    "--gzip" `
-    "--archive=$ContainerArchive"
+  & docker exec `
+    -e "MONGO_ADMIN_USER=$AdminUser" `
+    -e "MONGO_ADMIN_PASSWORD=$AdminPassword" `
+    -e "CONTAINER_ARCHIVE=$ContainerArchive" `
+    $ContainerName bash -ec 'exec mongodump --username="$MONGO_ADMIN_USER" --password="$MONGO_ADMIN_PASSWORD" --authenticationDatabase=admin --oplog --gzip --archive="$CONTAINER_ARCHIVE"'
 
   if ($LASTEXITCODE -ne 0) {
     throw "mongodump that bai voi ma loi $LASTEXITCODE"
@@ -64,14 +71,23 @@ try {
   if ($LASTEXITCODE -ne 0) {
     throw "docker cp that bai voi ma loi $LASTEXITCODE"
   }
+
+  $FileInfo = Get-Item -LiteralPath $HostArchive
+  if ($FileInfo.Length -eq 0) { throw "File sao luu rong." }
+  $BackupSucceeded = $true
 }
 finally {
   Write-Host "`n[3/3] Dang don dep file tam $ContainerArchive trong container..." -ForegroundColor Yellow
   & docker exec $ContainerName rm -f $ContainerArchive | Out-Null
+  if (-not $BackupSucceeded -and (Test-Path -LiteralPath $HostArchive)) {
+    Remove-Item -LiteralPath $HostArchive -Force -ErrorAction SilentlyContinue
+  }
 }
 
 $Stopwatch.Stop()
 $FileInfo = Get-Item -LiteralPath $HostArchive
+$Digest = (Get-FileHash -LiteralPath $HostArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+Set-Content -LiteralPath "$HostArchive.sha256" -Value $Digest -Encoding ASCII
 $SizeMB = [Math]::Round($FileInfo.Length / 1MB, 2)
 $ElapsedSec = [Math]::Round($Stopwatch.Elapsed.TotalSeconds, 2)
 

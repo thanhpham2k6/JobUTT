@@ -14,7 +14,7 @@ export async function listUsers(query: ListUsersQuery) {
 
   const [items, total] = await Promise.all([
     UserModel.find(filter)
-      .select('-password_hash')
+      .select('-password_hash -email_verification_token -email_verification_expires')
       .sort({ created_at: -1 })
       .skip(skip)
       .limit(query.limit)
@@ -37,7 +37,7 @@ export async function getUserById(userId: string, requester: AuthUser) {
     );
   }
 
-  const user = await UserModel.findById(userId).select('-password_hash').lean();
+  const user = await UserModel.findById(userId).select('-password_hash -email_verification_token -email_verification_expires').lean();
   if (!user) {
     throw new AppError('Không tìm thấy người dùng', 404, 'USER_NOT_FOUND');
   }
@@ -63,7 +63,7 @@ export async function updateUserStatus(
     { status: input.status },
     { new: true, runValidators: true }
   )
-    .select('-password_hash')
+    .select('-password_hash -email_verification_token -email_verification_expires')
     .lean();
 
   if (!updated) {

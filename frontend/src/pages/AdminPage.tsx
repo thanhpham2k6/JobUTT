@@ -55,6 +55,10 @@ export const AdminPage: React.FC = () => {
         page: compPage,
         limit: 10,
       });
+      if (compPage > 1 && res.items.length === 0) {
+        setCompPage(Math.max(1, res.pagination.total_pages));
+        return;
+      }
       setCompanies(res.items);
       setCompPagination(res.pagination);
     } catch (err) {
@@ -73,6 +77,10 @@ export const AdminPage: React.FC = () => {
         page: userPage,
         limit: 10,
       });
+      if (userPage > 1 && res.items.length === 0) {
+        setUserPage(Math.max(1, res.pagination.total_pages));
+        return;
+      }
       setUsers(res.items);
       setUserPagination(res.pagination);
     } catch (err) {
@@ -90,10 +98,14 @@ export const AdminPage: React.FC = () => {
     }
   }, [activeTab, loadCompanies, loadUsers]);
 
+  const [busyIds, setBusyIds] = useState<Record<string, boolean>>({});
+
   const handleVerifyCompany = async (
     comp: Company,
     nextStatus: Extract<CompanyVerifiedStatus, 'VERIFIED' | 'REJECTED'>
   ) => {
+    if (busyIds[comp._id]) return;
+    setBusyIds((prev) => ({ ...prev, [comp._id]: true }));
     try {
       await verifyCompanyApi(comp._id, nextStatus);
       showSuccess(
@@ -104,11 +116,15 @@ export const AdminPage: React.FC = () => {
       await loadCompanies();
     } catch (err) {
       showError(err);
+    } finally {
+      setBusyIds((prev) => ({ ...prev, [comp._id]: false }));
     }
   };
 
   const handleToggleUserStatus = async (u: SafeUser) => {
+    if (busyIds[u._id]) return;
     const nextStatus: UserStatus = u.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE';
+    setBusyIds((prev) => ({ ...prev, [u._id]: true }));
     try {
       await updateUserStatusApi(u._id, nextStatus);
       showSuccess(
@@ -119,6 +135,8 @@ export const AdminPage: React.FC = () => {
       await loadUsers();
     } catch (err) {
       showError(err);
+    } finally {
+      setBusyIds((prev) => ({ ...prev, [u._id]: false }));
     }
   };
 
@@ -221,7 +239,7 @@ export const AdminPage: React.FC = () => {
                           <div className="inline-flex gap-1.5">
                             <button
                               type="button"
-                              disabled={c.verified_status === 'VERIFIED'}
+                              disabled={c.verified_status === 'VERIFIED' || Boolean(busyIds[c._id])}
                               onClick={() => handleVerifyCompany(c, 'VERIFIED')}
                               className="btn-utt !px-2.5 !py-1 text-[11px]"
                             >
@@ -230,7 +248,7 @@ export const AdminPage: React.FC = () => {
                             </button>
                             <button
                               type="button"
-                              disabled={c.verified_status === 'REJECTED'}
+                              disabled={c.verified_status === 'REJECTED' || Boolean(busyIds[c._id])}
                               onClick={() => handleVerifyCompany(c, 'REJECTED')}
                               className="btn-danger !px-2.5 !py-1 text-[11px]"
                             >
@@ -334,6 +352,7 @@ export const AdminPage: React.FC = () => {
                       <td className="whitespace-nowrap px-3 py-2.5 text-right">
                         <button
                           type="button"
+                          disabled={Boolean(busyIds[u._id])}
                           onClick={() => handleToggleUserStatus(u)}
                           className={
                             u.status === 'ACTIVE'

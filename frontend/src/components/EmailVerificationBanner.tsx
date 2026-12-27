@@ -1,31 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect } from 'react';
 import { ExternalLink, MailWarning, RefreshCw } from 'lucide-react';
-import { resendVerificationApi } from '../api/services';
+import { useResendVerification } from '../hooks/useResendVerification';
 import { useAuth } from '../context/AuthContext';
-import { useToast } from '../context/ToastContext';
 
 export const EmailVerificationBanner: React.FC = () => {
   const { user } = useAuth();
-  const { showSuccess, showError } = useToast();
-  const [sending, setSending] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState<string | undefined>();
+  const { resend, resending: sending, verification, reset } = useResendVerification();
+  const previewUrl = verification?.preview_url;
+
+  useEffect(() => {
+    reset();
+  }, [user?._id, user?.email, reset]);
 
   if (!user || user.email_verified !== false) {
     return null;
   }
-
-  const handleResend = async () => {
-    setSending(true);
-    try {
-      const res = await resendVerificationApi(user.email);
-      setPreviewUrl(res.data.email_verification?.preview_url);
-      showSuccess(`Đã gửi lại email xác nhận tới ${user.email}.`);
-    } catch (err) {
-      showError(err);
-    } finally {
-      setSending(false);
-    }
-  };
 
   return (
     <div className="border-b border-amber-200 bg-amber-50 text-amber-950">
@@ -52,7 +41,7 @@ export const EmailVerificationBanner: React.FC = () => {
           <button
             type="button"
             disabled={sending}
-            onClick={handleResend}
+            onClick={() => resend(user.email)}
             className="inline-flex items-center gap-1 rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white transition hover:bg-amber-700 disabled:opacity-60"
           >
             <RefreshCw className={`h-3 w-3 ${sending ? 'animate-spin' : ''}`} />

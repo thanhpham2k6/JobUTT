@@ -11,7 +11,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
   pagination,
   onPageChange,
 }) => {
-  if (pagination.total_pages <= 1) return null;
+  if (pagination.total_pages <= 1 && pagination.page <= 1) return null;
 
   const { page, total_pages, total } = pagination;
   const pages: number[] = [];

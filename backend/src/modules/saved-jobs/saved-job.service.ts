@@ -7,7 +7,7 @@ import { buildPaginationMeta } from '../../utils/pagination';
 import { ListSavedJobsQuery, SaveJobInput } from './saved-job.schema';
 
 export async function saveJob(input: SaveJobInput, requester: AuthUser) {
-  const jobExists = await JobModel.exists({ _id: input.job_id });
+  const jobExists = await JobModel.exists({ _id: input.job_id, archived_at: null, status: { $ne: 'DRAFT' } });
   if (!jobExists) {
     throw new AppError('Không tìm thấy tin tuyển dụng để lưu', 404, 'JOB_NOT_FOUND');
   }

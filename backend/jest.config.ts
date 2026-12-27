@@ -5,6 +5,7 @@ const config: Config = {
   testEnvironment: 'node',
   roots: ['<rootDir>/tests'],
   testMatch: ['**/*.test.ts'],
+  setupFiles: ['<rootDir>/tests/helpers/isolated-env.ts'],
   testTimeout: 30000,
   verbose: true,
   transform: {

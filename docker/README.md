@@ -1,7 +1,7 @@
 # Hạ tầng CSDL — MongoDB 7.0 Replica Set `rs0`
 
 > Đầu ra Tuần 2 · Người phụ trách: Phạm Văn Thanh
-> Replica Set là **bắt buộc** để dùng Multi-document ACID Transaction (Tuần 5).
+> Replica Set là **bắt buộc** để dùng Multi-document ACID Transaction (Tuần 6).
 
 > [!WARNING]
 > Mật khẩu và keyFile trong thư mục này **chỉ dùng cho môi trường học tập / phát triển**. Không dùng lại cho môi trường thật.
@@ -19,7 +19,7 @@
 | --- | --- | --- | --- | --- |
 | `admin` | `AdminPassword123` | `admin` | `root` | Toàn quyền — chỉ để quản trị hạ tầng |
 | `jobutt_app_rw` | `AppPassword123` | `jobutt_db` | `readWrite@jobutt_db` | Backend đọc/ghi mọi collection |
-| `jobutt_report_ro` | `ReportPassword123` | `jobutt_db` | `readJobuttViewsOnly` | Chỉ `find` trên `v_recruitment_funnel`, `v_hot_skills_stats` |
+| `jobutt_report_ro` | `ReportPassword123` | `jobutt_db` | `readJobuttViewsOnly` | Ban đầu (`init-users.js`): `find` trên 2 view `v_recruitment_funnel`, `v_hot_skills_stats`; sau migration v5 được cấp thêm `v_report_jobs`, `v_report_interviews` (tổng 4 view chỉ đọc) |
 
 ## 3. Yêu cầu
 
@@ -44,12 +44,9 @@ docker compose -f docker/docker-compose.yml logs -f mongodb
 # Dừng (giữ dữ liệu)
 docker compose -f docker/docker-compose.yml down
 
-# Reset sạch: xóa luôn volume dữ liệu -> lần chạy sau init-users.js sẽ chạy lại
-docker compose -f docker/docker-compose.yml down -v
 ```
 
-> [!IMPORTANT]
-> `init-users.js` **chỉ chạy khi volume `jobutt_mongo_data` trống**. Sửa file này xong phải `down -v` rồi `up -d` lại mới có hiệu lực.
+Giữ nguyên volume hiện có. Xem [hướng dẫn nâng cấp](../docs/DEPLOY_GUIDE.md) để cấp quyền cho bốn view.
 
 ## 5. Chuỗi kết nối (MongoDB Compass / Backend)
 
@@ -60,7 +57,7 @@ mongodb://admin:AdminPassword123@localhost:27017/?authSource=admin&replicaSet=rs
 # Ứng dụng Backend (dùng trong .env của backend ở Tuần 3–4)
 mongodb://jobutt_app_rw:AppPassword123@localhost:27017/jobutt_db?authSource=jobutt_db&replicaSet=rs0
 
-# Báo cáo (chỉ đọc 2 View)
+# Báo cáo (chỉ đọc 4 view sau khi migrate)
 mongodb://jobutt_report_ro:ReportPassword123@localhost:27017/jobutt_db?authSource=jobutt_db&replicaSet=rs0
 ```
 
@@ -86,13 +83,9 @@ docker exec jobutt-mongo-rs0 mongosh "mongodb://jobutt_app_rw:AppPassword123@loc
 
 Kết quả mong đợi: `authenticatedUsers: [ { user: 'jobutt_app_rw', db: 'jobutt_db' } ]`, `authenticatedUserRoles: [ { role: 'readWrite', db: 'jobutt_db' } ]`.
 
-### 6.3. Tài khoản `jobutt_report_ro` — không ghi được bảng gốc
+### 6.3. Kiểm tra tài khoản báo cáo
 
-```bash
-docker exec jobutt-mongo-rs0 mongosh "mongodb://jobutt_report_ro:ReportPassword123@localhost:27017/jobutt_db?authSource=jobutt_db" --quiet --eval "printjson(db.runCommand({ connectionStatus: 1 }).authInfo); try { db.users.insertOne({ test: 1 }); print('UNEXPECTED: insert succeeded'); } catch (e) { print('EXPECTED ERROR: ' + e.message); }"
-```
-
-Kết quả mong đợi: đăng nhập thành công với role `readJobuttViewsOnly`, sau đó `EXPECTED ERROR: not authorized on jobutt_db to execute command { insert: "users", ... }`.
+Chạy `npm --prefix backend run db:verify` để xác nhận quyền đọc 4 view và chặn truy cập 7 collection gốc.
 
 ### 6.4. Xem danh sách user & role
 
@@ -104,7 +97,7 @@ docker exec jobutt-mongo-rs0 mongosh -u admin -p AdminPassword123 --authenticati
 
 | Hiện tượng | Nguyên nhân & cách xử lý |
 | --- | --- |
-| Container `unhealthy` mãi | Xem `logs`; thường do volume cũ khởi tạo sai → `down -v` rồi `up -d` |
+| Container `unhealthy` mãi | Xem log, trạng thái replica set và cấu hình xác thực. Giữ nguyên volume. |
 | `bind: address already in use` / cổng 27017 bận | Có MongoDB khác đang chạy trên máy → dừng dịch vụ đó hoặc đổi cổng host (`"27018:27017"`, lưu ý khi đó member `localhost:27017` không khớp, phải thêm `directConnection=true`) |
-| `Authentication failed` với `jobutt_app_rw` | Sai `authSource` (phải là `jobutt_db`) hoặc volume được tạo trước khi có `init-users.js` → `down -v` |
+| `Authentication failed` với `jobutt_app_rw` | Sai `authSource` (phải là `jobutt_db`) hoặc volume được tạo trước khi có `init-users.js` → kiểm tra role trên bản sao |
 | `Transaction numbers are only allowed on a replica set member` | Kết nối thiếu `replicaSet=rs0` hoặc rs chưa initiate (container chưa `healthy`) |

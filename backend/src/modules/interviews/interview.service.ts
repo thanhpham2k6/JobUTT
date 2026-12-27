@@ -1,12 +1,16 @@
 import { FilterQuery, Types } from 'mongoose';
 import { assertCompanyOwnership } from '../../middlewares/auth.middleware';
 import { ApplicationModel } from '../../models/application.model';
+import { CompanyModel } from '../../models/company.model';
 import { IInterviewDocument, InterviewModel } from '../../models/interview.model';
+import { JobModel } from '../../models/job.model';
 import { UserModel } from '../../models/user.model';
 import { AuthUser } from '../../types/express';
 import { AppError } from '../../utils/app-error';
 import { buildPaginationMeta } from '../../utils/pagination';
 import { runInTransaction } from '../../utils/transaction';
+import { transitionApplication } from '../applications/workflow';
+import { slotMinutes } from './slot';
 import {
   CreateInterviewInput,
   ListInterviewsQuery,
@@ -18,13 +22,6 @@ interface MongoDupError {
   message?: string;
   keyPattern?: Record<string, unknown>;
 }
-
-const NON_SCHEDULABLE_APP_STATUSES = ['HIRED', 'REJECTED', 'WITHDRAWN'] as const;
-const APP_STATUS_LABELS: Record<string, string> = {
-  HIRED: 'Trúng tuyển',
-  REJECTED: 'Từ chối',
-  WITHDRAWN: 'Đã rút hồ sơ',
-};
 
 /**
  * ACID Transaction — Luồng 2: Đặt lịch phỏng vấn chống trùng ca
@@ -45,72 +42,57 @@ export async function scheduleInterview(
 
     assertCompanyOwnership(requester, application.company_id);
 
+    const day = input.interview_date.toISOString().slice(0, 10);
+    const start = Date.parse(day + 'T' + input.time_slot.slice(0, 5) + ':00+07:00');
+    if (!Number.isFinite(start) || start <= Date.now()) {
+      throw new AppError('Vui lòng chọn ca trong tương lai', 400, 'INVALID_INTERVIEW_DATE');
+    }
+    const activeJob = await JobModel.exists({
+      _id: application.job_id,
+      'company_snapshot.company_id': application.company_id,
+      archived_at: null,
+    }).session(session);
+    if (!activeJob) throw new AppError('Tin tuyển dụng đã bị gỡ', 404, 'JOB_NOT_FOUND');
+    const verifiedCompany = await CompanyModel.exists({
+      _id: application.company_id,
+      verified_status: 'VERIFIED',
+    }).session(session);
+    if (!verifiedCompany) {
+      throw new AppError('Doanh nghiệp chưa được duyệt hoặc đã bị từ chối', 403, 'COMPANY_NOT_VERIFIED');
+    }
+    const interviewerObjectId = new Types.ObjectId(input.interviewer_id ?? requester.id);
+    const interviewer = await UserModel.findById(interviewerObjectId)
+      .select('role company_id status')
+      .session(session)
+      .lean();
+    if (!interviewer || interviewer.status !== 'ACTIVE') {
+      throw new AppError('Người phỏng vấn không tồn tại hoặc đang bị khóa', 404, 'INTERVIEWER_NOT_FOUND');
+    }
     if (
-      NON_SCHEDULABLE_APP_STATUSES.includes(
-        application.status as (typeof NON_SCHEDULABLE_APP_STATUSES)[number]
-      )
+      interviewer.role !== 'HR' ||
+      interviewer.company_id?.toString() !== application.company_id.toString()
     ) {
       throw new AppError(
-        `Không thể đặt lịch phỏng vấn cho đơn đang ở trạng thái ${APP_STATUS_LABELS[application.status] ?? application.status}`,
-        400,
-        'INVALID_APPLICATION_STATUS'
+        'Người phỏng vấn phải là HR thuộc cùng doanh nghiệp với tin tuyển dụng',
+        403,
+        'COMPANY_FORBIDDEN'
       );
-    }
-
-    const interviewerObjectId = new Types.ObjectId(input.interviewer_id ?? requester.id);
-    if (input.interviewer_id && input.interviewer_id !== requester.id) {
-      const interviewer = await UserModel.findById(interviewerObjectId)
-        .select('role company_id status')
-        .session(session)
-        .lean();
-      if (!interviewer || interviewer.status !== 'ACTIVE') {
-        throw new AppError('Người phỏng vấn không tồn tại hoặc đang bị khóa', 404, 'INTERVIEWER_NOT_FOUND');
-      }
-      if (
-        interviewer.role === 'HR' &&
-        interviewer.company_id?.toString() !== application.company_id.toString()
-      ) {
-        throw new AppError(
-          'Người phỏng vấn không thuộc cùng doanh nghiệp với tin tuyển dụng',
-          403,
-          'COMPANY_FORBIDDEN'
-        );
-      }
     }
 
     const modeLabel = input.mode === 'ONLINE' ? 'Trực tuyến' : 'Trực tiếp';
-    const lastHistoryIdx = application.status_history.length - 1;
-    const isAlreadyInInterview =
-      application.status === 'INTERVIEW' &&
-      lastHistoryIdx >= 0 &&
-      application.status_history[lastHistoryIdx].status === 'INTERVIEW';
-
-    let updatedApplication;
-    if (isAlreadyInInterview) {
-      // Cập nhật tại chỗ mốc cuối để không sinh lặp "Phỏng vấn -> Phỏng vấn" khi đặt lại ca
-      application.status_history[lastHistoryIdx].changed_by = new Types.ObjectId(requester.id);
-      application.status_history[lastHistoryIdx].note =
-        `Cập nhật lịch phỏng vấn (${input.time_slot}, ${modeLabel})`;
-      application.status_history[lastHistoryIdx].changed_at = new Date();
-      application.markModified('status_history');
-      updatedApplication = await application.save({ session });
-    } else {
-      updatedApplication = await ApplicationModel.findByIdAndUpdate(
-        application._id,
-        {
-          $set: { status: 'INTERVIEW' },
-          $push: {
-            status_history: {
-              status: 'INTERVIEW',
-              changed_by: new Types.ObjectId(requester.id),
-              note: `Đặt lịch phỏng vấn (${input.time_slot}, ${modeLabel})`,
-              changed_at: new Date(),
-            },
-          },
-        },
-        { new: true, session }
-      );
+    const duplicate = await InterviewModel.exists({
+      application_id: application._id, status: 'SCHEDULED',
+      interviewer_id: interviewerObjectId,
+      interview_date: input.interview_date, time_slot: input.time_slot,
+    }).session(session);
+    if (duplicate) {
+      throw new AppError('Đơn ứng tuyển đã có lịch ở ca này', 409, 'INTERVIEWER_SLOT_CONFLICT');
     }
+    const action = application.status === 'INTERVIEW' ? 'Cập nhật' : 'Đặt';
+    const updatedApplication = await transitionApplication(
+      application, 'INTERVIEW', requester,
+      `${action} lịch phỏng vấn (${day}, ${input.time_slot}, ${modeLabel})`, session
+    );
 
     try {
       const [createdInterview] = await InterviewModel.create(
@@ -123,6 +105,7 @@ export async function scheduleInterview(
             candidate_id: application.candidate_id,
             interview_date: input.interview_date,
             time_slot: input.time_slot,
+            slot_minutes: slotMinutes(input.time_slot),
             mode: input.mode,
             location_or_link: input.location_or_link,
             result: 'PENDING',
@@ -133,8 +116,9 @@ export async function scheduleInterview(
         { session }
       );
 
+      const { slot_minutes, ...interview } = createdInterview.toObject();
       return {
-        interview: createdInterview,
+        interview,
         application: updatedApplication,
       };
     } catch (err) {
@@ -142,10 +126,10 @@ export async function scheduleInterview(
       if (dupErr && dupErr.code === 11000) {
         const msg = dupErr.message ?? '';
         const isInterviewerConflict =
-          msg.includes('puq_interviews_interviewer_slot') ||
+          msg.includes('puq_interviews_interviewer_') ||
           Boolean(dupErr.keyPattern && 'interviewer_id' in dupErr.keyPattern);
         const isCandidateConflict =
-          msg.includes('puq_interviews_candidate_slot') ||
+          msg.includes('puq_interviews_candidate_') ||
           Boolean(dupErr.keyPattern && 'candidate_id' in dupErr.keyPattern);
 
         if (isInterviewerConflict) {
@@ -153,7 +137,7 @@ export async function scheduleInterview(
             'Trùng khung giờ phỏng vấn: người phỏng vấn đã có lịch hẹn khác vào ca này',
             409,
             'INTERVIEWER_SLOT_CONFLICT',
-            { index: 'puq_interviews_interviewer_slot' }
+            { index: msg.includes('interviewer_minutes') ? 'puq_interviews_interviewer_minutes' : 'puq_interviews_interviewer_slot' }
           );
         }
         if (isCandidateConflict) {
@@ -161,7 +145,7 @@ export async function scheduleInterview(
             'Trùng khung giờ phỏng vấn: ứng viên đã có lịch hẹn khác vào ca này',
             409,
             'CANDIDATE_SLOT_CONFLICT',
-            { index: 'puq_interviews_candidate_slot' }
+            { index: msg.includes('candidate_minutes') ? 'puq_interviews_candidate_minutes' : 'puq_interviews_candidate_slot' }
           );
         }
         throw new AppError(
@@ -207,7 +191,7 @@ export async function listInterviews(query: ListInterviewsQuery, requester: Auth
       .populate('interviewer_id', 'email full_name role')
       .populate('job_id', 'title work_mode location company_snapshot')
       .populate('application_id', 'status')
-      .sort({ interview_date: 1, time_slot: 1 })
+      .sort({ interview_date: 1, time_slot: 1, _id: 1 })
       .skip(skip)
       .limit(query.limit)
       .lean(),
@@ -225,17 +209,49 @@ export async function updateInterviewStatus(
   input: UpdateInterviewStatusInput,
   requester: AuthUser
 ) {
-  const interview = await InterviewModel.findById(interviewId);
-  if (!interview) {
-    throw new AppError('Không tìm thấy lịch phỏng vấn', 404, 'INTERVIEW_NOT_FOUND');
-  }
+  return runInTransaction(async (session) => {
+    const interview = await InterviewModel.findById(interviewId).session(session);
+    if (!interview) {
+      throw new AppError('Không tìm thấy lịch phỏng vấn', 404, 'INTERVIEW_NOT_FOUND');
+    }
+    assertCompanyOwnership(requester, interview.company_id);
+    if (interview.status !== 'SCHEDULED') {
+      throw new AppError('Lịch phỏng vấn đã kết thúc hoặc bị hủy', 409, 'INTERVIEW_FINALIZED');
+    }
+    interview.status = input.status;
+    interview.result = input.result ?? 'PENDING';
+    if (input.notes !== undefined) interview.notes = input.notes;
+    await interview.save({ session });
 
-  assertCompanyOwnership(requester, interview.company_id);
-
-  interview.status = input.status;
-  if (input.result !== undefined) interview.result = input.result;
-  if (input.notes !== undefined) interview.notes = input.notes;
-
-  await interview.save();
-  return interview;
+    if (input.status === 'COMPLETED') {
+      const activeJob = await JobModel.exists({
+        _id: interview.job_id,
+        'company_snapshot.company_id': interview.company_id,
+        archived_at: null,
+      }).session(session);
+      if (!activeJob) {
+        throw new AppError('Tin tuyển dụng đã bị gỡ', 404, 'JOB_NOT_FOUND');
+      }
+      const verifiedCompany = await CompanyModel.exists({
+        _id: interview.company_id,
+        verified_status: 'VERIFIED',
+      }).session(session);
+      if (!verifiedCompany) {
+        throw new AppError('Doanh nghiệp chưa được duyệt hoặc đã bị từ chối', 403, 'COMPANY_NOT_VERIFIED');
+      }
+      const application = await ApplicationModel.findOne({
+        _id: interview.application_id,
+        company_id: interview.company_id,
+        candidate_id: interview.candidate_id,
+        job_id: interview.job_id,
+      }).session(session);
+      if (!application || application.status !== 'INTERVIEW') {
+        throw new AppError('Đơn không còn ở bước phỏng vấn', 409, 'INVALID_APPLICATION_STATUS');
+      }
+      if (input.result === 'FAIL') {
+        await transitionApplication(application, 'REJECTED', requester, 'Không đạt phỏng vấn', session);
+      }
+    }
+    return interview;
+  });
 }

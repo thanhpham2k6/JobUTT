@@ -1,0 +1,13 @@
+/backups
+/docker
+/docs
+/scripts
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+backend/coverage
+backend/dist
+backend/tests
+frontend/dist

@@ -48,7 +48,7 @@ export interface EmailVerificationInfo {
 }
 
 export interface AuthPayload {
-  access_token: string;
+  access_token: string | null;
   user: SafeUser;
   email_verification?: EmailVerificationInfo;
 }
@@ -101,6 +101,7 @@ export interface Job {
   hired_count: number;
   deadline: string;
   status: JobStatus;
+  archived_at?: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -150,7 +151,7 @@ export interface Resume {
 export interface SavedJobItem {
   _id: string;
   candidate_id: string;
-  job_id: Job | string;
+  job_id: Job | string | null;
   created_at: string;
 }
 
@@ -176,6 +177,7 @@ export interface PopulatedJobSummary {
   location: JobLocation;
   salary_range: SalaryRange;
   status?: JobStatus;
+  archived_at?: string | null;
   company_snapshot: CompanySnapshot;
 }
 
@@ -185,13 +187,26 @@ export interface PopulatedResumeSummary {
   summary?: string;
   skills: string[];
   is_default?: boolean;
+  experiences?: ResumeExperience[];
+  educations?: ResumeEducation[];
 }
+
+export type ApplicationStatusChange = Extract<
+  ApplicationStatus,
+  'SCREENING' | 'OFFER' | 'REJECTED' | 'WITHDRAWN'
+>;
 
 export interface ApplicationItem {
   _id: string;
   candidate_id: PopulatedCandidate | string;
   job_id: PopulatedJobSummary | string;
-  resume_id: PopulatedResumeSummary | string;
+  job_snapshot?: Pick<Job,
+    'title' | 'description' | 'skills' | 'location' | 'work_mode' |
+    'salary_range' | 'company_snapshot' | 'deadline'
+  >;
+  resume_id: PopulatedResumeSummary | string | null;
+  resume_snapshot?: Omit<PopulatedResumeSummary, '_id'> | null;
+  resume_snapshot_source?: 'BEFORE_EDIT';
   company_id: string;
   cover_letter: string;
   status: ApplicationStatus;
@@ -227,6 +242,7 @@ export interface RecruitmentFunnelRow {
   hiring_quota: number;
   total_applications: number;
   scheduled_interviews: number;
+  reached_interview_count: number;
   by_status: Record<ApplicationStatus, number>;
   interview_rate_pct: number;
   hire_rate_pct: number;

@@ -1,11 +1,12 @@
 {
   "info": {
     "_postman_id": "8f3c7e1a-4b2d-4c89-9a10-202604010001",
-    "name": "JobUTT REST API (Fullstack v1.1 — 43 Requests)",
-    "description": "Bộ Postman Collection v2.1 đầy đủ cho dự án JobUTT — Hệ thống Tuyển dụng và Tìm việc làm trực tuyến (Đề tài 3, Nhóm 1, Lớp 75DCHT21 — GVHD: ThS. Trần Đức Thắng — UTT). Bao gồm Auth JWT + Xác nhận Email, RBAC 2 lớp, Faceted Search ($facet), 3 luồng ACID Transaction, 2 Read-only Views và toàn bộ CRUD.",
+    "name": "JobUTT REST API (Fullstack v1.2 — 49 Requests)",
+    "description": "Bộ Postman Collection v2.1 đầy đủ cho dự án JobUTT — Hệ thống Tuyển dụng và Tìm việc làm trực tuyến (Đề tài 3, Nhóm 1, Lớp 75DCHT21 — GVHD: ThS. Trần Đức Thắng — UTT). Bao gồm Auth JWT + Xác nhận Email, RBAC 2 lớp, Faceted Search ($facet), 3 luồng ACID Transaction, 4 Read-only Views và toàn bộ CRUD.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
+    { "key": "adminPassword", "value": "", "type": "string" },
     { "key": "baseUrl", "value": "http://localhost:5000/api", "type": "string" },
     { "key": "adminToken", "value": "", "type": "string" },
     { "key": "hrAToken", "value": "", "type": "string" },
@@ -51,7 +52,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@jobutt.edu.vn\",\n  \"password\": \"Admin@123456\"\n}"
+              "raw": "{\n  \"email\": \"admin@jobutt.edu.vn\",\n  \"password\": \"{{adminPassword}}\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
           }
@@ -208,7 +209,7 @@
           }
         },
         {
-          "name": "Verify Email Token",
+          "name": "Verify Email Token (POST)",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -217,6 +218,14 @@
               "raw": "{\n  \"token\": \"paste_64_hex_verification_token_here\"\n}"
             },
             "url": "{{baseUrl}}/auth/verify-email"
+          }
+        },
+        {
+          "name": "Verify Email Token (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/verify-email?token=paste_64_hex_verification_token_here"
           }
         }
       ]
@@ -364,7 +373,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Lập trình viên Backend Node.js (Middle)\",\n  \"description\": \"Phát triển RESTful API bằng Node.js, Express, TypeScript và MongoDB.\",\n  \"skills\": [\"Node.js\", \"Express\", \"TypeScript\", \"MongoDB\", \"Docker\"],\n  \"salary_range\": {\n    \"min\": 20000000,\n    \"max\": 35000000,\n    \"currency\": \"VND\"\n  },\n  \"location\": {\n    \"city\": \"Hà Nội\",\n    \"address\": \"57 Láng Hạ, Đống Đa\"\n  },\n  \"work_mode\": \"HYBRID\",\n  \"hiring_quota\": 2,\n  \"max_applications\": 200,\n  \"deadline\": \"2026-12-31T16:59:59.000Z\",\n  \"status\": \"OPEN\"\n}"
+              "raw": "{\n  \"title\": \"Lập trình viên Backend Node.js (Middle)\",\n  \"description\": \"Phát triển RESTful API bằng Node.js, Express, TypeScript và MongoDB.\",\n  \"skills\": [\"Node.js\", \"Express\", \"TypeScript\", \"MongoDB\", \"Docker\"],\n  \"salary_range\": {\n    \"min\": 20000000,\n    \"max\": 35000000,\n    \"currency\": \"VND\"\n  },\n  \"location\": {\n    \"city\": \"Hà Nội\",\n    \"address\": \"57 Láng Hạ, Đống Đa\"\n  },\n  \"work_mode\": \"HYBRID\",\n  \"hiring_quota\": 2,\n  \"max_applications\": 200,\n  \"deadline\": \"2029-12-31T16:59:59.000Z\",\n  \"status\": \"OPEN\"\n}"
             },
             "url": "{{baseUrl}}/jobs"
           }
@@ -591,6 +600,54 @@
           }
         },
         {
+          "name": "Chuyển đơn sang SCREENING",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"status\":\"SCREENING\"}" },
+            "url": "{{baseUrl}}/applications/{{applicationId}}/status"
+          }
+        },
+        {
+          "name": "Chuyển đơn sang OFFER",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"status\":\"OFFER\"}" },
+            "url": "{{baseUrl}}/applications/{{applicationId}}/status"
+          }
+        },
+        {
+          "name": "Chuyển đơn sang REJECTED",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"status\":\"REJECTED\"}" },
+            "url": "{{baseUrl}}/applications/{{applicationId}}/status"
+          }
+        },
+        {
+          "name": "Chuyển đơn sang WITHDRAWN",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{candidateToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"status\":\"WITHDRAWN\"}" },
+            "url": "{{baseUrl}}/applications/{{applicationId}}/status"
+          }
+        },
+        {
           "name": "Hire Application — ACID Transaction (HR A)",
           "request": {
             "method": "PATCH",
@@ -634,7 +691,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"application_id\": \"{{applicationId}}\",\n  \"interview_date\": \"2026-12-20T00:00:00.000Z\",\n  \"time_slot\": \"09:00-10:00\",\n  \"mode\": \"ONLINE\",\n  \"location_or_link\": \"https://meet.google.com/utt-w6\",\n  \"notes\": \"Phỏng vấn kỹ thuật vòng 1\"\n}"
+              "raw": "{\n  \"application_id\": \"{{applicationId}}\",\n  \"interview_date\": \"2029-12-20T00:00:00.000Z\",\n  \"time_slot\": \"09:00-10:00\",\n  \"mode\": \"ONLINE\",\n  \"location_or_link\": \"https://meet.google.com/utt-w6\",\n  \"notes\": \"Phỏng vấn kỹ thuật vòng 1\"\n}"
             },
             "url": "{{baseUrl}}/interviews"
           }
@@ -648,7 +705,7 @@
           }
         },
         {
-          "name": "Update Interview Status — CANCELLED / COMPLETED (HR A)",
+          "name": "Update Interview Status — CANCELLED (HR A)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -658,6 +715,21 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"status\": \"CANCELLED\",\n  \"notes\": \"Hủy ca để giải phóng khung giờ\"\n}"
+            },
+            "url": "{{baseUrl}}/interviews/{{interviewId}}/status"
+          }
+        },
+        {
+          "name": "Update Interview Status — COMPLETED (PASS) (HR A)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\",\n  \"result\": \"PASS\",\n  \"notes\": \"Ứng viên đạt yêu cầu kỹ thuật\"\n}"
             },
             "url": "{{baseUrl}}/interviews/{{interviewId}}/status"
           }

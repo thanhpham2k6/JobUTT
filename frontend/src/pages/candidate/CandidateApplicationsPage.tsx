@@ -1,13 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, FileText, Send } from 'lucide-react';
-import { listApplicationsApi } from '../../api/services';
+import { updateApplicationStatusApi } from '../../api/services';
+import { SubmittedResume } from '../../components/ResumePreview';
+import { useApplicationList } from '../../hooks/useApplicationList';
+import { isActiveApplication } from '../../utils/application';
 import { PaginationBar } from '../../components/PaginationBar';
 import { useToast } from '../../context/ToastContext';
 import {
-  ApplicationItem,
   ApplicationStatus,
-  PaginationMeta,
   PopulatedJobSummary,
   PopulatedResumeSummary,
 } from '../../types/api';
@@ -25,38 +26,26 @@ const STATUS_OPTIONS: Array<ApplicationStatus | ''> = [
 ];
 
 export const CandidateApplicationsPage: React.FC = () => {
-  const { showError } = useToast();
-  const [items, setItems] = useState<ApplicationItem[]>([]);
-  const [status, setStatus] = useState<ApplicationStatus | ''>('');
-  const [page, setPage] = useState(1);
-  const [pagination, setPagination] = useState<PaginationMeta>({
-    page: 1,
-    limit: 10,
-    total: 0,
-    total_pages: 1,
-  });
-  const [loading, setLoading] = useState(true);
+  const { showError, showSuccess } = useToast();
+  const { items, statusFilter, setStatusFilter, setPage, pagination, loading, reload } =
+    useApplicationList();
+  const [withdrawing, setWithdrawing] = useState(false);
 
-  const loadApps = useCallback(async () => {
-    setLoading(true);
+  const handleWithdraw = async (applicationId: string) => {
+    if (!window.confirm(
+      'Rút đơn này và hủy lịch phỏng vấn đang chờ? Bạn sẽ không thể nộp lại vào tin này.'
+    )) return;
+    setWithdrawing(true);
     try {
-      const res = await listApplicationsApi({
-        status: status || undefined,
-        page,
-        limit: 10,
-      });
-      setItems(res.items);
-      setPagination(res.pagination);
+      await updateApplicationStatusApi(applicationId, 'WITHDRAWN');
+      showSuccess('Đã rút đơn ứng tuyển.');
+      reload();
     } catch (err) {
-      showError(err);
+      showError(err, 'Không thể rút đơn');
     } finally {
-      setLoading(false);
+      setWithdrawing(false);
     }
-  }, [status, page, showError]);
-
-  useEffect(() => {
-    void loadApps();
-  }, [loadApps]);
+  };
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6">
@@ -73,9 +62,9 @@ export const CandidateApplicationsPage: React.FC = () => {
 
         <select
           aria-label="Lọc trạng thái đơn ứng tuyển"
-          value={status}
+          value={statusFilter}
           onChange={(e) => {
-            setStatus(e.target.value as ApplicationStatus | '');
+            setStatusFilter(e.target.value as ApplicationStatus | '');
             setPage(1);
           }}
           className="input-base !w-52"
@@ -112,14 +101,23 @@ export const CandidateApplicationsPage: React.FC = () => {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       {job ? (
-                        <Link
-                          to={`/jobs/${job._id}`}
-                          className="text-base font-bold text-navy-900 hover:text-utt-700"
-                        >
-                          {job.title}
-                        </Link>
+                        job.archived_at ? (
+                          <>
+                            <span className="text-base font-bold text-slate-500">{job.title}</span>
+                            <span className="rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                              Tin đã ẩn
+                            </span>
+                          </>
+                        ) : (
+                          <Link
+                            to={`/jobs/${job._id}`}
+                            className="text-base font-bold text-navy-900 hover:text-utt-700"
+                          >
+                            {job.title}
+                          </Link>
+                        )
                       ) : (
-                        <span className="font-bold text-navy-900">Tin tuyển dụng</span>
+                        <span className="font-bold text-navy-900">Tin tuyển dụng đã bị xóa</span>
                       )}
                       <span
                         className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badge.cls}`}
@@ -140,7 +138,18 @@ export const CandidateApplicationsPage: React.FC = () => {
                       </span>
                     </div>
                   </div>
+                  {isActiveApplication(app.status) && (
+                    <button
+                      type="button"
+                      disabled={withdrawing}
+                      onClick={() => handleWithdraw(app._id)}
+                      className="btn-secondary !border-rose-200 !text-rose-600"
+                    >
+                      Rút đơn
+                    </button>
+                  )}
                 </div>
+                <SubmittedResume applicationId={app._id} />
 
                 {/* Status history timeline */}
                 <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3.5">
