@@ -1,6 +1,6 @@
 # JobUTT · Kết quả nâng cấp và kiểm thử sau tuần 10
 
-Ngày kiểm thử **27/12/2026** trên Windows, Node.js 26.13.0, MongoDB 7.0 chạy replica set một thành viên bằng Docker, trình duyệt Chrome. [Nhật ký tóm tắt](../benchmarks/regression-tests.txt) và [số đo truy vấn](../benchmarks/regression-explain.json) đi kèm kết quả. Báo cáo, slide, ảnh và số liệu các tuần trước là tài liệu lịch sử.
+Ngày kiểm thử **27–28/12/2026** trên Windows, Node.js 26.13.0, MongoDB 7.0 chạy replica set một thành viên bằng Docker, trình duyệt Chrome (CI GitHub Actions chạy trên Ubuntu + Node.js 22, run `#52155934934` PASS; Cloud phát hành tại `main @ abf5a40` trên MongoDB Atlas M0 v5 `47.751` docs + Vercel). [Nhật ký 28/12](../benchmarks/c933193-tests.txt), [nhật ký 27/12](../benchmarks/regression-tests.txt), [số đo 191K](../benchmarks/regression-explain.json) và [số đo 500K](../benchmarks/regression-explain-500k.json) đi kèm kết quả.
 
 **Phạm vi dữ liệu.** Các bài kiểm thử tải và hồi quy bên dưới dùng dữ liệu giả trong container riêng. Trong đợt nâng cấp tiếp theo ngày 27/12/2026, CSDL gốc `jobutt_db` đã chạy thành công v4 và v5 sau khi diễn tập theo [quy trình nâng cấp](../DEPLOY_GUIDE.md).
 
@@ -14,13 +14,14 @@ Ngày kiểm thử **27/12/2026** trên Windows, Node.js 26.13.0, MongoDB 7.0 ch
 
 | Nhóm | Kết quả |
 |---|---|
-| Biên dịch | TypeScript backend và TypeScript + Vite frontend đều đạt |
-| 191.001 bản ghi | Nạp trong 22,18 giây. 7 bộ Jest, 34/34 ca đạt. Hai cấu hình tải đều đạt 4/4. Đối chiếu mốc sau thử tải khớp |
-| 500.000 bản ghi | Nạp trong 94,41 giây, gồm 104.712 tin và 157.067 đơn. Cùng 34/34 ca đạt và 8/8 tình huống tải đạt. Đối chiếu mốc khớp |
-| Độ phủ Jest | Câu lệnh 85,42%, nhánh 63,23%, hàm 94,68%, dòng 86,49%. Phạm vi loại trừ scripts, server và khai báo kiểu |
-| Trình duyệt | 11/11 ca dùng API mô phỏng. Thêm 1/1 ca tích hợp Chrome → Vite → Express → MongoDB trên bộ 191.001 bản ghi |
-| Toàn vẹn | 7 collection strict, 23 chỉ mục tự tạo, 4 view đọc được. Tài khoản báo cáo bị từ chối đọc trực tiếp cả 7 collection. Không thấy sai lệch liên kết hoặc bộ đếm trong các phép kiểm tra |
-| API | [OpenAPI](../../backend/docs/openapi.yaml) có 28 đường dẫn và 39 thao tác. [Postman](../postman/JobUTT.postman_collection.json) có 47 yêu cầu gồm các nhánh thay thế. Đã kiểm tra cú pháp, tham chiếu và nội dung JSON, chưa chạy collection bằng Newman |
+| Biên dịch | TypeScript backend + `tsconfig.tests.json` và TypeScript + Vite frontend + `tsconfig.e2e.json` đều đạt (exit 0) |
+| 191.001 bản ghi | Nạp trong 17,99 giây. 7 bộ Jest, **41/41 ca đạt**. Hai cấu hình tải đều đạt 4/4 (8/8). Đối chiếu mốc sau thử tải khớp (`baselineMatches: true`) |
+| 500.000 bản ghi | Nạp trong 85,01–86,43 giây, gồm 104.712 tin và 157.067 đơn. Cùng **41/41 ca đạt**, 8/8 tình huống tải đạt và 6/6 truy vấn `benchmark:explain` 500K khớp kết quả (`Match: true`, exit 0). Đối chiếu mốc khớp |
+| Độ phủ Jest | Câu lệnh **84,96%** (1.407/1.656), nhánh **65,25%** (584/895), hàm **95,40%** (187/196), dòng **86,09%** (1.381/1.604). Phạm vi loại trừ scripts, server và khai báo kiểu |
+| Trình duyệt | **14/14 ca** dùng API mô phỏng. Thêm **1/1 ca** tích hợp Chrome → Vite → Express → MongoDB trên bộ 191.001 bản ghi |
+| Toàn vẹn | 7 collection strict, 23 chỉ mục tự tạo, 4 view đọc được. Tài khoản báo cáo bị từ chối đọc trực tiếp cả 7 collection (`code 13` local / `code 8000` Atlas M0). Không thấy sai lệch liên kết hoặc bộ đếm trong các phép kiểm tra |
+| API | [OpenAPI](../../backend/docs/openapi.yaml) có 28 đường dẫn và 39 thao tác. [Postman](../postman/JobUTT.postman_collection.json) có **49 yêu cầu** gồm các nhánh thay thế. Đã kiểm tra cú pháp, tham chiếu và nội dung JSON, chưa chạy collection bằng Newman |
+| CI & Cloud | GitHub Actions `.github/workflows/checks.yml` (Node 22, run `#52155934934` trên PR #13) **PASS 100%** (2m23s). Bản phát hành Cloud `main @ abf5a40` (Atlas M0 `47.751` docs v5 + `https://jobutt.vercel.app` & `jobutt-api`) đã kiểm chứng live 200 OK |
 
 Ca tích hợp tạo CV có kinh nghiệm và học vấn, nộp kèm thư, sửa CV, tải lại để xác minh bản sửa rồi đăng nhập HR. HR vẫn xem được kinh nghiệm ban đầu, điểm, ngày học, thư và tin lúc nộp. Ca này chạy sau khi đối chiếu mốc vì có chủ đích thêm dữ liệu. Runner dừng và giải phóng container sau đó.
 
@@ -48,16 +49,16 @@ HTTP 409 là xung đột dự kiến. Số đơn, số lịch và số đã tuy�
 
 Xem [luồng nghiệp vụ](../diagrams/use-case.md), [lược đồ](../diagrams/schema-7-collections.md), [JSON mẫu](../schemas-sample.json) và [kịch bản bảo vệ](JobUTT_KichBan_Demo_BaoVe.md).
 
-## 3. Đo truy vấn trên bộ thử 191.001 bản ghi
+## 3. Đo truy vấn trên bộ thử 191.001 & 500.000 bản ghi
 
-| Truy vấn | Tài liệu đọc trước → sau | Thời gian đo ngoài DB (ms) |
+| Truy vấn | 191.001 docs (`regression-explain.json`) | 500.000 docs (`regression-explain-500k.json`, 6/6 Match: true) |
 |---|---:|---:|
-| Q1 · Tin theo điều kiện và ngày | 40.000 → 20 | 19,27 → 1,44 |
-| Q2 · Đơn theo công ty và trạng thái | 60.000 → 5 | 22,74 → 1,03 |
-| Q3a · Kỹ năng của tin | 40.000 → 20 | 50,48 → 1,80 |
-| Q3b · Kỹ năng của CV | 30.000 → 20 | 21,12 → 2,51 |
-| Q4 · Regex và text | 40.000 → 3.200 | 43,14 → 6,96 |
-| Q5 · Tìm kiếm và facet | 40.000 → 3.200 | 27,55 → 10,91 |
+| Q1 · Tin theo điều kiện và ngày | 40.000 → 20 docs · 19,27 → 1,44 ms | 104.712 → 20 docs · 42,82 → 1,79 ms (**23,92x**) |
+| Q2 · Đơn theo công ty và trạng thái | 60.000 → 5 docs · 22,74 → 1,03 ms | 157.067 → 5 docs · 108,42 → 0,98 ms (**110,63x**) |
+| Q3a · Kỹ năng của tin | 40.000 → 20 docs · 50,48 → 1,80 ms | 104.712 → 20 docs · 56,26 → 1,18 ms (**47,68x**) |
+| Q3b · Kỹ năng của CV | 30.000 → 20 docs · 21,12 → 2,51 ms | 78.534 → 20 docs · 38,25 → 0,90 ms (**42,50x**) |
+| Q4 · Regex và text | 40.000 → 3.200 docs · 43,14 → 6,96 ms | 104.712 → 8.376 docs · 80,29 → 12,01 ms (**6,69x**, -85,0% time) |
+| Q5 · Tìm kiếm và facet | 40.000 → 3.200 docs · 27,55 → 10,91 ms | 104.712 → 8.378 docs · 63,36 → 16,73 ms (**3,79x**, -73,6% time) |
 
 Cả 6 cặp cho kết quả khớp trong phép đo. Q1–Q3 dùng `$natural` để ép quét trên cùng dữ liệu mà vẫn giữ nguyên chỉ mục. Q4–Q5 so sánh hai cách tìm kiếm, bao gồm thay đổi toán tử truy vấn. Phễu toàn hệ thống có 30.290 nhóm trong lần đo riêng. Năm lần gọi service lấy 10 dòng mất 196, 182, 177, 170 và 169 ms, trung vị 177 ms.
 
