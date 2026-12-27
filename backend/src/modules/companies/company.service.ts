@@ -1,6 +1,7 @@
 import { FilterQuery, Types } from 'mongoose';
 import { assertCompanyOwnership } from '../../middlewares/auth.middleware';
 import { CompanyModel, ICompanyDocument } from '../../models/company.model';
+import { InterviewModel } from '../../models/interview.model';
 import { JobModel } from '../../models/job.model';
 import { UserModel } from '../../models/user.model';
 import { AuthUser } from '../../types/express';
@@ -105,6 +106,11 @@ export async function verifyCompany(companyId: string, input: VerifyCompanyInput
       await JobModel.updateMany(
         { 'company_snapshot.company_id': updated._id, status: 'OPEN' },
         { $set: { status: 'CLOSED' } },
+        { session }
+      );
+      await InterviewModel.updateMany(
+        { company_id: updated._id, status: 'SCHEDULED' },
+        { $set: { status: 'CANCELLED', result: 'PENDING' } },
         { session }
       );
     }

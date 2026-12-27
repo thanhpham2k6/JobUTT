@@ -1,6 +1,7 @@
 import { FilterQuery, Types } from 'mongoose';
 import { assertCompanyOwnership } from '../../middlewares/auth.middleware';
 import { ApplicationModel } from '../../models/application.model';
+import { CompanyModel } from '../../models/company.model';
 import { IInterviewDocument, InterviewModel } from '../../models/interview.model';
 import { JobModel } from '../../models/job.model';
 import { UserModel } from '../../models/user.model';
@@ -52,6 +53,13 @@ export async function scheduleInterview(
       archived_at: null,
     }).session(session);
     if (!activeJob) throw new AppError('Tin tuyển dụng đã bị gỡ', 404, 'JOB_NOT_FOUND');
+    const verifiedCompany = await CompanyModel.exists({
+      _id: application.company_id,
+      verified_status: 'VERIFIED',
+    }).session(session);
+    if (!verifiedCompany) {
+      throw new AppError('Doanh nghiệp chưa được duyệt hoặc đã bị từ chối', 403, 'COMPANY_NOT_VERIFIED');
+    }
     const interviewerObjectId = new Types.ObjectId(input.interviewer_id ?? requester.id);
     const interviewer = await UserModel.findById(interviewerObjectId)
       .select('role company_id status')
@@ -216,6 +224,21 @@ export async function updateInterviewStatus(
     await interview.save({ session });
 
     if (input.status === 'COMPLETED') {
+      const activeJob = await JobModel.exists({
+        _id: interview.job_id,
+        'company_snapshot.company_id': interview.company_id,
+        archived_at: null,
+      }).session(session);
+      if (!activeJob) {
+        throw new AppError('Tin tuyển dụng đã bị gỡ', 404, 'JOB_NOT_FOUND');
+      }
+      const verifiedCompany = await CompanyModel.exists({
+        _id: interview.company_id,
+        verified_status: 'VERIFIED',
+      }).session(session);
+      if (!verifiedCompany) {
+        throw new AppError('Doanh nghiệp chưa được duyệt hoặc đã bị từ chối', 403, 'COMPANY_NOT_VERIFIED');
+      }
       const application = await ApplicationModel.findOne({
         _id: interview.application_id,
         company_id: interview.company_id,

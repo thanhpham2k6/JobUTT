@@ -127,7 +127,10 @@ companySchema.post('findOneAndUpdate', async function (doc) {
   const latest =
     doc && (this.getOptions().new === true || this.getOptions().returnDocument === 'after')
       ? (doc as ICompany & { _id: Types.ObjectId })
-      : await this.model.findOne(this.getQuery()).lean<ICompany & { _id: Types.ObjectId } | null>();
+      : await this.model
+          .findOne(this.getQuery())
+          .session(this.getOptions().session ?? null)
+          .lean<ICompany & { _id: Types.ObjectId } | null>();
 
   if (!latest) return;
 

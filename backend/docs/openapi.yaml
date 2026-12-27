@@ -97,6 +97,18 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: 429 Too Many Requests — Vượt quá giới hạn tần suất yêu cầu trong khung thời gian
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServiceUnavailable:
+      description: 503 Service Unavailable — Kết nối CSDL, kết nối báo cáo hoặc dịch vụ email tạm thời không khả dụng
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
   schemas:
     ErrorResponse:
       type: object
@@ -513,7 +525,7 @@ paths:
       summary: Kiểm tra trạng thái Server & MongoDB Replica Set rs0
       responses:
         '200':
-          description: Kết nối CSDL ứng dụng khả dụng. Nếu kết nối báo cáo lỗi, status là degraded.
+          description: Kết nối CSDL ứng dụng và kết nối báo cáo đều khả dụng (status = ok)
           content:
             application/json:
               example:
@@ -522,7 +534,7 @@ paths:
                 reportDatabase: connected
                 replicaSet: rs0
         '503':
-          description: Mất kết nối CSDL ứng dụng
+          description: Mất kết nối CSDL ứng dụng hoặc kết nối báo cáo (status = degraded)
 
   /auth/register:
     post:
@@ -568,6 +580,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /auth/login:
     post:
@@ -589,6 +603,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /auth/me:
     get:
@@ -622,6 +638,10 @@ paths:
           description: Xác nhận email thành công, cập nhật email_verified = true
         '400':
           $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     post:
       tags: [Auth]
       summary: Xác nhận địa chỉ email qua body token
@@ -637,12 +657,16 @@ paths:
           description: Xác nhận email thành công, cập nhật email_verified = true
         '400':
           $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /auth/resend-verification:
     post:
       tags: [Auth]
-      summary: Gửi lại email xác nhận tài khoản (theo Bearer JWT hoặc email)
-      description: Dùng email trong thân yêu cầu khi chưa có JWT. Mã mới thay thế mã cũ. Kiểm tra data.email_verification.sent.
+      summary: Gửi lại email xác nhận tài khoản (ưu tiên email trong body, fallback Bearer JWT)
+      description: Nếu truyền email tường minh trong body, API ưu tiên xử lý email đó thay vì JWT hiện tại. Phản hồi công khai không tiết lộ sự tồn tại tài khoản; trả 503 khi gửi email thất bại.
       security:
         - {}
         - BearerAuth: []
@@ -654,11 +678,15 @@ paths:
               $ref: '#/components/schemas/ResendVerificationRequest'
       responses:
         '200':
-          description: Đã phát hành token mới (24h) và gửi lại email xác nhận
+          description: Yêu cầu gửi lại email xác nhận đã được xử lý
         '400':
           $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /users:
     get:
@@ -906,6 +934,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /jobs/search:
     get:
@@ -1041,7 +1071,7 @@ paths:
     delete:
       tags: [Jobs]
       summary: Gỡ tin tuyển dụng (HR đúng công ty hoặc ADMIN)
-      description: Ghi archived_at và đóng tin. Đơn, lịch và tham chiếu cũ được giữ lại.
+      description: Ghi archived_at, đóng tin và tự động hủy các lịch phỏng vấn SCHEDULED thuộc tin trong cùng giao dịch. Đơn và tham chiếu cũ được giữ lại.
       security:
         - BearerAuth: []
       parameters:
@@ -1255,6 +1285,11 @@ paths:
       parameters:
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/LimitParam'
+        - name: company_id
+          in: query
+          description: Lọc theo doanh nghiệp (ADMIN)
+          schema:
+            type: string
         - name: job_id
           in: query
           schema:
@@ -1267,6 +1302,8 @@ paths:
       responses:
         '200':
           description: Thành công
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1462,10 +1499,14 @@ paths:
       responses:
         '200':
           description: Thành công — tổng đơn, phân bố theo trạng thái, số lịch phỏng vấn & tỷ lệ chuyển đổi (%)
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /analytics/hot-skills:
     get:
@@ -1484,3 +1525,5 @@ paths:
           description: Thành công — danh sách kỹ năng đã chuẩn hóa, số tin còn nhận đơn và lương trung bình
         '400':
           $ref: '#/components/responses/BadRequest'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'

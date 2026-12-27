@@ -2,6 +2,7 @@ import request from 'supertest';
 import { Types } from 'mongoose';
 import app from '../src/app';
 import { connectDatabase, disconnectDatabase } from '../src/config/db';
+import { runInTransaction } from '../src/utils/transaction';
 import { ApplicationModel } from '../src/models/application.model';
 import { CompanyModel } from '../src/models/company.model';
 import { InterviewModel } from '../src/models/interview.model';
@@ -241,5 +242,110 @@ describe('Tính toàn vẹn hồ sơ và quy trình tuyển dụng', () => {
     await request(app).patch('/api/jobs/' + job._id).set(auth(owner)).send({ status: 'OPEN' }).expect(403);
     await verify('VERIFIED').expect(200);
     expect((await JobModel.findById(job._id).lean())?.status).toBe('CLOSED');
+  });
+
+  it('Gỡ tin tự động hủy lịch SCHEDULED, giải phóng ca ứng viên và chặn cập nhật đơn/lịch', async () => {
+    const { id, jobId } = await apply(hr, candidate);
+    const other = await apply(otherHr, candidate);
+    const date = day(12);
+    const created = await schedule(id, '10:00-11:00', date).expect(201);
+    const interviewId = created.body.data.interview._id as string;
+
+    await request(app).delete('/api/jobs/' + jobId).set(auth(hr)).expect(200);
+    expect((await InterviewModel.findById(interviewId).lean())?.status).toBe('CANCELLED');
+    await change(id, 'SCREENING').expect(404);
+    await request(app)
+      .patch('/api/interviews/' + interviewId + '/status')
+      .set(auth(hr))
+      .send({ status: 'COMPLETED', result: 'PASS' })
+      .expect(409);
+    // Ca phỏng vấn cũ đã được giải phóng để công ty khác đặt lịch trùng khung giờ
+    await schedule(other.id, '10:00-11:00', date, otherHr).expect(201);
+  });
+
+  it('Từ chối công ty tự động hủy lịch SCHEDULED và chặn thao tác đặt lịch/cập nhật đơn/chốt tuyển', async () => {
+    const admin = await tracker.loginAsAdmin();
+    const owner = await tracker.registerAccount({ prefix: 'rejiv', role: 'HR' });
+    const company = await tracker.createVerifiedCompanyForHr(owner.token, admin.token, { prefix: 'rejiv' });
+    const { id } = await apply(owner, otherCandidate);
+    const iv = await schedule(id, '15:00-16:00', day(14), owner).expect(201);
+    const ivId = iv.body.data.interview._id as string;
+
+    await request(app)
+      .patch('/api/companies/' + company._id + '/verify')
+      .set({ Authorization: 'Bearer ' + admin.token })
+      .send({ verified_status: 'REJECTED' })
+      .expect(200);
+
+    expect((await InterviewModel.findById(ivId).lean())?.status).toBe('CANCELLED');
+    await change(id, 'OFFER', owner).expect(403);
+    await schedule(id, '16:00-17:00', day(15), owner).expect(403);
+    await request(app).patch('/api/applications/' + id + '/hire').set(auth(owner)).send({}).expect(403);
+  });
+
+  it('Resend ưu tiên body.email hơn JWT đang đăng nhập và chặn tài khoản bị khóa ở verify/resend', async () => {
+    const admin = await tracker.loginAsAdmin();
+    const unverified = await tracker.registerAccount({ prefix: 'unver', role: 'CANDIDATE' });
+    const lockedEmail = tracker.makeEmail('locked');
+    const lockedReg = await request(app)
+      .post('/api/auth/register')
+      .send({ email: lockedEmail, password: 'TestOnly@123', full_name: 'Locked Candidate', role: 'CANDIDATE' })
+      .expect(201);
+    const lockedUserId = lockedReg.body.data.user._id as string;
+    tracker.trackUser(lockedUserId);
+    const lockedToken = new URL(lockedReg.body.data.email_verification.preview_url).searchParams.get('token');
+    expect(typeof lockedToken).toBe('string');
+
+    // Gọi resend với JWT của hr (đã verified hoặc tài khoản khác) nhưng truyền body.email tường minh
+    const resendRes = await request(app)
+      .post('/api/auth/resend-verification')
+      .set(auth(hr))
+      .send({ email: unverified.email })
+      .expect(200);
+    expect(resendRes.body.data.email_verification.sent).toBe(true);
+    const updatedUnverified = await UserModel.findById(unverified.user._id).lean();
+    expect(updatedUnverified?.email_verification_token).toBeTruthy();
+
+    // Khóa tài khoản rồi kiểm tra verify-email và resend-verification đều trả 403 ACCOUNT_LOCKED
+    await request(app)
+      .patch('/api/users/' + lockedUserId + '/status')
+      .set({ Authorization: 'Bearer ' + admin.token })
+      .send({ status: 'LOCKED' })
+      .expect(200);
+
+    const verifyLocked = await request(app)
+      .post('/api/auth/verify-email')
+      .send({ token: lockedToken })
+      .expect(403);
+    expect(verifyLocked.body.code).toBe('ACCOUNT_LOCKED');
+
+    const resendLocked = await request(app)
+      .post('/api/auth/resend-verification')
+      .send({ email: lockedEmail })
+      .expect(403);
+    expect(resendLocked.body.code).toBe('ACCOUNT_LOCKED');
+  });
+
+  it('Hook findOneAndUpdate của ResumeModel và CompanyModel truyền session trong transaction', async () => {
+    const resume = await tracker.createResume(candidate.token);
+    const hrDoc = await UserModel.findById(hr.user._id).lean();
+    const companyId = hrDoc?.company_id;
+    expect(companyId).toBeTruthy();
+
+    await runInTransaction(async (session) => {
+      const updatedResume = await ResumeModel.findOneAndUpdate(
+        { _id: resume._id },
+        { $set: { title: 'CV Transaction Hook ' + tracker.runTag } },
+        { session, returnDocument: 'after' }
+      );
+      expect(updatedResume?.search_normalized).toContain('transaction');
+
+      const updatedCompany = await CompanyModel.findOneAndUpdate(
+        { _id: companyId },
+        { $set: { size: '100-499' } },
+        { session, returnDocument: 'after' }
+      );
+      expect(updatedCompany?.size).toBe('100-499');
+    });
   });
 });

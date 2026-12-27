@@ -1,12 +1,16 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ExternalLink, MailWarning, RefreshCw } from 'lucide-react';
 import { useResendVerification } from '../hooks/useResendVerification';
 import { useAuth } from '../context/AuthContext';
 
 export const EmailVerificationBanner: React.FC = () => {
   const { user } = useAuth();
-  const { resend, resending: sending, verification } = useResendVerification();
+  const { resend, resending: sending, verification, reset } = useResendVerification();
   const previewUrl = verification?.preview_url;
+
+  useEffect(() => {
+    reset();
+  }, [user?._id, user?.email, reset]);
 
   if (!user || user.email_verified !== false) {
     return null;

@@ -238,7 +238,8 @@ async function main() {
     const baselineMatches = compare ? isDeepStrictEqual(expected, baseline) : null;
     const allChecksPassed = !!hello.setName && adminAccountIntact && !baseAccessFailures.length &&
       collections.every((c) => c.exists && c.strict && !c.invalidIndexes.length) &&
-      views.every((v) => v.exists && v.readable) && !Object.keys(issues).length && baselineMatches !== false;
+      views.every((v) => v.exists && v.readable) && !Object.keys(issues).length &&
+      jobsExplain.usesIxscan && baselineMatches !== false;
     const summary = {
       checkedAt: new Date().toISOString(), database, replicaSet: hello.setName,
       totalDocs: collections.reduce((n, row) => n + row.count, 0),

@@ -8,7 +8,7 @@ import {
 } from '../../api/services';
 import { useToast } from '../../context/ToastContext';
 import { Resume, ResumeEducation, ResumeExperience } from '../../types/api';
-import { formatDateVi } from '../../utils/format';
+import { formatDateVi, vietnamDateInput } from '../../utils/format';
 
 interface ResumeFormState {
   title: string;
@@ -42,7 +42,7 @@ const EMPTY_FORM: ResumeFormState = {
 
 function toDateInput(iso?: string | null): string {
   if (!iso) return '';
-  return iso.slice(0, 10);
+  return vietnamDateInput(iso);
 }
 
 export const CandidateResumesPage: React.FC = () => {
@@ -53,6 +53,7 @@ export const CandidateResumesPage: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<ResumeFormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [busyIds, setBusyIds] = useState<Record<string, boolean>>({});
 
   const loadResumes = useCallback(async () => {
     setLoading(true);
@@ -152,13 +153,21 @@ export const CandidateResumesPage: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
+    if (busyIds[id]) return;
     if (!window.confirm('Xóa CV khỏi danh sách? Các đơn đã nộp vẫn giữ bản CV đã gửi.')) return;
+    setBusyIds((prev) => ({ ...prev, [id]: true }));
     try {
       await deleteResumeApi(id);
       showSuccess('Đã xóa hồ sơ CV');
+      if (editingId === id) {
+        setShowForm(false);
+        setEditingId(null);
+      }
       await loadResumes();
     } catch (err) {
       showError(err);
+    } finally {
+      setBusyIds((prev) => ({ ...prev, [id]: false }));
     }
   };
 
@@ -581,6 +590,7 @@ export const CandidateResumesPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    disabled={Boolean(busyIds[r._id])}
                     onClick={() => handleDelete(r._id)}
                     className="btn-secondary !border-rose-200 !px-3 !py-1.5 text-xs !text-rose-600 hover:!bg-rose-50"
                   >

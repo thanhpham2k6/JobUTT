@@ -101,14 +101,23 @@ export const CandidateApplicationsPage: React.FC = () => {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       {job ? (
-                        <Link
-                          to={`/jobs/${job._id}`}
-                          className="text-base font-bold text-navy-900 hover:text-utt-700"
-                        >
-                          {job.title}
-                        </Link>
+                        job.archived_at ? (
+                          <>
+                            <span className="text-base font-bold text-slate-500">{job.title}</span>
+                            <span className="rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                              Tin đã ẩn
+                            </span>
+                          </>
+                        ) : (
+                          <Link
+                            to={`/jobs/${job._id}`}
+                            className="text-base font-bold text-navy-900 hover:text-utt-700"
+                          >
+                            {job.title}
+                          </Link>
+                        )
                       ) : (
-                        <span className="font-bold text-navy-900">Tin tuyển dụng</span>
+                        <span className="font-bold text-navy-900">Tin tuyển dụng đã bị xóa</span>
                       )}
                       <span
                         className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badge.cls}`}

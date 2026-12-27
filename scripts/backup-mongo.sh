@@ -36,33 +36,57 @@ if [[ "$(docker inspect -f '{{.State.Running}}' "${CONTAINER_NAME}" 2>/dev/null 
   exit 1
 fi
 
-START_NS="$(date +%s%N)"
+now_ms() {
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import time; print(int(time.time() * 1000))'
+  elif command -v node >/dev/null 2>&1; then
+    node -e 'console.log(Date.now())'
+  else
+    echo "$(( $(date +%s) * 1000 ))"
+  fi
+}
+
+sha256_file() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum < "$1" | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 < "$1" | awk '{print $1}'
+  else
+    echo "ERROR: Khong tim thay sha256sum hoac shasum." >&2
+    return 1
+  fi
+}
+
+START_MS="$(now_ms)"
+BACKUP_SUCCEEDED=0
 cleanup() {
   echo ""
   echo "[3/3] Dang don dep file tam ${CONTAINER_ARCHIVE} trong container..."
   docker exec "${CONTAINER_NAME}" rm -f "${CONTAINER_ARCHIVE}" >/dev/null 2>&1 || true
+  if [[ "${BACKUP_SUCCEEDED}" -ne 1 && -f "${HOST_ARCHIVE}" ]]; then
+    rm -f "${HOST_ARCHIVE}" "${HOST_ARCHIVE}.sha256" || true
+  fi
 }
 trap cleanup EXIT
 
 # Không truyền --db khi dùng --oplog để đảm bảo tương thích local.oplog.rs
 echo ""
 echo "[1/3] Dang chay mongodump --oplog --gzip trong container..."
-docker exec "${CONTAINER_NAME}" mongodump \
-  "--username=${ADMIN_USER}" \
-  "--password=${ADMIN_PASSWORD}" \
-  "--authenticationDatabase=admin" \
-  "--oplog" \
-  "--gzip" \
-  "--archive=${CONTAINER_ARCHIVE}"
+docker exec \
+  -e "MONGO_ADMIN_USER=${ADMIN_USER}" \
+  -e "MONGO_ADMIN_PASSWORD=${ADMIN_PASSWORD}" \
+  -e "CONTAINER_ARCHIVE=${CONTAINER_ARCHIVE}" \
+  "${CONTAINER_NAME}" bash -ec 'exec mongodump --username="$MONGO_ADMIN_USER" --password="$MONGO_ADMIN_PASSWORD" --authenticationDatabase=admin --oplog --gzip --archive="$CONTAINER_ARCHIVE"'
 
 echo ""
 echo "[2/3] Dang sao chep file archive ra thu muc backups/..."
 docker cp "${CONTAINER_NAME}:${CONTAINER_ARCHIVE}" "${HOST_ARCHIVE}"
 [[ -s "${HOST_ARCHIVE}" ]] || { echo "File sao luu rong." >&2; exit 1; }
-sha256sum < "${HOST_ARCHIVE}" | awk '{print $1}' > "${HOST_ARCHIVE}.sha256"
+sha256_file "${HOST_ARCHIVE}" > "${HOST_ARCHIVE}.sha256"
+BACKUP_SUCCEEDED=1
 
-END_NS="$(date +%s%N)"
-ELAPSED_SEC="$(awk "BEGIN { printf \"%.2f\", (${END_NS} - ${START_NS}) / 1000000000 }")"
+END_MS="$(now_ms)"
+ELAPSED_SEC="$(awk "BEGIN { printf \"%.2f\", (${END_MS} - ${START_MS}) / 1000 }")"
 SIZE_BYTES="$(wc -c < "${HOST_ARCHIVE}")"
 SIZE_MB="$(awk "BEGIN { printf \"%.2f\", ${SIZE_BYTES} / 1048576 }")"
 

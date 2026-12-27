@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CalendarClock, CheckCircle2, XCircle } from 'lucide-react';
+import { CalendarClock, CheckCircle2, ExternalLink, XCircle } from 'lucide-react';
 import { listInterviewsApi, updateInterviewStatusApi } from '../../api/services';
+import { HrCompanyRequiredNotice } from '../../components/HrCompanyRequiredNotice';
 import { PaginationBar } from '../../components/PaginationBar';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import {
   InterviewItem,
@@ -19,7 +21,10 @@ import {
 } from '../../utils/format';
 
 export const HrInterviewsPage: React.FC = () => {
+  const { user } = useAuth();
   const { showSuccess, showError } = useToast();
+  const needsCompany = user?.role === 'HR' && !user.company_id;
+
   const [items, setItems] = useState<InterviewItem[]>([]);
   const [statusFilter, setStatusFilter] = useState<InterviewStatus | ''>('');
   const [page, setPage] = useState(1);
@@ -29,9 +34,15 @@ export const HrInterviewsPage: React.FC = () => {
     total: 0,
     total_pages: 1,
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!needsCompany);
+  const [busyIds, setBusyIds] = useState<Record<string, boolean>>({});
 
   const loadInterviews = useCallback(async () => {
+    if (needsCompany) {
+      setItems([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await listInterviewsApi({
@@ -39,6 +50,10 @@ export const HrInterviewsPage: React.FC = () => {
         page,
         limit: 10,
       });
+      if (page > 1 && res.items.length === 0) {
+        setPage(Math.max(1, res.pagination.total_pages));
+        return;
+      }
       setItems(res.items);
       setPagination(res.pagination);
     } catch (err) {
@@ -46,14 +61,16 @@ export const HrInterviewsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, page, showError]);
+  }, [needsCompany, statusFilter, page, showError]);
 
   useEffect(() => {
     void loadInterviews();
   }, [loadInterviews]);
 
   const handleComplete = async (iv: InterviewItem, result: Extract<InterviewResult, 'PASS' | 'FAIL'>) => {
+    if (busyIds[iv._id]) return;
     if (result === 'FAIL' && !window.confirm('Xác nhận chưa đạt và từ chối đơn ứng tuyển này?')) return;
+    setBusyIds((prev) => ({ ...prev, [iv._id]: true }));
     try {
       await updateInterviewStatusApi(iv._id, {
         status: 'COMPLETED',
@@ -65,13 +82,17 @@ export const HrInterviewsPage: React.FC = () => {
       await loadInterviews();
     } catch (err) {
       showError(err);
+    } finally {
+      setBusyIds((prev) => ({ ...prev, [iv._id]: false }));
     }
   };
 
   const handleCancel = async (iv: InterviewItem) => {
+    if (busyIds[iv._id]) return;
     if (!window.confirm('Bạn có chắc muốn hủy lịch phỏng vấn này không?')) {
       return;
     }
+    setBusyIds((prev) => ({ ...prev, [iv._id]: true }));
     try {
       await updateInterviewStatusApi(iv._id, {
         status: 'CANCELLED',
@@ -80,8 +101,14 @@ export const HrInterviewsPage: React.FC = () => {
       await loadInterviews();
     } catch (err) {
       showError(err);
+    } finally {
+      setBusyIds((prev) => ({ ...prev, [iv._id]: false }));
     }
   };
+
+  if (needsCompany) {
+    return <HrCompanyRequiredNotice />;
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
@@ -127,7 +154,13 @@ export const HrInterviewsPage: React.FC = () => {
               typeof iv.candidate_id === 'object'
                 ? (iv.candidate_id as PopulatedCandidate)
                 : null;
+            const interviewer =
+              typeof iv.interviewer_id === 'object' && iv.interviewer_id !== null
+                ? (iv.interviewer_id as PopulatedCandidate)
+                : null;
             const badge = INTERVIEW_STATUS_BADGE[iv.status];
+            const isBusy = Boolean(busyIds[iv._id]);
+            const isHttpLink = /^https?:\/\//i.test(iv.location_or_link || '');
 
             return (
               <div key={iv._id} className="card p-5">
@@ -155,14 +188,36 @@ export const HrInterviewsPage: React.FC = () => {
                         {formatDateVi(iv.interview_date)} · {iv.time_slot}
                       </span>
                       <span>Hình thức: {INTERVIEW_MODE_LABELS[iv.mode] ?? iv.mode}</span>
-                      {iv.location_or_link && <span>Địa điểm/Link: {iv.location_or_link}</span>}
+                      {interviewer && <span>Người phỏng vấn: {interviewer.full_name}</span>}
+                      {iv.location_or_link && (
+                        <span>
+                          Địa điểm/Link:{' '}
+                          {isHttpLink ? (
+                            <a
+                              href={iv.location_or_link}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 font-semibold text-utt-700 hover:underline"
+                            >
+                              {iv.location_or_link}
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          ) : (
+                            iv.location_or_link
+                          )}
+                        </span>
+                      )}
                     </div>
+                    {iv.notes && (
+                      <p className="mt-1.5 text-xs text-slate-500">Ghi chú: {iv.notes}</p>
+                    )}
                   </div>
 
                   {iv.status === 'SCHEDULED' && (
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
+                        disabled={isBusy}
                         onClick={() => handleComplete(iv, 'PASS')}
                         className="btn-utt !px-3 !py-1.5 text-xs"
                       >
@@ -171,6 +226,7 @@ export const HrInterviewsPage: React.FC = () => {
                       </button>
                       <button
                         type="button"
+                        disabled={isBusy}
                         onClick={() => handleComplete(iv, 'FAIL')}
                         className="btn-secondary !px-3 !py-1.5 text-xs"
                       >
@@ -178,6 +234,7 @@ export const HrInterviewsPage: React.FC = () => {
                       </button>
                       <button
                         type="button"
+                        disabled={isBusy}
                         onClick={() => handleCancel(iv)}
                         className="btn-danger !px-3 !py-1.5 text-xs"
                       >

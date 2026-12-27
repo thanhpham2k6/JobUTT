@@ -168,6 +168,21 @@ export async function updateApplicationStatus(
       }
     } else {
       assertCompanyOwnership(requester, application.company_id);
+      const activeJob = await JobModel.exists({
+        _id: application.job_id,
+        'company_snapshot.company_id': application.company_id,
+        archived_at: null,
+      }).session(session);
+      if (!activeJob) {
+        throw new AppError('Tin tuyển dụng đã bị gỡ', 404, 'JOB_NOT_FOUND');
+      }
+      const verifiedCompany = await CompanyModel.exists({
+        _id: application.company_id,
+        verified_status: 'VERIFIED',
+      }).session(session);
+      if (!verifiedCompany) {
+        throw new AppError('Doanh nghiệp chưa được duyệt hoặc đã bị từ chối', 403, 'COMPANY_NOT_VERIFIED');
+      }
     }
     return transitionApplication(application, input.status, requester, input.note ?? '', session);
   });
@@ -193,6 +208,14 @@ export async function hireApplication(
     }
 
     assertCompanyOwnership(requester, application.company_id);
+
+    const verifiedCompany = await CompanyModel.exists({
+      _id: application.company_id,
+      verified_status: 'VERIFIED',
+    }).session(session);
+    if (!verifiedCompany) {
+      throw new AppError('Doanh nghiệp chưa được duyệt hoặc đã bị từ chối', 403, 'COMPANY_NOT_VERIFIED');
+    }
 
     if (application.status === 'HIRED') {
       throw new AppError(
@@ -291,7 +314,7 @@ export async function listApplications(
     ApplicationModel.find(filter)
       .select('-job_snapshot -resume_snapshot.experiences -resume_snapshot.educations -resume_snapshot.summary')
       .populate('candidate_id', 'email full_name role status')
-      .populate('job_id', 'title work_mode location salary_range status company_snapshot')
+      .populate('job_id', 'title work_mode location salary_range status archived_at company_snapshot')
       .sort({ created_at: -1, _id: -1 })
       .skip(skip)
       .limit(query.limit)

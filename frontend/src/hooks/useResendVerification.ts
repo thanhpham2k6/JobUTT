@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { resendVerificationApi } from '../api/services';
 import { useToast } from '../context/ToastContext';
 import type { EmailVerificationInfo } from '../types/api';
@@ -7,6 +7,10 @@ export function useResendVerification() {
   const { showSuccess, showError } = useToast();
   const [resending, setResending] = useState(false);
   const [verification, setVerification] = useState<EmailVerificationInfo>();
+
+  const reset = useCallback(() => {
+    setVerification(undefined);
+  }, []);
 
   const resend = async (email: string) => {
     if (resending || !email.trim()) return;
@@ -27,5 +31,5 @@ export function useResendVerification() {
     }
   };
 
-  return { resend, resending, verification };
+  return { resend, resending, verification, reset };
 }

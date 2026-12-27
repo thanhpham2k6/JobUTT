@@ -9,6 +9,7 @@ import { connectDatabase } from './config/db';
 import { env } from './config/env';
 import { errorMiddleware, notFoundMiddleware } from './middlewares/error.middleware';
 import apiRoutes from './routes';
+import { AppError } from './utils/app-error';
 
 const app = express();
 
@@ -60,7 +61,7 @@ app.use(
         callback(null, true);
         return;
       }
-      callback(new Error(`Origin không được phép truy cập CORS: ${origin}`));
+      callback(new AppError(`Origin không được phép truy cập CORS: ${origin}`, 403, 'CORS_FORBIDDEN'));
     },
     credentials: true,
   })

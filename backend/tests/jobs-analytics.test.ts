@@ -1,8 +1,9 @@
 import request from 'supertest';
 import app from '../src/app';
-import { connectDatabase, disconnectDatabase } from '../src/config/db';
+import { connectDatabase, disconnectDatabase, getReportConnection } from '../src/config/db';
 import { env } from '../src/config/env';
 import { JobModel } from '../src/models/job.model';
+import { buildSearchJobsPipeline } from '../src/modules/jobs/job.service';
 import { sendVerificationEmail } from '../src/utils/mailer';
 import {
   assertSeededBaselineIntact, CollectionSnapshot, getCollectionCounts, SuiteTracker,
@@ -92,7 +93,7 @@ describe('Hạn nộp, chỉ tiêu, tìm kiếm và thống kê', () => {
 
   it('loại tin đầy, quá hạn, bản nháp và tin đã lưu trữ khỏi tìm việc', async () => {
     const title = 'expired' + tracker.runTag;
-    const job = await tracker.createJob(hr, { title, max_applications: 1 });
+    const job = await tracker.createJob(hr, { title, hiring_quota: 1, max_applications: 1 });
     const id = await apply('full', job._id);
     expect((await search(title)).body.data.results.total).toBe(0);
     const list = await request(app).get('/api/jobs').query({ company_id: companyId, status: 'OPEN' }).expect(200);
@@ -161,6 +162,83 @@ describe('Hạn nộp, chỉ tiêu, tìm kiếm và thống kê', () => {
     } finally {
       Object.assign(env, saved);
       log.mockRestore();
+    }
+  });
+
+  it('stopword biên từ không khớp chuỗi con và lọc skill không phân biệt hoa thường vẫn giữ IXSCAN', async () => {
+    const tag = 'ixscan' + tracker.runTag;
+    await tracker.createJob(hr, {
+      title: 'Frontend React VietSky Insurance ' + tag,
+      skills: ['React', 'MongoDB'],
+    });
+
+    // "su" trong "kỹ sư" không được khớp "Insurance" nhờ ranh giới từ
+    const stopwordRes = await search('kỹ sư React ' + tag);
+    expect(stopwordRes.body.data.results.total).toBe(0);
+
+    // Từ khóa rỗng sau khi loại bỏ ký tự đặc biệt trả 0 kết quả an toàn
+    const symbolRes = await search('!!!@@@###');
+    expect(symbolRes.body.data.results.total).toBe(0);
+
+    // Lọc skill không phân biệt hoa thường khớp "MongoDB"
+    const skillRes = await request(app)
+      .get('/api/jobs/search')
+      .query({ q: tag, skill: 'mongodb' })
+      .expect(200);
+    expect(skillRes.body.data.results.total).toBe(1);
+
+    // Kiểm chứng explain() dùng IXSCAN trên idx_jobs_skills_status_created
+    const pipeline = buildSearchJobsPipeline(
+      { status: 'OPEN', skill: 'mongodb', page: 1, limit: 10 },
+      { resolvedSkillGroups: [['MongoDB']] }
+    );
+    const explain = (await JobModel.aggregate(pipeline).explain('executionStats')) as Record<string, unknown>;
+    const explainJson = JSON.stringify(explain);
+    expect(explainJson).toContain('IXSCAN');
+    expect(explainJson).not.toContain('"stage":"COLLSCAN"');
+  });
+
+  it('chặn max_applications < hiring_quota (400) và origin CORS không hợp lệ (403)', async () => {
+    await request(app)
+      .post('/api/jobs')
+      .set(auth(hr))
+      .send({
+        title: 'Invalid Quota Job',
+        description: 'Kiểm tra ràng buộc max_applications >= hiring_quota',
+        skills: ['Node.js'],
+        salary_range: { min: 15_000_000, max: 25_000_000, currency: 'VND' },
+        location: { city: 'Hà Nội' },
+        work_mode: 'HYBRID',
+        hiring_quota: 5,
+        max_applications: 3,
+        deadline: '2029-12-31T16:59:59.000Z',
+        status: 'OPEN',
+      })
+      .expect(400);
+
+    const validJob = await tracker.createJob(hr, { hiring_quota: 2, max_applications: 5 });
+    await patch(validJob._id, { hiring_quota: 6, max_applications: 5 }).expect(400);
+
+    const corsRes = await request(app)
+      .get('/api/health')
+      .set('Origin', 'https://evil-untrusted-origin.example')
+      .expect(403);
+    expect(corsRes.body.code).toBe('CORS_FORBIDDEN');
+  });
+
+  it('GET /api/health và endpoint analytics trả 503 khi reportConnection không khả dụng', async () => {
+    try {
+      await getReportConnection().close();
+      expect(() => getReportConnection()).toThrow();
+
+      const healthRes = await request(app).get('/api/health').expect(503);
+      expect(healthRes.body.status).toBe('degraded');
+      expect(healthRes.body.reportDatabase).toBe('disconnected');
+
+      const analyticsRes = await request(app).get('/api/analytics/hot-skills').expect(503);
+      expect(analyticsRes.body.code).toBe('REPORT_DB_UNAVAILABLE');
+    } finally {
+      await connectDatabase();
     }
   });
 });

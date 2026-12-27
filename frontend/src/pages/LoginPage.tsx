@@ -16,7 +16,7 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [needsVerification, setNeedsVerification] = useState(false);
-  const { resend, resending, verification } = useResendVerification();
+  const { resend, resending, verification, reset } = useResendVerification();
 
   const from = (location.state as { from?: string } | null)?.from;
 
@@ -71,6 +71,7 @@ export const LoginPage: React.FC = () => {
               onChange={(e) => {
                 setEmail(e.target.value);
                 setNeedsVerification(false);
+                reset();
               }}
               placeholder="name@example.com"
               className="input-base"

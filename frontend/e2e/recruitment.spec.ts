@@ -55,7 +55,12 @@ async function mockApi(
       return route.fulfill({ status: 403, json: { code: 'EMAIL_NOT_VERIFIED', message: 'Cần xác nhận' } });
     }
     if (!routes[key]) return route.fulfill({ status: 404, json: { message: key } });
-    const data = await routes[key](req);
+    const result = await routes[key](req);
+    if (result && typeof result === 'object' && '__raw' in (result as Record<string, unknown>)) {
+      const raw = result as { __raw: true; status: number; body: unknown };
+      return route.fulfill({ status: raw.status, json: raw.body });
+    }
+    const data = result;
     const total = Array.isArray(data) ? data.length : 1;
     return route.fulfill({
       json: { success: true, data, pagination: { page: 1, limit: 10, total, total_pages: 1 } },
@@ -292,4 +297,73 @@ test('Thống kê tách số hồ sơ đã phỏng vấn khỏi số lịch đan
   const row = page.getByRole('row').filter({ hasText: job.title });
   await expect(row.getByRole('cell').nth(2)).toHaveText('2');
   await expect(row.getByRole('cell').nth(3)).toHaveText('4');
+});
+
+test('Lỗi 503 ở /auth/me không làm mất phiên đăng nhập', async ({ page }) => {
+  await mockApi(page, 'CANDIDATE', {
+    'GET /auth/me': () => ({
+      __raw: true,
+      status: 503,
+      body: { success: false, code: 'SERVICE_UNAVAILABLE', message: 'Máy chủ tạm quá tải' },
+    }),
+  });
+  await page.goto('/candidate/resumes');
+  await expect(page.getByText('Hồ sơ backend')).toBeVisible();
+  const token = await page.evaluate(() => localStorage.getItem('jobutt_access_token'));
+  expect(token).toBe('test-session');
+});
+
+test('Lỗi 403 ACCOUNT_LOCKED tự thu hồi phiên và chuyển về trang đăng nhập', async ({ page }) => {
+  await mockApi(page, 'CANDIDATE', {
+    'GET /auth/me': () => ({
+      __raw: true,
+      status: 403,
+      body: { success: false, code: 'ACCOUNT_LOCKED', message: 'Tài khoản đã bị khóa' },
+    }),
+  });
+  await page.goto('/candidate/resumes');
+  await expect(page).toHaveURL(/\/login/);
+  const token = await page.evaluate(() => localStorage.getItem('jobutt_access_token'));
+  expect(token).toBeNull();
+});
+
+test('Xóa mục cuối cùng ở trang 2 trên Việc làm đã lưu tự lùi về trang 1', async ({ page }) => {
+  let removed = false;
+  await mockApi(page, 'CANDIDATE', {
+    'GET /saved-jobs': (req) => {
+      const p = Number(new URL(req.url()).searchParams.get('page') || '1');
+      if (p === 1) {
+        return {
+          __raw: true,
+          status: 200,
+          body: {
+            success: true,
+            data: [{ _id: 's1', job_id: { ...job, _id: 'job1', title: 'Việc trang 1' }, saved_at: '2026-01-01T00:00:00Z' }],
+            pagination: { page: 1, limit: 1, total: removed ? 1 : 2, total_pages: removed ? 1 : 2 },
+          },
+        };
+      }
+      return {
+        __raw: true,
+        status: 200,
+        body: {
+          success: true,
+          data: removed
+            ? []
+            : [{ _id: 's2', job_id: { ...job, _id: 'job2', title: 'Việc trang 2' }, saved_at: '2026-01-02T00:00:00Z' }],
+          pagination: { page: 2, limit: 1, total: removed ? 1 : 2, total_pages: removed ? 1 : 2 },
+        },
+      };
+    },
+    'DELETE /saved-jobs/job2': () => {
+      removed = true;
+      return { removed: true };
+    },
+  });
+  await page.goto('/candidate/saved-jobs');
+  await expect(page.getByText('Việc trang 1')).toBeVisible();
+  await page.getByRole('button', { name: 'Sau' }).click();
+  await expect(page.getByText('Việc trang 2')).toBeVisible();
+  await page.getByRole('button', { name: 'Bỏ lưu' }).click();
+  await expect(page.getByText('Việc trang 1')).toBeVisible();
 });

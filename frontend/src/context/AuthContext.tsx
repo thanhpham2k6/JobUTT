@@ -1,6 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   axiosClient,
+  NormalizedApiError,
+  setAuthInvalidHandler,
   TOKEN_STORAGE_KEY,
   USER_STORAGE_KEY,
 } from '../api/axiosClient';
@@ -38,12 +40,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   });
   const [loading, setLoading] = useState<boolean>(Boolean(token));
+  const initializedRef = useRef(false);
 
   const persistAuth = useCallback((nextToken: string, nextUser: SafeUser) => {
     localStorage.setItem(TOKEN_STORAGE_KEY, nextToken);
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
     setToken(nextToken);
     setUser(nextUser);
+    setLoading(false);
   }, []);
 
   const logout = useCallback(() => {
@@ -66,8 +70,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(freshUser));
       setUser(freshUser);
       return freshUser;
-    } catch {
-      if (localStorage.getItem(TOKEN_STORAGE_KEY) === savedToken) logout();
+    } catch (err) {
+      const shouldLogout =
+        err instanceof NormalizedApiError &&
+        (err.status === 401 ||
+          (err.status === 403 &&
+            (err.code === 'ACCOUNT_LOCKED' || err.code === 'EMAIL_NOT_VERIFIED')));
+      if (shouldLogout && localStorage.getItem(TOKEN_STORAGE_KEY) === savedToken) {
+        logout();
+      }
       return null;
     } finally {
       setLoading(false);
@@ -75,6 +86,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [logout]);
 
   useEffect(() => {
+    setAuthInvalidHandler(() => {
+      logout();
+    });
+    return () => setAuthInvalidHandler(null);
+  }, [logout]);
+
+  useEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
     if (token) {
       void refreshUser();
     } else {

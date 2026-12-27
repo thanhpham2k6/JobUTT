@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 const GENERATED_LOGOS = [
   '/logos/company-01.jpg',
@@ -52,6 +52,10 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
   className = '',
 }) => {
   const [customFailed, setCustomFailed] = useState(false);
+
+  useEffect(() => {
+    setCustomFailed(false);
+  }, [logoUrl]);
 
   const fallbackLogo = pickGeneratedLogo(`${companyId || ''}|${name}`);
   const useCustom = Boolean(logoUrl && !isPlaceholderUrl(logoUrl) && !customFailed);

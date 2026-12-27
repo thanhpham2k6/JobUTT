@@ -70,6 +70,7 @@ export const HrJobsPage: React.FC = () => {
   const editingId = editingJob?._id;
   const [form, setForm] = useState<JobFormState>(EMPTY_JOB_FORM);
   const [saving, setSaving] = useState(false);
+  const [busyIds, setBusyIds] = useState<Record<string, boolean>>({});
   const reopening = editingJob?.status !== 'OPEN' && form.status === 'OPEN';
   const minimumQuota = Math.max(1, (editingJob?.hired_count ?? 0) + Number(form.status === 'OPEN'));
   const minimumApplications = Math.max(
@@ -90,6 +91,10 @@ export const HrJobsPage: React.FC = () => {
         page,
         limit: 10,
       });
+      if (page > 1 && res.items.length === 0) {
+        setPage(Math.max(1, res.pagination.total_pages));
+        return;
+      }
       setJobs(res.items);
       setPagination(res.pagination);
     } catch (err) {
@@ -174,7 +179,9 @@ export const HrJobsPage: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
+    if (busyIds[id]) return;
     if (!window.confirm('Ẩn tin tuyển dụng này? Các đơn đã nhận vẫn được lưu.')) return;
+    setBusyIds((prev) => ({ ...prev, [id]: true }));
     try {
       await deleteJobApi(id);
       showSuccess('Đã ẩn tin tuyển dụng');
@@ -182,6 +189,8 @@ export const HrJobsPage: React.FC = () => {
       await loadJobs();
     } catch (err) {
       showError(err);
+    } finally {
+      setBusyIds((prev) => ({ ...prev, [id]: false }));
     }
   };
 
@@ -548,6 +557,7 @@ export const HrJobsPage: React.FC = () => {
                         </button>
                         <button
                           type="button"
+                          disabled={Boolean(busyIds[job._id])}
                           title={`Ẩn tin: ${job.title}`}
                           aria-label={`Ẩn tin tuyển dụng ${job.title}`}
                           onClick={() => handleDelete(job._id)}

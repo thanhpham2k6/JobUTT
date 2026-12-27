@@ -3,7 +3,7 @@ import { listApplicationsApi } from '../api/services';
 import { useToast } from '../context/ToastContext';
 import type { ApplicationItem, ApplicationStatus, PaginationMeta } from '../types/api';
 
-export function useApplicationList() {
+export function useApplicationList(enabled = true) {
   const { showError } = useToast();
   const [items, setItems] = useState<ApplicationItem[]>([]);
   const [statusFilter, setStatusFilter] = useState<ApplicationStatus | ''>('');
@@ -12,9 +12,14 @@ export function useApplicationList() {
   const [pagination, setPagination] = useState<PaginationMeta>({
     page: 1, limit: 10, total: 0, total_pages: 1,
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
 
   useEffect(() => {
+    if (!enabled) {
+      setItems([]);
+      setLoading(false);
+      return;
+    }
     const controller = new AbortController();
     const { signal } = controller;
     setLoading(true);
@@ -37,7 +42,7 @@ export function useApplicationList() {
         if (!signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [statusFilter, page, revision, showError]);
+  }, [enabled, statusFilter, page, revision, showError]);
 
   return {
     items, statusFilter, setStatusFilter, setPage, pagination, loading,

@@ -117,23 +117,27 @@ Chi tiết phân công theo tuần: xem [`docs/PHAN_CONG.md`](docs/PHAN_CONG.md)
 ```text
 JobUTT/
 ├── .github/
+│   ├── workflows/checks.yml       # CI tự động: build, typecheck (src + tests + e2e), Playwright & fullstack cô lập
 │   └── pull_request_template.md   # Mẫu Pull Request
 ├── backend/                       # API Node.js + Express + TypeScript + Zod + Mongoose (28 paths / 39 ops)
 │   ├── docs/openapi.yaml          # Đặc tả OpenAPI 3.0.3 cho Swagger UI (/api/docs)
-│   ├── migrations/                # migrate-mongo v1 (7 bảng + $jsonSchema + 6 UQ/PUQ), v2 (2 Views), v3 (12 Index), v4 (toàn vẹn), v5 (báo cáo)
+│   ├── migrations/                # migrate-mongo v1–v5 (7 bảng + $jsonSchema + 23 custom indexes + 4 read-only views)
 │   ├── src/
 │   │   ├── config/                # env.ts (Zod), db.ts (jobutt_app_rw + reportConnection jobutt_report_ro)
-│   │   ├── middlewares/           # JWT/RBAC 2 lớp, Zod validation, Global Error Handler
+│   │   ├── middlewares/           # JWT/RBAC 2 lớp, rate-limit, Zod validation, Global Error Handler
 │   │   ├── models/                # 7 Mongoose Model TypeScript + Hooks chuẩn hóa & đồng bộ company_snapshot
 │   │   ├── modules/               # 9 module API (auth + email verify, users, companies, jobs, resumes, saved-jobs, applications, interviews, analytics)
-│   │   ├── scripts/               # seed-admin.ts, seed-scale.ts, verify-db-integrity.ts, benchmark-explain.ts, stress-test.ts
-│   │   └── utils/                 # app-error.ts, mailer.ts (Nodemailer), normalize.ts, pagination.ts, transaction.ts (ACID rs0)
-│   ├── tests/                     # Bộ kiểm thử tích hợp Jest + Supertest (7 suites / 34 test cases)
+│   │   ├── scripts/               # run-isolated.cjs, seed-admin.ts, seed-scale.ts, verify-db-integrity.ts, benchmark-explain.ts, stress-test.ts
+│   │   └── utils/                 # app-error.ts, database-target.ts, mailer.ts, normalize.ts, pagination.ts, slot.ts, transaction.ts, workflow.ts
+│   ├── tests/                     # Bộ kiểm thử tích hợp Jest + Supertest (7 suites / 41 test cases)
 │   ├── .env.example               # Mẫu biến môi trường (MONGO_*_URI, JWT_SECRET, SMTP_*, FRONTEND_URL)
+│   ├── .vercelignore              # Chặn .env, tests, coverage khi deploy trực tiếp từ backend/
 │   ├── jest.config.ts             # Cấu hình Jest + ts-jest & coverage (node, timeout 30s)
 │   ├── migrate-mongo-config.js    # Cấu hình migrate-mongo (dùng MONGO_ADMIN_URI)
 │   ├── package.json
 │   ├── tsconfig.json
+│   ├── tsconfig.tests.json        # Kiểm tra kiểu TypeScript cho src/** và tests/**
+│   ├── vercel.json                # Cấu hình Express serverless cho Vercel
 │   └── README.md                  # Hướng dẫn cài đặt, migrate v1–v5, seed, benchmark, Jest và stress test
 ├── docker/
 │   ├── docker-compose.yml         # MongoDB 7.0 Replica Set rs0 + healthcheck tự rs.initiate()
@@ -142,36 +146,45 @@ JobUTT/
 ├── docs/
 │   ├── benchmarks/
 │   │   ├── week7-explain-results.json       # Kết quả benchmark .explain("executionStats") Trước/Sau (191K docs)
-│   │   └── week8-jest-summary.txt           # Tóm tắt kết quả & bảng Coverage bộ test Jest + Supertest (4/4 PASS)
+│   │   ├── week8-jest-summary.txt           # Tóm tắt kết quả & bảng Coverage bộ test Jest Tuần 8
+│   │   └── regression-*                     # Kết quả kiểm thử hồi quy sau nâng cấp v4–v5
 │   ├── diagrams/
 │   │   ├── svg/                             # 5 sơ đồ vector SVG (Use Case, ERD, 2 Sequence, Architecture)
 │   │   ├── JobUTT_Bo_So_Do_Thiet_Ke_A4.pdf  # Bộ 5 sơ đồ thiết kế chuẩn in A4 (7 trang)
 │   │   ├── use-case.md                      # Sơ đồ Use Case 6 bước + bảng quyền hạn
 │   │   └── schema-7-collections.md          # Sơ đồ Document Schema 7 Collection
 │   ├── postman/
-│   │   └── JobUTT.postman_collection.json   # Postman Collection v2.1 (9 folders, 47 requests)
+│   │   └── JobUTT.postman_collection.json   # Postman Collection v2.1 (9 folders, 49 requests)
 │   ├── reports/
 │   │   ├── JobUTT_BaoCao_TienDo_Tuan1_4_Nhom1.docx   # Báo cáo sơ kết tiến độ Tuần 1–4
 │   │   ├── JobUTT_BienBan_SaoLuu_PhucHoi_Tuan9.md    # Biên bản diễn tập sao lưu nóng & khôi phục thảm họa Tuần 9
+│   │   ├── JobUTT_KiemThu_Va_NangCap.md              # Báo cáo kiểm thử, nâng cấp v4–v5 và thay đổi nghiệp vụ
 │   │   ├── JobUTT_BaoCao_TongKet_Nhom1.docx          # Báo cáo tổng kết cuối kỳ (5 Chương + 3 Phụ lục, 18 bảng, 16 hình)
 │   │   ├── JobUTT_BaoCao_TongKet_Nhom1.pdf           # Bản PDF xuất từ Báo cáo tổng kết cuối kỳ (đã cập nhật Mục lục)
 │   │   ├── JobUTT_Slide_BaoVe_Nhom1.pptx             # Bộ 17 Slide bảo vệ đồ án (tông Cam – Tím than UTT, 16:9)
 │   │   └── JobUTT_KichBan_Demo_BaoVe.md              # Kịch bản Demo trực tiếp 10–12 phút & 10 câu hỏi phản biện
 │   ├── screenshots/               # 12 ảnh chụp & biểu đồ nghiệm thu (Tuần 3–10) cho Phụ lục A–C
+│   ├── BAN_GIAO_ANTIGRAVITY.md    # Tài liệu bàn giao kiểm thử & vận hành độc lập
 │   ├── DEPLOY_GUIDE.md            # Hướng dẫn nâng cấp và triển khai (MongoDB Atlas + Render + Vercel)
 │   ├── Nhom1_DeCuongChiTiet_DT3_JobUTT.pdf   # Đề cương chi tiết
 │   ├── PHAN_CONG.md               # Bảng phân công & kế hoạch 10 tuần
 │   └── schemas-sample.json        # JSON mẫu chuẩn 7 Collection (hợp đồng dữ liệu)
 ├── frontend/                      # Giao diện Web React + Vite + Tailwind CSS + Axios (:5173, nhận diện UTT)
+│   ├── e2e/                       # Kịch bản Playwright E2E với API mô phỏng (14 tests)
+│   ├── e2e-isolated/              # Kịch bản Playwright E2E toàn ngăn xếp trên MongoDB tạm cô lập (1 fullstack test)
 │   ├── public/                    # Logo JobUTT, favicon, 7 logo doanh nghiệp & họa tiết SVG Trống đồng / Tàu cao tốc
 │   ├── src/
 │   │   ├── api/                   # axiosClient.ts (JWT + error normalizer), services.ts
-│   │   ├── components/            # Navbar, Footer (Nhóm 1 & GVHD), CompanyLogo, EmailVerificationBanner, PaginationBar, ProtectedRoute
+│   │   ├── components/            # Navbar, Footer, CompanyLogo, EmailVerificationBanner, HrCompanyRequiredNotice, ResumePreview, PaginationBar, ProtectedRoute
 │   │   ├── context/               # AuthContext, ToastContext
+│   │   ├── hooks/                 # useApplicationList, useResendVerification
 │   │   ├── pages/                 # 15 trang: HomeSearch, JobDetail, Login/Register/VerifyEmail, Analytics, Admin, candidate/, hr/
 │   │   ├── types/                 # Hợp đồng kiểu dữ liệu snake_case khớp 100% Backend
-│   │   └── utils/                 # Định dạng tiền VND, ngày tiếng Việt, badge trạng thái
+│   │   └── utils/                 # format.ts (tiền VND, ngày tiếng Việt, badge trạng thái), application.ts
 │   ├── .env.example               # Mẫu biến môi trường (VITE_API_BASE_URL=/api)
+│   ├── playwright.config.ts       # Cấu hình Playwright E2E mô phỏng
+│   ├── playwright.isolated.config.ts # Cấu hình Playwright E2E fullstack cô lập
+│   ├── tsconfig.e2e.json          # Kiểm tra kiểu TypeScript cho src, e2e & e2e-isolated
 │   ├── vercel.json                # Cấu hình SPA rewrite & cache tĩnh cho Vercel
 │   ├── vite.config.ts             # Proxy /api -> http://localhost:5000
 │   └── README.md                  # Hướng dẫn cài đặt, cấu trúc và tài khoản demo
@@ -184,6 +197,7 @@ JobUTT/
 ├── .gitattributes                 # Chuẩn hóa xuống dòng LF
 ├── .gitignore
 ├── .nvmrc                         # Khóa phiên bản Node.js (v22 LTS)
+├── .vercelignore                  # Chặn tài liệu/backups khi deploy Vercel từ gốc repo
 ├── CONTRIBUTING.md                # Quy tắc nhánh, commit, Pull Request
 ├── LICENSE                        # Giấy phép mã nguồn mở MIT
 ├── render.yaml                    # Blueprint triển khai Backend lên Render.com

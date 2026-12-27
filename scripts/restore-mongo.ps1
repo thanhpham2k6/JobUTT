@@ -68,25 +68,20 @@ try {
 
   if ([string]::IsNullOrWhiteSpace($Namespace)) {
     Write-Host "`n[2/3] Dang chay mongorestore --oplogReplay --drop --gzip..." -ForegroundColor Yellow
-    & docker exec $ContainerName mongorestore `
-      "--username=$AdminUser" `
-      "--password=$AdminPassword" `
-      "--authenticationDatabase=admin" `
-      "--oplogReplay" `
-      "--drop" `
-      "--gzip" `
-      "--archive=$ContainerArchive"
+    & docker exec `
+      -e "MONGO_ADMIN_USER=$AdminUser" `
+      -e "MONGO_ADMIN_PASSWORD=$AdminPassword" `
+      -e "CONTAINER_ARCHIVE=$ContainerArchive" `
+      $ContainerName bash -ec 'exec mongorestore --username="$MONGO_ADMIN_USER" --password="$MONGO_ADMIN_PASSWORD" --authenticationDatabase=admin --oplogReplay --drop --gzip --archive="$CONTAINER_ARCHIVE"'
   }
   else {
     Write-Host "`n[2/3] Dang chay mongorestore --drop --nsInclude=$Namespace --gzip..." -ForegroundColor Yellow
-    & docker exec $ContainerName mongorestore `
-      "--username=$AdminUser" `
-      "--password=$AdminPassword" `
-      "--authenticationDatabase=admin" `
-      "--drop" `
-      "--nsInclude=$Namespace" `
-      "--gzip" `
-      "--archive=$ContainerArchive"
+    & docker exec `
+      -e "MONGO_ADMIN_USER=$AdminUser" `
+      -e "MONGO_ADMIN_PASSWORD=$AdminPassword" `
+      -e "CONTAINER_ARCHIVE=$ContainerArchive" `
+      -e "RESTORE_NAMESPACE=$Namespace" `
+      $ContainerName bash -ec 'exec mongorestore --username="$MONGO_ADMIN_USER" --password="$MONGO_ADMIN_PASSWORD" --authenticationDatabase=admin --drop --nsInclude="$RESTORE_NAMESPACE" --gzip --archive="$CONTAINER_ARCHIVE"'
   }
 
   if ($LASTEXITCODE -ne 0) {

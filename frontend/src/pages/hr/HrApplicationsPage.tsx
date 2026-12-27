@@ -5,8 +5,10 @@ import {
   scheduleInterviewApi,
   updateApplicationStatusApi,
 } from '../../api/services';
+import { HrCompanyRequiredNotice } from '../../components/HrCompanyRequiredNotice';
 import { PaginationBar } from '../../components/PaginationBar';
 import { SubmittedResume } from '../../components/ResumePreview';
+import { useAuth } from '../../context/AuthContext';
 import { useApplicationList } from '../../hooks/useApplicationList';
 import { isActiveApplication } from '../../utils/application';
 import { useToast } from '../../context/ToastContext';
@@ -38,10 +40,12 @@ const TIME_SLOTS = [
 ];
 
 export const HrApplicationsPage: React.FC = () => {
+  const { user } = useAuth();
   const { showSuccess, showError } = useToast();
+  const needsCompany = user?.role === 'HR' && !user.company_id;
 
   const { items, statusFilter, setStatusFilter, setPage, pagination, loading, reload } =
-    useApplicationList();
+    useApplicationList(!needsCompany);
 
   // Modal đặt lịch PV (ACID Luồng 2)
   const [schedulingApp, setSchedulingApp] = useState<ApplicationItem | null>(null);
@@ -144,6 +148,10 @@ export const HrApplicationsPage: React.FC = () => {
       setSubmitting(false);
     }
   };
+
+  if (needsCompany) {
+    return <HrCompanyRequiredNotice />;
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
@@ -359,11 +367,17 @@ export const HrApplicationsPage: React.FC = () => {
                     </div>
 
                     <div className="mt-1 text-xs font-semibold text-utt-700">
-                      Vị trí: {job ? job.title : String(app.job_id)}
-                      {job?.status && (
-                        <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                          {JOB_STATUS_BADGE[job.status]?.label ?? job.status}
+                      Vị trí: {job ? job.title : app.job_id ? String(app.job_id) : 'Tin tuyển dụng đã bị xóa'}
+                      {job?.archived_at ? (
+                        <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                          Tin đã ẩn
                         </span>
+                      ) : (
+                        job?.status && (
+                          <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                            {JOB_STATUS_BADGE[job.status]?.label ?? job.status}
+                          </span>
+                        )
                       )}
                     </div>
 

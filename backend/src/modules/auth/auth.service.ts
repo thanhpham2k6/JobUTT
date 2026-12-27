@@ -102,12 +102,24 @@ export async function verifyEmailToken(rawToken: string): Promise<SafeUser> {
   const hashedToken = crypto.createHash('sha256').update(rawToken.trim()).digest('hex');
 
   const userDoc = await UserModel.findOneAndUpdate(
-    { email_verification_token: hashedToken, email_verification_expires: { $gt: new Date() } },
+    {
+      email_verification_token: hashedToken,
+      email_verification_expires: { $gt: new Date() },
+      status: 'ACTIVE',
+    },
     { $set: { email_verified: true, email_verification_token: null, email_verification_expires: null } },
     { new: true }
   );
 
   if (!userDoc) {
+    const locked = await UserModel.exists({
+      email_verification_token: hashedToken,
+      email_verification_expires: { $gt: new Date() },
+      status: { $ne: 'ACTIVE' },
+    });
+    if (locked) {
+      throw new AppError('Tài khoản đã bị khóa bởi quản trị viên', 403, 'ACCOUNT_LOCKED');
+    }
     throw new AppError(
       'Liên kết xác nhận email không hợp lệ hoặc đã hết hạn',
       400,
@@ -122,10 +134,11 @@ export async function resendVerificationEmail(options: {
   userId?: string;
   email?: string;
 }): Promise<{ email: string; email_verification: EmailSendResult }> {
-  const query = options.userId
-    ? { _id: options.userId }
-    : options.email
-      ? { email: options.email.toLowerCase() }
+  const normalizedEmail = options.email?.trim().toLowerCase();
+  const query = normalizedEmail
+    ? { email: normalizedEmail }
+    : options.userId
+      ? { _id: options.userId }
       : null;
 
   if (!query) {
@@ -134,7 +147,18 @@ export async function resendVerificationEmail(options: {
 
   const userDoc = await UserModel.findOne(query);
   if (!userDoc) {
-    throw new AppError('Không tìm thấy tài khoản tương ứng với email này', 404, 'USER_NOT_FOUND');
+    if (normalizedEmail) {
+      // Tránh dò sự tồn tại của email trên luồng công khai
+      return {
+        email: normalizedEmail,
+        email_verification: { sent: true, mode: env.NODE_ENV === 'test' ? 'test' : 'smtp' },
+      };
+    }
+    throw new AppError('Không tìm thấy tài khoản tương ứng', 404, 'USER_NOT_FOUND');
+  }
+
+  if (userDoc.status !== 'ACTIVE') {
+    throw new AppError('Tài khoản đã bị khóa bởi quản trị viên', 403, 'ACCOUNT_LOCKED');
   }
 
   if (userDoc.email_verified !== false) {
@@ -143,11 +167,11 @@ export async function resendVerificationEmail(options: {
 
   const { rawToken, hashedToken, expiresAt } = createVerificationTokenPair();
   const result = await UserModel.updateOne(
-    { _id: userDoc._id, email_verified: false },
+    { _id: userDoc._id, status: 'ACTIVE', email_verified: false },
     { $set: { email_verification_token: hashedToken, email_verification_expires: expiresAt } }
   );
   if (!result.matchedCount) {
-    throw new AppError('Địa chỉ email đã được xác nhận', 400, 'EMAIL_ALREADY_VERIFIED');
+    throw new AppError('Địa chỉ email đã được xác nhận hoặc tài khoản bị khóa', 400, 'EMAIL_ALREADY_VERIFIED');
   }
 
   const email_verification = await sendVerificationEmail({

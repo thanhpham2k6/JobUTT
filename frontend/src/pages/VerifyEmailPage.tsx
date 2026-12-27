@@ -26,8 +26,14 @@ export const VerifyEmailPage: React.FC = () => {
   const [resendEmail, setResendEmail] = useState(user?.email || '');
 
   useEffect(() => {
-    if (!token) return;
+    if (!token) {
+      setStatus('error');
+      setMessage('Thiếu mã xác nhận trong đường dẫn. Vui lòng kiểm tra lại email của bạn.');
+      return;
+    }
     let cancelled = false;
+    setStatus('loading');
+    setMessage('Đang kiểm tra liên kết xác nhận email...');
 
     // StrictMode có thể chạy effect nhiều lần nhưng liên kết chỉ dùng được một lần.
     if (pending.current?.token !== token) {

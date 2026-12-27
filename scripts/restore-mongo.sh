@@ -28,9 +28,30 @@ if [[ ! -f "${ARCHIVE_PATH}" || ! -s "${ARCHIVE_PATH}" ]]; then
   exit 1
 fi
 
+now_ms() {
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import time; print(int(time.time() * 1000))'
+  elif command -v node >/dev/null 2>&1; then
+    node -e 'console.log(Date.now())'
+  else
+    echo "$(( $(date +%s) * 1000 ))"
+  fi
+}
+
+sha256_file() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum < "$1" | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 < "$1" | awk '{print $1}'
+  else
+    echo "ERROR: Khong tim thay sha256sum hoac shasum." >&2
+    return 1
+  fi
+}
+
 if [[ -f "${ARCHIVE_PATH}.sha256" ]]; then
   EXPECTED="$(tr -d '\r\n' < "${ARCHIVE_PATH}.sha256")"
-  ACTUAL="$(sha256sum < "${ARCHIVE_PATH}" | awk '{print $1}')"
+  ACTUAL="$(sha256_file "${ARCHIVE_PATH}")"
   if [[ "${EXPECTED}" != "${ACTUAL}" ]]; then
     echo "SHA-256 khong khop. Dung truoc khi ghi du lieu." >&2
     exit 1
@@ -53,7 +74,7 @@ if [[ "$(docker inspect -f '{{.State.Running}}' "${CONTAINER_NAME}" 2>/dev/null 
   exit 1
 fi
 
-START_NS="$(date +%s%N)"
+START_MS="$(now_ms)"
 cleanup() {
   echo ""
   echo "[3/3] Dang don dep file tam ${CONTAINER_ARCHIVE} trong container..."
@@ -68,29 +89,24 @@ docker cp "${ARCHIVE_PATH}" "${CONTAINER_NAME}:${CONTAINER_ARCHIVE}"
 if [[ -z "${NAMESPACE}" ]]; then
   echo ""
   echo "[2/3] Dang chay mongorestore --oplogReplay --drop --gzip..."
-  docker exec "${CONTAINER_NAME}" mongorestore \
-    "--username=${ADMIN_USER}" \
-    "--password=${ADMIN_PASSWORD}" \
-    "--authenticationDatabase=admin" \
-    "--oplogReplay" \
-    "--drop" \
-    "--gzip" \
-    "--archive=${CONTAINER_ARCHIVE}"
+  docker exec \
+    -e "MONGO_ADMIN_USER=${ADMIN_USER}" \
+    -e "MONGO_ADMIN_PASSWORD=${ADMIN_PASSWORD}" \
+    -e "CONTAINER_ARCHIVE=${CONTAINER_ARCHIVE}" \
+    "${CONTAINER_NAME}" bash -ec 'exec mongorestore --username="$MONGO_ADMIN_USER" --password="$MONGO_ADMIN_PASSWORD" --authenticationDatabase=admin --oplogReplay --drop --gzip --archive="$CONTAINER_ARCHIVE"'
 else
   echo ""
   echo "[2/3] Dang chay mongorestore --drop --nsInclude=${NAMESPACE} --gzip..."
-  docker exec "${CONTAINER_NAME}" mongorestore \
-    "--username=${ADMIN_USER}" \
-    "--password=${ADMIN_PASSWORD}" \
-    "--authenticationDatabase=admin" \
-    "--drop" \
-    "--nsInclude=${NAMESPACE}" \
-    "--gzip" \
-    "--archive=${CONTAINER_ARCHIVE}"
+  docker exec \
+    -e "MONGO_ADMIN_USER=${ADMIN_USER}" \
+    -e "MONGO_ADMIN_PASSWORD=${ADMIN_PASSWORD}" \
+    -e "CONTAINER_ARCHIVE=${CONTAINER_ARCHIVE}" \
+    -e "RESTORE_NAMESPACE=${NAMESPACE}" \
+    "${CONTAINER_NAME}" bash -ec 'exec mongorestore --username="$MONGO_ADMIN_USER" --password="$MONGO_ADMIN_PASSWORD" --authenticationDatabase=admin --drop --nsInclude="$RESTORE_NAMESPACE" --gzip --archive="$CONTAINER_ARCHIVE"'
 fi
 
-END_NS="$(date +%s%N)"
-RTO_SEC="$(awk "BEGIN { printf \"%.2f\", (${END_NS} - ${START_NS}) / 1000000000 }")"
+END_MS="$(now_ms)"
+RTO_SEC="$(awk "BEGIN { printf \"%.2f\", (${END_MS} - ${START_MS}) / 1000 }")"
 
 echo ""
 echo "============================================================"

@@ -36,9 +36,14 @@ export async function verifyEmailApi(token: string) {
 }
 
 export async function resendVerificationApi(email?: string) {
+  const trimmed = email?.trim();
   const res = await axiosClient.post<
     ApiSuccessResponse<{ email: string; email_verification: EmailVerificationInfo }>
-  >('/auth/resend-verification', email ? { email } : {});
+  >(
+    '/auth/resend-verification',
+    trimmed ? { email: trimmed } : {},
+    trimmed ? ({ skipAuth: true } as Record<string, unknown>) : undefined
+  );
   return res.data;
 }
 

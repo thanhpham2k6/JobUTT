@@ -8,7 +8,7 @@ export async function healthCheck(
 ): Promise<void> {
   try {
     const result = await getHealthStatus();
-    const statusCode = result.database === 'connected' ? 200 : 503;
+    const statusCode = result.status === 'ok' ? 200 : 503;
     res.status(statusCode).json(result);
   } catch (err) {
     next(err);

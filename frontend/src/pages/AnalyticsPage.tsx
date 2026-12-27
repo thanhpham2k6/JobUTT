@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BarChart3, TrendingUp } from 'lucide-react';
 import { getHotSkillsApi, getRecruitmentFunnelApi } from '../api/services';
+import { HrCompanyRequiredNotice } from '../components/HrCompanyRequiredNotice';
 import { PaginationBar } from '../components/PaginationBar';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -10,6 +11,7 @@ import { formatSalaryVnd } from '../utils/format';
 export const AnalyticsPage: React.FC = () => {
   const { user } = useAuth();
   const { showError } = useToast();
+  const needsCompany = user?.role === 'HR' && !user.company_id;
 
   const [funnelRows, setFunnelRows] = useState<RecruitmentFunnelRow[]>([]);
   const [funnelPage, setFunnelPage] = useState(1);
@@ -20,10 +22,15 @@ export const AnalyticsPage: React.FC = () => {
     total_pages: 1,
   });
   const [hotSkills, setHotSkills] = useState<HotSkillRow[]>([]);
-  const [loadingFunnel, setLoadingFunnel] = useState(true);
+  const [loadingFunnel, setLoadingFunnel] = useState(!needsCompany);
   const [loadingSkills, setLoadingSkills] = useState(true);
 
   const loadFunnel = useCallback(async () => {
+    if (needsCompany) {
+      setFunnelRows([]);
+      setLoadingFunnel(false);
+      return;
+    }
     setLoadingFunnel(true);
     try {
       const res = await getRecruitmentFunnelApi({ page: funnelPage, limit: 10 });
@@ -34,7 +41,7 @@ export const AnalyticsPage: React.FC = () => {
     } finally {
       setLoadingFunnel(false);
     }
-  }, [funnelPage, showError]);
+  }, [needsCompany, funnelPage, showError]);
 
   const loadHotSkills = useCallback(async () => {
     setLoadingSkills(true);
@@ -114,8 +121,14 @@ export const AnalyticsPage: React.FC = () => {
           </div>
         </div>
 
+        {needsCompany && (
+          <div className="mb-4">
+            <HrCompanyRequiredNotice compact />
+          </div>
+        )}
+
         {/* Visual Funnel Bars */}
-        {!loadingFunnel && funnelRows.length > 0 && (
+        {!needsCompany && !loadingFunnel && funnelRows.length > 0 && (
           <div className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">
               Tổng hợp {funnelRows.length} tin trên trang {funnelPagination.page}

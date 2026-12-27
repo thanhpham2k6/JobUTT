@@ -1,7 +1,7 @@
 # Hạ tầng CSDL — MongoDB 7.0 Replica Set `rs0`
 
 > Đầu ra Tuần 2 · Người phụ trách: Phạm Văn Thanh
-> Replica Set là **bắt buộc** để dùng Multi-document ACID Transaction (Tuần 5).
+> Replica Set là **bắt buộc** để dùng Multi-document ACID Transaction (Tuần 6).
 
 > [!WARNING]
 > Mật khẩu và keyFile trong thư mục này **chỉ dùng cho môi trường học tập / phát triển**. Không dùng lại cho môi trường thật.
@@ -19,7 +19,7 @@
 | --- | --- | --- | --- | --- |
 | `admin` | `AdminPassword123` | `admin` | `root` | Toàn quyền — chỉ để quản trị hạ tầng |
 | `jobutt_app_rw` | `AppPassword123` | `jobutt_db` | `readWrite@jobutt_db` | Backend đọc/ghi mọi collection |
-| `jobutt_report_ro` | `ReportPassword123` | `jobutt_db` | `readJobuttViewsOnly` | Chỉ `find` trên `v_recruitment_funnel`, `v_hot_skills_stats` |
+| `jobutt_report_ro` | `ReportPassword123` | `jobutt_db` | `readJobuttViewsOnly` | Ban đầu (`init-users.js`): `find` trên 2 view `v_recruitment_funnel`, `v_hot_skills_stats`; sau migration v5 được cấp thêm `v_report_jobs`, `v_report_interviews` (tổng 4 view chỉ đọc) |
 
 ## 3. Yêu cầu
 

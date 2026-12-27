@@ -1,6 +1,7 @@
 import { FilterQuery, PipelineStage, Types } from 'mongoose';
 import { assertCompanyOwnership } from '../../middlewares/auth.middleware';
 import { CompanyModel } from '../../models/company.model';
+import { InterviewModel } from '../../models/interview.model';
 import { IJob, IJobDocument, JobModel } from '../../models/job.model';
 import { AuthUser } from '../../types/express';
 import { AppError } from '../../utils/app-error';
@@ -170,6 +171,8 @@ function receivingApplications() {
 
 export interface BuildSearchPipelineOptions {
   useTextIndex?: boolean;
+  /** Danh sách skill đã ánh xạ chữ hoa/thường theo khóa index để giữ IXSCAN. */
+  resolvedSkillGroups?: string[][];
 }
 
 export function buildSearchJobsPipeline(
@@ -193,7 +196,9 @@ export function buildSearchJobsPipeline(
       .map((t) => t.replace(/"/g, '').trim())
       .filter(Boolean);
 
-    if (tokens.length > 0) {
+    if (tokens.length === 0) {
+      matchStage._id = { $in: [] };
+    } else if (tokens.length > 0) {
       if (useTextIndex) {
         const selective = tokens.filter((t) => !VN_COMMON_TITLE_STOPWORDS.has(t));
         const textProbeTokens = selective.length > 0 ? selective : tokens;
@@ -201,12 +206,14 @@ export function buildSearchJobsPipeline(
         matchStage.$text = {
           $search: textProbeTokens.map((t) => `"${t}"`).join(' '),
         };
-        // Xác minh đủ mọi token (kể cả từ chức danh đã bỏ khỏi probe) trên tập ứng viên nhỏ
+        // Xác minh đủ mọi token (kể cả từ chức danh đã bỏ khỏi probe) theo ranh giới từ
         if (tokens.length > textProbeTokens.length) {
           for (const token of tokens) {
             if (!textProbeTokens.includes(token)) {
               extraAnd.push({
-                search_normalized: { $regex: escapeRegex(token) },
+                search_normalized: {
+                  $regex: `(^|[^a-z0-9])${escapeRegex(token)}([^a-z0-9]|$)`,
+                },
               });
             }
           }
@@ -214,7 +221,10 @@ export function buildSearchJobsPipeline(
       } else {
         for (const token of tokens) {
           extraAnd.push({
-            search_normalized: { $regex: escapeRegex(token), $options: 'i' },
+            search_normalized: {
+              $regex: `(^|[^a-z0-9])${escapeRegex(token)}([^a-z0-9]|$)`,
+              $options: 'i',
+            },
           });
         }
       }
@@ -236,7 +246,18 @@ export function buildSearchJobsPipeline(
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    if (skillTokens.length === 1) {
+    if (useTextIndex && options.resolvedSkillGroups && options.resolvedSkillGroups.length > 0) {
+      const groups = options.resolvedSkillGroups;
+      if (groups.some((g) => g.length === 0)) {
+        matchStage._id = { $in: [] };
+      } else if (groups.length === 1) {
+        matchStage.skills = groups[0].length === 1 ? groups[0][0] : { $in: groups[0] };
+      } else {
+        for (const group of groups) {
+          extraAnd.push({ skills: group.length === 1 ? group[0] : { $in: group } });
+        }
+      }
+    } else if (skillTokens.length === 1) {
       matchStage.skills = useTextIndex
         ? skillTokens[0]
         : { $regex: `^${escapeRegex(skillTokens[0])}$`, $options: 'i' };
@@ -331,8 +352,36 @@ export function buildSearchJobsPipeline(
   ];
 }
 
+async function resolveCaseInsensitiveSkills(
+  skillParam: string,
+  status: SearchJobsQuery['status']
+): Promise<string[][]> {
+  const requested = skillParam
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (requested.length === 0) return [];
+  // DISTINCT_SCAN trực tiếp trên khóa đầu idx_jobs_skills_status_created (~30-100 giá trị)
+  const distinctSkills = (await JobModel.distinct('skills', {
+    status,
+    archived_at: null,
+  })) as string[];
+  const byLower = new Map<string, string[]>();
+  for (const s of distinctSkills) {
+    if (typeof s !== 'string') continue;
+    const key = s.toLowerCase();
+    const list = byLower.get(key) ?? [];
+    list.push(s);
+    byLower.set(key, list);
+  }
+  return requested.map((token) => byLower.get(token.toLowerCase()) ?? []);
+}
+
 export async function searchJobs(query: SearchJobsQuery) {
-  const pipeline = buildSearchJobsPipeline(query);
+  const resolvedSkillGroups = query.skill
+    ? await resolveCaseInsensitiveSkills(query.skill, query.status)
+    : undefined;
+  const pipeline = buildSearchJobsPipeline(query, { resolvedSkillGroups });
 
   const [facetDoc] = await JobModel.aggregate<JobSearchFacetResult>(pipeline);
   const total = facetDoc?.total_count?.[0]?.total ?? 0;
@@ -374,6 +423,13 @@ export async function updateJob(
 
     const reopening = job.status !== 'OPEN' && input.status === 'OPEN';
     job.set(input);
+    if (job.max_applications < job.hiring_quota) {
+      throw new AppError(
+        'Số lượng hồ sơ tối đa (max_applications) phải lớn hơn hoặc bằng chỉ tiêu tuyển (hiring_quota)',
+        400,
+        'INVALID_JOB_LIMIT'
+      );
+    }
     if (job.hiring_quota < job.hired_count || job.max_applications < job.applied_count) {
       throw new AppError('Chỉ tiêu không thể thấp hơn số đã tuyển hoặc số hồ sơ đã nhận', 409, 'INVALID_JOB_LIMIT');
     }
@@ -395,11 +451,22 @@ export async function updateJob(
 }
 
 export async function deleteJob(jobId: string, requester: AuthUser) {
-  const job = await JobModel.findOne({ _id: jobId, archived_at: null });
-  if (!job) throw new AppError('Không tìm thấy tin tuyển dụng', 404, 'JOB_NOT_FOUND');
-  assertCompanyOwnership(requester, job.company_snapshot.company_id);
+  return runInTransaction(async (session) => {
+    const job = await JobModel.findOne({ _id: jobId, archived_at: null }).session(session);
+    if (!job) throw new AppError('Không tìm thấy tin tuyển dụng', 404, 'JOB_NOT_FOUND');
+    assertCompanyOwnership(requester, job.company_snapshot.company_id);
 
-  // Giữ liên kết của đơn, phỏng vấn và tin đã lưu.
-  await JobModel.updateOne({ _id: job._id }, { $set: { archived_at: new Date(), status: 'CLOSED' } });
-  return { _id: job._id.toString() };
+    // Giữ liên kết của đơn, phỏng vấn và tin đã lưu; đồng thời giải phóng các ca phỏng vấn đang chờ.
+    await JobModel.updateOne(
+      { _id: job._id },
+      { $set: { archived_at: new Date(), status: 'CLOSED' } },
+      { session }
+    );
+    await InterviewModel.updateMany(
+      { job_id: job._id, status: 'SCHEDULED' },
+      { $set: { status: 'CANCELLED', result: 'PENDING' } },
+      { session }
+    );
+    return { _id: job._id.toString() };
+  });
 }

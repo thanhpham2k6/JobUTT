@@ -18,18 +18,23 @@ const jobLocationSchema = z.object({
   address: z.string().trim().max(300).default(''),
 });
 
-export const createJobBodySchema = z.object({
-  title: z.string().trim().min(3, 'Tiêu đề tin tối thiểu 3 ký tự').max(200),
-  description: z.string().trim().max(5000).default(''),
-  skills: z.array(z.string().trim().min(1)).max(15, 'Tối đa 15 kỹ năng').default([]),
-  salary_range: salaryRangeSchema,
-  location: jobLocationSchema,
-  work_mode: z.enum(JOB_WORK_MODES),
-  hiring_quota: z.number().int().min(1, 'hiring_quota phải >= 1'),
-  max_applications: z.number().int().min(1, 'max_applications phải >= 1'),
-  deadline: z.coerce.date(),
-  status: z.enum(JOB_STATUSES).default('OPEN'),
-});
+export const createJobBodySchema = z
+  .object({
+    title: z.string().trim().min(3, 'Tiêu đề tin tối thiểu 3 ký tự').max(200),
+    description: z.string().trim().max(5000).default(''),
+    skills: z.array(z.string().trim().min(1)).max(15, 'Tối đa 15 kỹ năng').default([]),
+    salary_range: salaryRangeSchema,
+    location: jobLocationSchema,
+    work_mode: z.enum(JOB_WORK_MODES),
+    hiring_quota: z.number().int().min(1, 'hiring_quota phải >= 1'),
+    max_applications: z.number().int().min(1, 'max_applications phải >= 1'),
+    deadline: z.coerce.date(),
+    status: z.enum(JOB_STATUSES).default('OPEN'),
+  })
+  .refine((d) => d.max_applications >= d.hiring_quota, {
+    message: 'Số lượng hồ sơ tối đa (max_applications) phải lớn hơn hoặc bằng chỉ tiêu tuyển (hiring_quota)',
+    path: ['max_applications'],
+  });
 
 export const updateJobBodySchema = z
   .object({

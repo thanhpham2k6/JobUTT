@@ -101,6 +101,7 @@ export interface Job {
   hired_count: number;
   deadline: string;
   status: JobStatus;
+  archived_at?: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -150,7 +151,7 @@ export interface Resume {
 export interface SavedJobItem {
   _id: string;
   candidate_id: string;
-  job_id: Job | string;
+  job_id: Job | string | null;
   created_at: string;
 }
 
@@ -176,6 +177,7 @@ export interface PopulatedJobSummary {
   location: JobLocation;
   salary_range: SalaryRange;
   status?: JobStatus;
+  archived_at?: string | null;
   company_snapshot: CompanySnapshot;
 }
 
