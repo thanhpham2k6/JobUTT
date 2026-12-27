@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# JobUTT — Khôi phục nguyên trạng jobutt_db từ bản sao lưu nóng .archive.gz
+# JobUTT — --drop thay thế các collection trùng tên trong mọi DB có trong archive.
+# Đặt CONFIRM_RESTORE_CONTAINER đúng tên container đích trước khi chạy.
 # Cách chạy:
 #   Mặc định (Point-in-Time): bash scripts/restore-mongo.sh backups/jobutt_backup_<ts>.archive.gz
 #   Lọc riêng namespace     : bash scripts/restore-mongo.sh backups/jobutt_backup_<ts>.archive.gz "jobutt_db.*"
 # ==============================================================================
 set -euo pipefail
 
-if [[ $# -lt 1 ]]; then
+if [[ $# -lt 1 || $# -gt 2 ]]; then
   echo "Usage: bash scripts/restore-mongo.sh <path-to-archive.gz> [namespace]" >&2
   exit 1
 fi
@@ -16,11 +17,26 @@ ARCHIVE_PATH="$1"
 NAMESPACE="${2:-}"
 CONTAINER_NAME="${MONGO_CONTAINER_NAME:-jobutt-mongo-rs0}"
 ADMIN_USER="${MONGO_ADMIN_USER:-admin}"
-ADMIN_PASSWORD="${MONGO_ADMIN_PASSWORD:-AdminPassword123}"
+if [[ "${CONFIRM_RESTORE_CONTAINER:-}" != "${CONTAINER_NAME}" ]]; then
+  echo "Restore --drop thay the du lieu. Can dat CONFIRM_RESTORE_CONTAINER=<ten-container-dich>." >&2
+  exit 1
+fi
+ADMIN_PASSWORD="${MONGO_ADMIN_PASSWORD:?Thieu MONGO_ADMIN_PASSWORD}"
 
-if [[ ! -f "${ARCHIVE_PATH}" ]]; then
+if [[ ! -f "${ARCHIVE_PATH}" || ! -s "${ARCHIVE_PATH}" ]]; then
   echo "ERROR: Khong tim thay file sao luu: ${ARCHIVE_PATH}" >&2
   exit 1
+fi
+
+if [[ -f "${ARCHIVE_PATH}.sha256" ]]; then
+  EXPECTED="$(tr -d '\r\n' < "${ARCHIVE_PATH}.sha256")"
+  ACTUAL="$(sha256sum < "${ARCHIVE_PATH}" | awk '{print $1}')"
+  if [[ "${EXPECTED}" != "${ACTUAL}" ]]; then
+    echo "SHA-256 khong khop. Dung truoc khi ghi du lieu." >&2
+    exit 1
+  fi
+else
+  echo "Ban sao luu cu thieu tep .sha256. Khong the doi chieu checksum." >&2
 fi
 
 TEMP_NAME="restore_$(date +%Y%m%d_%H%M%S).archive.gz"
@@ -78,7 +94,7 @@ RTO_SEC="$(awk "BEGIN { printf \"%.2f\", (${END_NS} - ${START_NS}) / 1000000000 
 
 echo ""
 echo "============================================================"
-echo " KHOI PHUC NGUYEN TRANG jobutt_db THANH CONG"
+echo " MONGORESTORE DA HOAN TAT. CAN DOI CHIEU DU LIEU."
 echo "============================================================"
 echo "Thoi gian phuc hoi (RTO) : ${RTO_SEC} giay"
 echo "Buoc tiep theo           : npm --prefix backend run db:verify"

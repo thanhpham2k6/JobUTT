@@ -1,8 +1,10 @@
 # JobUTT Backend API
 
+> **Bản cập nhật sau tuần 10** · [Hướng dẫn cài đặt và nâng cấp an toàn](../docs/DEPLOY_GUIDE.md) · [Kết quả kiểm thử và thay đổi nghiệp vụ](../docs/reports/JobUTT_KiemThu_Va_NangCap.md)
+
 > Đầu ra Tuần 1–10 · **Node.js + Express + TypeScript + Mongoose + Zod + JWT/RBAC + Nodemailer + Swagger + `migrate-mongo` + Jest/Supertest**
 > Lớp `75DCHT21` · Nhóm 1 · **GVHD: ThS. Trần Đức Thắng** · Trường Đại học Công nghệ Giao thông Vận tải (UTT)
-> Hiện trạng: **27 paths / 38 operations** · **3 Migrations (v1–v3)** · **18 Custom Indexes** (6 Unique/PUQ + 12 Performance) · **2 Read-only Views** (`jobutt_report_ro`) · **3 luồng Multi-document ACID Transaction** · **4 Jest Suites / 14 test cases (100% PASS, 81.64% Stmts / 90.72% Funcs / 83.49% Lines)**
+> 28 đường dẫn, 39 thao tác HTTP, 5 migration, 23 chỉ mục, 4 view.
 
 ## 1. Yêu cầu môi trường
 
@@ -14,7 +16,7 @@
 ```text
 backend/
 ├── docs/
-│   └── openapi.yaml               # Đặc tả OpenAPI 3.0.3 cho Swagger UI (27 paths / 38 operations)
+│   └── openapi.yaml               # Đặc tả OpenAPI 3.0.3 cho Swagger UI (28 paths / 39 operations)
 ├── migrations/                    # 3 bản migration migrate-mongo:
 │                                  #   v1: 7 Collection + $jsonSchema (strict) + 6 Unique/PUQ Index
 │                                  #   v2: 2 Read-only Views (v_recruitment_funnel, v_hot_skills_stats)
@@ -43,7 +45,7 @@ backend/
 │   ├── scripts/
 │   │   ├── seed-admin.ts          # Khởi tạo tài khoản ADMIN mặc định
 │   │   ├── seed-scale.ts          # Seeding quy mô lớn (~191,001 docs, @faker-js/faker Batch Insert) & --clear
-│   │   ├── verify-db-integrity.ts # Kiểm định toàn vẹn 7 bảng, $jsonSchema, 18 Indexes, 2 Views, RBAC & IXSCAN
+│   │   ├── verify-db-integrity.ts # Kiểm định toàn vẹn 7 bảng, $jsonSchema, 23 Indexes, 4 Views, RBAC & IXSCAN
 │   │   ├── benchmark-explain.ts   # Đo .explain("executionStats") Trước/Sau đánh Index -> docs/benchmarks/
 │   │   └── stress-test.ts         # Stress Test đồng thời Promise.all() (3 luồng ACID + $facet trên 40K jobs)
 │   ├── services/                  # Health service
@@ -64,70 +66,17 @@ backend/
 └── tsconfig.json
 ```
 
-## 3. Cài đặt & Cấu hình
+## 3. Cấu hình và kiểm thử
 
-Chạy từ thư mục `backend/`:
+Từ `backend`, chạy `npm ci` rồi `npm run build`. Dùng `npm run test:isolated` với Docker hoặc `npm run test:fullstack` để thêm trình duyệt. Runner tự cấu hình MongoDB tạm. Xem [hướng dẫn](../docs/DEPLOY_GUIDE.md) để chuẩn bị môi trường và dữ liệu, diễn tập phục hồi, chạy migration hoặc cấu hình email.
 
-```bash
-cd backend
-npm install
-cp .env.example .env
-```
+## 4. Kiểm tra CSDL
 
-> [!NOTE]
-> - Ứng dụng Express kết nối chính bằng `MONGO_APP_URI` (tài khoản `jobutt_app_rw` — quyền `readWrite` trên `jobutt_db`, tuyệt đối không dùng `root`).
-> - Module `/api/analytics` dùng kết nối phụ chỉ đọc `MONGO_REPORT_URI` (`reportConnection` với tài khoản `jobutt_report_ro` — custom role `readJobuttViewsOnly`, chỉ được `find` trên 2 Views `v_recruitment_funnel` & `v_hot_skills_stats`, bị chặn mọi thao tác ghi và đọc trực tiếp bảng gốc).
-> - `migrate-mongo` kết nối bằng `MONGO_ADMIN_URI` để có quyền tạo Collection, gắn `$jsonSchema`, tạo Views và đánh Index.
+`npm run db:verify` kiểm tra liên kết và bộ đếm thực, quyền tài khoản báo cáo và chỉ mục. Có thể tạo mốc bằng `-- --write-baseline=<file.json>` và so sánh bằng `-- --baseline=<file.json>`. Dùng `npm run benchmark:explain` để đo trên bản sao. Báo cáo được tạo trong `backups` theo mặc định.
 
-## 4. Chạy Migration, Seeding, Benchmark & Stress Test
+## 5. Khởi chạy
 
-```bash
-# Áp dụng đủ 3 migration: v1 (7 bảng + $jsonSchema + 6 UQ/PUQ), v2 (2 Views), v3 (12 Performance Indexes)
-npm run migrate:up
-
-# Kiểm tra trạng thái migration
-npm run migrate:status
-
-# Rollback migration gần nhất
-npm run migrate:down
-
-# Khởi tạo tài khoản ADMIN mặc định (admin@jobutt.edu.vn / Admin@123456)
-npm run seed:admin
-
-# Seeding dữ liệu quy mô lớn (~191,000 bản ghi bằng Batch Insert, giữ nguyên ADMIN)
-npm run seed:scale
-
-# Dọn sạch dữ liệu seed (giữ nguyên tài khoản ADMIN)
-npm run seed:clear
-
-# Kiểm định toàn vẹn CSDL (191,001 docs, 7 $jsonSchema, 18 Indexes, 2 Views, RBAC & IXSCAN)
-npm run db:verify
-
-# Chạy Benchmark .explain("executionStats") Trước/Sau đánh Index
-npm run benchmark:explain
-
-# Chạy bộ kiểm thử tự động tích hợp (Jest + Supertest, bảo toàn nguyên vẹn 191,001 docs)
-npm test
-
-# Chạy kiểm thử kèm báo cáo độ phủ mã nguồn (Coverage)
-npm run test:coverage
-
-# Chạy Stress Test đồng thời Promise.all() (3 luồng ACID + $facet trên 40K jobs)
-npm run test:stress
-```
-
-## 5. Kiểm tra kiểu, Build & Khởi chạy Server
-
-```bash
-# Kiểm tra TypeScript (0 lỗi)
-npm run typecheck
-
-# Biên dịch sang dist/
-npm run build
-
-# Chạy chế độ phát triển (tsx watch)
-npm run dev
-```
+Chạy `npm run dev` để phát triển, hoặc `npm run build` và `npm start` để chạy bản biên dịch.
 
 ## 6. Tài liệu API (Swagger UI & Postman)
 

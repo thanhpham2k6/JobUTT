@@ -7,8 +7,13 @@ import { ApplicationModel } from '../models/application.model';
 import { InterviewModel } from '../models/interview.model';
 import { JobModel } from '../models/job.model';
 
-const ADMIN_EMAIL = (process.env.SEED_ADMIN_EMAIL || 'admin@jobutt.edu.vn').toLowerCase();
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || 'Admin@123456';
+import bcrypt from 'bcryptjs';
+import { randomBytes } from 'node:crypto';
+import { parseArgs } from 'node:util';
+import { env } from '../config/env';
+import { UserModel } from '../models/user.model';
+import { COLLECTIONS, databaseTarget } from './database-target';
+import { getAdminEmail, seedPassword } from './seed-admin';
 
 interface HttpResult {
   status: number;
@@ -68,19 +73,23 @@ function percentile(sorted: number[], p: number): number {
 }
 
 async function run(): Promise<void> {
+  const { values } = parseArgs({ options: { profile: { type: 'string', default: 'default' } } });
+  if (values.profile !== 'default' && values.profile !== 'proposal') {
+    throw new Error('Chọn --profile=default hoặc --profile=proposal.');
+  }
+  const proposal = values.profile === 'proposal';
+  const candidateCount = proposal ? 100 : 30;
+  const hireQuota = proposal ? 1 : 3;
+  const ADMIN_EMAIL = getAdminEmail();
+  const ADMIN_PASSWORD = seedPassword('SEED_ADMIN_PASSWORD');
+  const target = databaseTarget(env.MONGO_APP_URI, env.MONGO_REPORT_URI);
+  if (env.NODE_ENV === 'production' || !target.local || !target.test || process.env.STRESS_BASE_URL) {
+    throw new Error('Chỉ kiểm thử ứng dụng nội bộ với database cục bộ jobutt_test hoặc jobutt_test_*.');
+  }
   await connectDatabase();
   const db = mongoose.connection.db;
-  if (!db) throw new Error('Database connection is not ready');
-
-  const collections = [
-    'companies',
-    'users',
-    'resumes',
-    'jobs',
-    'applications',
-    'saved_jobs',
-    'interviews',
-  ];
+  if (!db || db.databaseName !== target.database) throw new Error('Database đích không khớp.');
+  const collections = COLLECTIONS;
 
   // Ghi nhận số bản ghi trước stress test để xác nhận dọn dẹp sạch 100%
   const countsBefore: Record<string, number> = {};
@@ -88,20 +97,13 @@ async function run(): Promise<void> {
     countsBefore[name] = await db.collection(name).countDocuments();
   }
 
-  const externalBaseUrl = process.env.STRESS_BASE_URL;
-  let server: http.Server | null = null;
-  let baseUrl: string;
-
-  if (externalBaseUrl) {
-    baseUrl = externalBaseUrl.replace(/\/$/, '');
-  } else {
-    server = http.createServer(app);
-    await new Promise<void>((resolve) => {
-      server!.listen(0, '127.0.0.1', () => resolve());
-    });
-    const addr = server.address() as AddressInfo;
-    baseUrl = `http://127.0.0.1:${addr.port}/api`;
-  }
+  const server = http.createServer(app);
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const addr = server.address() as AddressInfo;
+  const baseUrl = 'http://127.0.0.1:' + addr.port + '/api';
 
   const runTag = `${Date.now()}`;
   const createdUserIds: Types.ObjectId[] = [];
@@ -128,20 +130,22 @@ async function run(): Promise<void> {
     const adminToken = (adminLogin.body.data as { access_token: string }).access_token;
 
     // Tạo 1 HR + 1 Doanh nghiệp VERIFIED riêng cho stress test
-    const hrEmail = `stress_hr_${runTag}@jobutt-stress.vn`;
-    const hrReg = await apiRequest(baseUrl, 'POST', '/auth/register', undefined, {
-      email: hrEmail,
-      password: 'StressPassword@123',
-      full_name: 'HR Stress Test',
-      role: 'HR',
-    });
-    assertCondition(hrReg.status === 201, `Đăng ký HR thất bại: ${JSON.stringify(hrReg.body)}`);
-    const hrUserId = (hrReg.body.data as { user: { _id: string } }).user._id;
-    createdUserIds.push(new Types.ObjectId(hrUserId));
+    // Tài khoản tạm đã xác thực. Không đi qua luồng gửi email đăng ký.
+    const password = randomBytes(24).toString('hex');
+    const passwordHash = await bcrypt.hash(password, 8);
+    const createFixtureUser = async (email: string, full_name: string, role: 'HR' | 'CANDIDATE') => {
+      const user = await UserModel.create({
+        email, full_name, role, password_hash: passwordHash, email_verified: true, status: 'ACTIVE',
+      });
+      createdUserIds.push(user._id as Types.ObjectId);
+      return String(user._id);
+    };
+    const hrEmail = 'stress_hr_' + runTag + '@example.test';
+    await createFixtureUser(hrEmail, 'HR Stress Test', 'HR');
 
     const hrLogin1 = await apiRequest(baseUrl, 'POST', '/auth/login', undefined, {
       email: hrEmail,
-      password: 'StressPassword@123',
+      password,
     });
     assertCondition(hrLogin1.status === 200, 'Đăng nhập HR lần 1 thất bại');
     let hrToken = (hrLogin1.body.data as { access_token: string }).access_token;
@@ -172,29 +176,20 @@ async function run(): Promise<void> {
     // Đăng nhập lại HR để token mang company_id mới nhất
     const hrLogin2 = await apiRequest(baseUrl, 'POST', '/auth/login', undefined, {
       email: hrEmail,
-      password: 'StressPassword@123',
+      password,
     });
     hrToken = (hrLogin2.body.data as { access_token: string }).access_token;
 
-    // Tạo 30 ứng viên + 30 CV mặc định (chạy theo nhóm 10 để nhanh & gọn)
     const candidates: CandidateFixture[] = [];
-    const TOTAL_CANDIDATES = 30;
-    for (let start = 0; start < TOTAL_CANDIDATES; start += 10) {
-      const chunkPromises = Array.from({ length: 10 }, async (_, offset) => {
+    for (let start = 0; start < candidateCount; start += 10) {
+      const chunkPromises = Array.from({ length: Math.min(10, candidateCount - start) }, async (_, offset) => {
         const idx = start + offset + 1;
-        const email = `stress_cand_${runTag}_${idx}@jobutt-stress.vn`;
-        const reg = await apiRequest(baseUrl, 'POST', '/auth/register', undefined, {
-          email,
-          password: 'StressPassword@123',
-          full_name: `Ứng Viên Stress ${idx}`,
-          role: 'CANDIDATE',
-        });
-        assertCondition(reg.status === 201, `Đăng ký ứng viên #${idx} thất bại`);
-        const userId = (reg.body.data as { user: { _id: string } }).user._id;
+        const email = 'stress_cand_' + runTag + '_' + idx + '@example.test';
+        const userId = await createFixtureUser(email, 'Ứng Viên Stress ' + idx, 'CANDIDATE');
 
         const login = await apiRequest(baseUrl, 'POST', '/auth/login', undefined, {
           email,
-          password: 'StressPassword@123',
+          password,
         });
         assertCondition(login.status === 200, `Đăng nhập ứng viên #${idx} thất bại`);
         const token = (login.body.data as { access_token: string }).access_token;
@@ -226,21 +221,20 @@ async function run(): Promise<void> {
         assertCondition(resume.status === 201, `Tạo CV ứng viên #${idx} thất bại`);
         const resumeId = (resume.body.data as { _id: string })._id;
 
+        createdResumeIds.push(new Types.ObjectId(resumeId));
         return { userId, email, token, resumeId };
       });
-
-      const createdChunk = await Promise.all(chunkPromises);
-      for (const c of createdChunk) {
-        candidates.push(c);
-        createdUserIds.push(new Types.ObjectId(c.userId));
-        createdResumeIds.push(new Types.ObjectId(c.resumeId));
+      const results = await Promise.allSettled(chunkPromises);
+      for (const result of results) {
+        if (result.status === 'rejected') throw result.reason;
+        candidates.push(result.value);
       }
     }
 
     const futureDeadline = new Date(Date.now() + 30 * 86_400_000).toISOString();
 
     // =========================================================
-    // STRESS 1: Nộp đơn đồng thời (30 req -> max_applications = 5)
+    // STRESS 1: Nộp đơn đồng thời (max_applications = 5)
     // =========================================================
     const job1Res = await apiRequest(baseUrl, 'POST', '/jobs', hrToken, {
       title: `[STRESS-1] Lập trình viên Backend Stress Test ${runTag}`,
@@ -277,8 +271,8 @@ async function run(): Promise<void> {
     const app1DbCount = await ApplicationModel.countDocuments({ job_id: new Types.ObjectId(job1Id) });
 
     assertCondition(
-      s1Created === 5 && s1Conflict === 25 && s1Other.length === 0,
-      `Stress 1 kỳ vọng 5x201 & 25x409, thực tế: 201=${s1Created}, 409=${s1Conflict}, other=${JSON.stringify(s1Other.map((o) => ({ status: o.status, body: o.body })))}`
+      s1Created === 5 && s1Conflict === candidateCount - 5 && s1Other.length === 0,
+      `Stress 1 kỳ vọng 5x201 & ${candidateCount - 5}x409, thực tế: 201=${s1Created}, 409=${s1Conflict}, other=${JSON.stringify(s1Other.map((o) => ({ status: o.status, body: o.body })))}`
     );
     assertCondition(
       job1Db?.applied_count === 5 && app1DbCount === 5,
@@ -317,7 +311,7 @@ async function run(): Promise<void> {
       job2AppIds.push(appId);
     }
 
-    const sharedInterviewDate = '2027-02-15T00:00:00.000Z';
+    const sharedInterviewDate = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
     const sharedSlot = '09:00-10:00';
     const tS2 = performance.now();
     const s2Results = await Promise.all(
@@ -362,16 +356,16 @@ async function run(): Promise<void> {
     );
 
     // =========================================================
-    // STRESS 3: Chốt HIRED đồng thời (20 req -> hiring_quota = 3)
+    // STRESS 3: Chốt HIRED đồng thời (20 req)
     // =========================================================
     const job3Res = await apiRequest(baseUrl, 'POST', '/jobs', hrToken, {
       title: `[STRESS-3] Kỹ sư Chốt Tuyển Stress Test ${runTag}`,
-      description: 'Tin kiểm thử đồng thời chốt HIRED với hiring_quota = 3',
+      description: 'Tin kiểm thử đồng thời chốt HIRED với hiring_quota = ' + hireQuota,
       skills: ['Node.js', 'Docker'],
       salary_range: { min: 20000000, max: 35000000, currency: 'VND' },
       location: { city: 'Hà Nội', address: '54 Triều Khúc' },
       work_mode: 'ONSITE',
-      hiring_quota: 3,
+      hiring_quota: hireQuota,
       max_applications: 50,
       deadline: futureDeadline,
       status: 'OPEN',
@@ -417,19 +411,19 @@ async function run(): Promise<void> {
     );
 
     assertCondition(
-      s3Ok === 3 && s3Conflict === 17 && s3Other.length === 0,
-      `Stress 3 kỳ vọng 3x200 & 17x409, thực tế: 200=${s3Ok}, 409=${s3Conflict}, other=${JSON.stringify(s3Other.map((o) => ({ status: o.status, body: o.body })))}`
+      s3Ok === hireQuota && s3Conflict === 20 - hireQuota && s3Other.length === 0,
+      `Stress 3 kỳ vọng ${hireQuota}x200 & ${20 - hireQuota}x409, thực tế: 200=${s3Ok}, 409=${s3Conflict}, other=${JSON.stringify(s3Other.map((o) => ({ status: o.status, body: o.body })))}`
     );
     assertCondition(
-      job3Db?.hired_count === 3 &&
+      job3Db?.hired_count === hireQuota &&
         job3Db?.status === 'CLOSED' &&
-        job3HiredApps.length === 3 &&
-        job3RolledBackApps.length === 17,
+        job3HiredApps.length === hireQuota &&
+        job3RolledBackApps.length === 20 - hireQuota,
       `Stress 3 DB lệch: hired_count=${job3Db?.hired_count}, status=${job3Db?.status}, HIRED=${job3HiredApps.length}, rolledBack=${job3RolledBackApps.length}`
     );
 
     // =========================================================
-    // STRESS 4: Tải đọc đồng thời GET /api/jobs/search ($facet trên 40,000 jobs)
+    // STRESS 4: Tải đọc đồng thời GET /api/jobs/search ($facet)
     // =========================================================
     const searchEndpoints = [
       '/jobs/search?q=k%E1%BB%B9+s%C6%B0+devops&city=%C4%90%C3%A0+N%E1%BA%B5ng&work_mode=HYBRID',
@@ -488,7 +482,7 @@ async function run(): Promise<void> {
     console.table([
       {
         Scenario: 'Stress 1: POST /api/applications (max_applications=5)',
-        ParallelReqs: 30,
+        ParallelReqs: candidateCount,
         Success: `${s1Created} x 201`,
         Conflict409: `${s1Conflict} x 409`,
         DBVerify: `applied_count=${job1Db?.applied_count}, apps=${app1DbCount}`,
@@ -505,16 +499,16 @@ async function run(): Promise<void> {
         Status: 'PASS',
       },
       {
-        Scenario: 'Stress 3: PATCH /api/applications/:id/hire (quota=3)',
+        Scenario: 'Stress 3: PATCH /api/applications/:id/hire (quota=' + hireQuota + ')',
         ParallelReqs: 20,
         Success: `${s3Ok} x 200`,
         Conflict409: `${s3Conflict} x 409`,
-        DBVerify: `hired_count=3, job=CLOSED, rolledBack=17`,
+        DBVerify: `hired_count=${hireQuota}, job=CLOSED, rolledBack=${20 - hireQuota}`,
         TotalMs: s3Elapsed,
         Status: 'PASS',
       },
       {
-        Scenario: 'Stress 4: GET /api/jobs/search ($facet on 40K jobs)',
+        Scenario: 'Stress 4: GET /api/jobs/search ($facet, ' + countsBefore.jobs + ' seed jobs)',
         ParallelReqs: 30,
         Success: `${s4Ok} x 200`,
         Conflict409: '0',
@@ -528,7 +522,8 @@ async function run(): Promise<void> {
     );
   } finally {
     // ---------------------------------------------------------
-    // DỌN SẠCH RIÊNG DỮ LIỆU CỦA STRESS TEST (GIỮ NGUYÊN 191K SEED + ADMIN)
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    // Dọn các fixture sau khi mọi request đã hoàn tất.
     // ---------------------------------------------------------
     if (createdJobIds.length > 0) {
       await db.collection('interviews').deleteMany({ job_id: { $in: createdJobIds } });
@@ -561,14 +556,11 @@ async function run(): Promise<void> {
       `[test:stress] Cleanup verified: ${cleanOk ? 'CLEAN (exact pre-test counts preserved)' : 'DIFF DETECTED'} | Total remaining docs: ${totalAfter.toLocaleString()}`
     );
 
-    if (server) {
-      await new Promise<void>((resolve) => server!.close(() => resolve()));
-    }
-    await disconnectDatabase();
+    assertCondition(cleanOk, 'Số lượng tài liệu thay đổi sau khi dọn dữ liệu kiểm thử.');
   }
 }
 
-run().catch((err) => {
+run().finally(disconnectDatabase).catch((err) => {
   console.error('[test:stress] FAILED:', err);
   process.exitCode = 1;
 });

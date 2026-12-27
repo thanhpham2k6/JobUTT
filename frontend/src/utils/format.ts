@@ -25,11 +25,21 @@ export function formatSalaryRange(min: number, max: number, currency = 'VND'): s
   return `${min.toLocaleString('vi-VN')} – ${max.toLocaleString('vi-VN')} ${currency}`;
 }
 
+// Các trường ngày trên biểu mẫu tuyển dụng sử dụng giờ Việt Nam (UTC+7).
+export function vietnamDateInput(value: string | number = Date.now()): string {
+  return new Date(new Date(value).getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+}
+
+export function endOfVietnamDay(day: string): string {
+  return new Date(`${day}T23:59:59.999+07:00`).toISOString();
+}
+
 export function formatDateVi(value?: string | null): string {
   if (!value) return '—';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
   return d.toLocaleDateString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -41,6 +51,7 @@ export function formatDateTimeVi(value?: string | null): string {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
   return d.toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',

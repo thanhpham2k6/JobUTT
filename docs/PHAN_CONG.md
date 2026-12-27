@@ -1,5 +1,8 @@
 # Bảng phân công & Kế hoạch triển khai — JobUTT (Nhóm 1)
 
+> [Hướng dẫn cài đặt và nâng cấp an toàn](DEPLOY_GUIDE.md) · [Kết quả kiểm thử sau tuần 10](reports/JobUTT_KiemThu_Va_NangCap.md)
+> Tài liệu này ghi nhận giai đoạn thực hiện đồ án. Các số liệu và câu lệnh cũ được giữ để đối chiếu. Khi vận hành, dùng hướng dẫn cập nhật ở trên.
+
 > Đồ án Cơ sở dữ liệu — Đề tài 3: **Hệ thống Tuyển dụng và Tìm việc làm trực tuyến**
 > Lớp học phần: **75DCHT21** · **Giảng viên hướng dẫn: ThS. Trần Đức Thắng** · Trường Đại học Công nghệ Giao thông Vận tải (UTT)
 > Cập nhật lần cuối: Tuần 10 (Hoàn thành 10/10 tuần — đã đồng bộ toàn bộ mã nguồn, giao diện UTT & báo cáo)

@@ -12,14 +12,24 @@ import apiRoutes from './routes';
 
 const app = express();
 
-const openApiCandidates = [
-  path.resolve(__dirname, '../docs/openapi.yaml'),
-  path.resolve(process.cwd(), 'docs/openapi.yaml'),
-];
-const openApiPath = openApiCandidates.find((p) => fs.existsSync(p));
-const openApiSpec = openApiPath
-  ? YAML.parse(fs.readFileSync(openApiPath, 'utf8'))
-  : { openapi: '3.0.3', info: { title: 'JobUTT API', version: '1.0.0' }, paths: {} };
+let openApiSpec: Record<string, unknown> = {
+  openapi: '3.0.3',
+  info: { title: 'JobUTT API', version: '1.0.0' },
+  paths: {},
+};
+try {
+  openApiSpec = YAML.parse(
+    fs.readFileSync(path.join(__dirname, '../docs/openapi.yaml'), 'utf8')
+  ) as Record<string, unknown>;
+} catch {
+  try {
+    openApiSpec = YAML.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'docs/openapi.yaml'), 'utf8')
+    ) as Record<string, unknown>;
+  } catch {
+    // Keep minimal fallback spec
+  }
+}
 
 const allowedOrigins = env.CORS_ORIGIN.split(',')
   .map((o) => o.trim())

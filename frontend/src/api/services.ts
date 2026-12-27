@@ -3,6 +3,7 @@ import {
   ApiSuccessResponse,
   ApplicationItem,
   ApplicationStatus,
+  ApplicationStatusChange,
   Company,
   CompanyVerifiedStatus,
   EmailVerificationInfo,
@@ -42,6 +43,7 @@ export async function resendVerificationApi(email?: string) {
 }
 
 export interface SearchJobsParams {
+  disjunctive?: boolean;
   q?: string;
   city?: string;
   work_mode?: JobWorkMode;
@@ -53,12 +55,13 @@ export interface SearchJobsParams {
   limit?: number;
 }
 
-export async function searchJobsApi(params: SearchJobsParams): Promise<{
+export async function searchJobsApi(params: SearchJobsParams, signal?: AbortSignal): Promise<{
   data: JobFacetSearchData;
   pagination: PaginationMeta;
   elapsedMs: number;
 }> {
   const clean: Record<string, string | number> = {};
+  if (params.disjunctive) clean.disjunctive = 'true';
   if (params.q?.trim()) clean.q = params.q.trim();
   if (params.city) clean.city = params.city;
   if (params.work_mode) clean.work_mode = params.work_mode;
@@ -72,6 +75,7 @@ export async function searchJobsApi(params: SearchJobsParams): Promise<{
   const t0 = performance.now();
   const res = await axiosClient.get<ApiSuccessResponse<JobFacetSearchData>>('/jobs/search', {
     params: clean,
+    signal,
   });
   const elapsedMs = Math.round(performance.now() - t0);
   return {
@@ -93,8 +97,8 @@ export async function listJobsApi(params: {
   return { items: res.data.data, pagination: res.data.pagination! };
 }
 
-export async function getJobByIdApi(id: string): Promise<Job> {
-  const res = await axiosClient.get<ApiSuccessResponse<Job>>(`/jobs/${id}`);
+export async function getJobByIdApi(id: string, signal?: AbortSignal): Promise<Job> {
+  const res = await axiosClient.get<ApiSuccessResponse<Job>>(`/jobs/${id}`, { signal });
   return res.data.data;
 }
 
@@ -275,11 +279,32 @@ export async function listApplicationsApi(params: {
   company_id?: string;
   page?: number;
   limit?: number;
-}) {
+}, signal?: AbortSignal) {
   const res = await axiosClient.get<ApiSuccessResponse<ApplicationItem[]>>('/applications', {
     params,
+    signal,
   });
   return { items: res.data.data, pagination: res.data.pagination! };
+}
+
+export async function getApplicationApi(id: string, signal?: AbortSignal) {
+  const res = await axiosClient.get<ApiSuccessResponse<ApplicationItem>>(
+    `/applications/${id}`,
+    { signal }
+  );
+  return res.data.data;
+}
+
+export async function updateApplicationStatusApi(
+  id: string,
+  status: ApplicationStatusChange,
+  note?: string
+) {
+  const res = await axiosClient.patch<ApiSuccessResponse<ApplicationItem>>(
+    `/applications/${id}/status`,
+    { status, note }
+  );
+  return res.data.data;
 }
 
 export async function hireApplicationApi(applicationId: string, note?: string) {

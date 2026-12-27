@@ -1,9 +1,3 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "",
-  "functions": {
-    "src/app.ts": {
-      "includeFiles": "docs/**"
-    }
-  }
+  "$schema": "https://openapi.vercel.sh/vercel.json"
 }

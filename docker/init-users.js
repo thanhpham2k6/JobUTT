@@ -4,7 +4,8 @@
 // dưới quyền root (MONGO_INITDB_ROOT_USERNAME).
 // =========================================================
 
-const DB_NAME = 'jobutt_db';
+const DB_NAME = process.env.JOBUTT_INIT_DB || 'jobutt_db';
+if (!/^jobutt_(db|test|demo)(_[a-z0-9_]+)?$/.test(DB_NAME)) throw new Error('Tên CSDL không hợp lệ');
 const appDb = db.getSiblingDB(DB_NAME);
 
 // ---------- 1. Tài khoản ứng dụng: đọc/ghi toàn bộ jobutt_db ----------
@@ -14,10 +15,10 @@ if (!appDb.getUser('jobutt_app_rw')) {
     pwd: 'AppPassword123',
     roles: [{ role: 'readWrite', db: DB_NAME }],
   });
-  print('[init-users] Created user jobutt_app_rw (readWrite on jobutt_db)');
+  print('[init-users] Created user jobutt_app_rw (readWrite on ' + DB_NAME + ')');
 }
 
-// ---------- 2. Custom role: chỉ được find trên 2 View thống kê ----------
+// ---------- 2. Custom role: chỉ được find trên 2 view chính, migration analytics cấp thêm 2 view phụ ----------
 if (!appDb.getRole('readJobuttViewsOnly')) {
   appDb.createRole({
     role: 'readJobuttViewsOnly',
@@ -36,7 +37,7 @@ if (!appDb.getRole('readJobuttViewsOnly')) {
   print('[init-users] Created role readJobuttViewsOnly (find on 2 views)');
 }
 
-// ---------- 3. Tài khoản báo cáo: chỉ đọc 2 View, không ghi, không đọc bảng gốc ----------
+// ---------- 3. Tài khoản báo cáo: chỉ đọc view, không ghi, không đọc bảng gốc ----------
 if (!appDb.getUser('jobutt_report_ro')) {
   appDb.createUser({
     user: 'jobutt_report_ro',

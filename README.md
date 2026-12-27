@@ -1,5 +1,7 @@
 # JobUTT — Hệ thống Tuyển dụng và Tìm việc làm trực tuyến
 
+> **Bản cập nhật sau tuần 10** · [Hướng dẫn cài đặt và nâng cấp an toàn](docs/DEPLOY_GUIDE.md) · [Kết quả kiểm thử và thay đổi nghiệp vụ](docs/reports/JobUTT_KiemThu_Va_NangCap.md)
+
 > **Đồ án Cơ sở dữ liệu — Đề tài 3** · Nhóm 1 · Lớp `75DCHT21` · Trường Đại học Công nghệ Giao thông Vận tải (UTT)
 >
 > **Giảng viên hướng dẫn:** **ThS. Trần Đức Thắng**
@@ -59,7 +61,7 @@ flowchart LR
 | 2 | **Đăng tin** — Doanh nghiệp đã xác thực đăng tin tuyển dụng | `jobs`, `companies` | Embedding `company_snapshot`, Mongoose Hooks |
 | 3 | **Tìm & lọc** — Ứng viên tìm kiếm không dấu, lọc theo ngành, địa điểm, mức lương… | `jobs`, `saved_jobs` | `$facet`, Compound / Text Index, chuẩn hóa không dấu |
 | 4 | **Ứng tuyển** — Ứng viên nộp CV vào tin tuyển dụng | `applications`, `resumes`, `jobs` | ACID Transaction, **Compound Unique Index** (`uq_applications_candidate_job`) chống nộp trùng |
-| 5 | **Lịch phỏng vấn** — Doanh nghiệp đặt lịch phỏng vấn | `interviews`, `applications` | ACID Transaction (tạo lịch + cập nhật trạng thái đơn), **2 Partial Unique Index** (`status: "SCHEDULED"`) chống trùng ca |
+| 5 | **Lịch phỏng vấn** — Doanh nghiệp đặt lịch phỏng vấn | `interviews`, `applications` | ACID Transaction (tạo lịch + cập nhật trạng thái đơn), **4 Partial Unique Index** (`status: "SCHEDULED"`) chống trùng ca |
 | 6 | **Chốt `HIRED`** — Doanh nghiệp chốt tuyển, cập nhật số lượng tuyển | `applications`, `jobs` | ACID Transaction, Views thống kê |
 
 ## 3. Tech Stack
@@ -116,9 +118,9 @@ Chi tiết phân công theo tuần: xem [`docs/PHAN_CONG.md`](docs/PHAN_CONG.md)
 JobUTT/
 ├── .github/
 │   └── pull_request_template.md   # Mẫu Pull Request
-├── backend/                       # API Node.js + Express + TypeScript + Zod + Mongoose (27 paths / 38 ops)
+├── backend/                       # API Node.js + Express + TypeScript + Zod + Mongoose (28 paths / 39 ops)
 │   ├── docs/openapi.yaml          # Đặc tả OpenAPI 3.0.3 cho Swagger UI (/api/docs)
-│   ├── migrations/                # migrate-mongo v1 (7 bảng + $jsonSchema + 6 UQ/PUQ), v2 (2 Views), v3 (12 Index)
+│   ├── migrations/                # migrate-mongo v1 (7 bảng + $jsonSchema + 6 UQ/PUQ), v2 (2 Views), v3 (12 Index), v4 (toàn vẹn), v5 (báo cáo)
 │   ├── src/
 │   │   ├── config/                # env.ts (Zod), db.ts (jobutt_app_rw + reportConnection jobutt_report_ro)
 │   │   ├── middlewares/           # JWT/RBAC 2 lớp, Zod validation, Global Error Handler
@@ -126,13 +128,13 @@ JobUTT/
 │   │   ├── modules/               # 9 module API (auth + email verify, users, companies, jobs, resumes, saved-jobs, applications, interviews, analytics)
 │   │   ├── scripts/               # seed-admin.ts, seed-scale.ts, verify-db-integrity.ts, benchmark-explain.ts, stress-test.ts
 │   │   └── utils/                 # app-error.ts, mailer.ts (Nodemailer), normalize.ts, pagination.ts, transaction.ts (ACID rs0)
-│   ├── tests/                     # Bộ kiểm thử tích hợp Jest + Supertest (4 suites / 14 test cases)
+│   ├── tests/                     # Bộ kiểm thử tích hợp Jest + Supertest (7 suites / 34 test cases)
 │   ├── .env.example               # Mẫu biến môi trường (MONGO_*_URI, JWT_SECRET, SMTP_*, FRONTEND_URL)
 │   ├── jest.config.ts             # Cấu hình Jest + ts-jest & coverage (node, timeout 30s)
 │   ├── migrate-mongo-config.js    # Cấu hình migrate-mongo (dùng MONGO_ADMIN_URI)
 │   ├── package.json
 │   ├── tsconfig.json
-│   └── README.md                  # Hướng dẫn cài đặt, migrate v1–v3, seed, benchmark, Jest và stress test
+│   └── README.md                  # Hướng dẫn cài đặt, migrate v1–v5, seed, benchmark, Jest và stress test
 ├── docker/
 │   ├── docker-compose.yml         # MongoDB 7.0 Replica Set rs0 + healthcheck tự rs.initiate()
 │   ├── init-users.js              # 2 tài khoản kỹ thuật: jobutt_app_rw, jobutt_report_ro
@@ -147,7 +149,7 @@ JobUTT/
 │   │   ├── use-case.md                      # Sơ đồ Use Case 6 bước + bảng quyền hạn
 │   │   └── schema-7-collections.md          # Sơ đồ Document Schema 7 Collection
 │   ├── postman/
-│   │   └── JobUTT.postman_collection.json   # Postman Collection v2.1 (9 folders, 43 requests)
+│   │   └── JobUTT.postman_collection.json   # Postman Collection v2.1 (9 folders, 47 requests)
 │   ├── reports/
 │   │   ├── JobUTT_BaoCao_TienDo_Tuan1_4_Nhom1.docx   # Báo cáo sơ kết tiến độ Tuần 1–4
 │   │   ├── JobUTT_BienBan_SaoLuu_PhucHoi_Tuan9.md    # Biên bản diễn tập sao lưu nóng & khôi phục thảm họa Tuần 9
@@ -156,7 +158,7 @@ JobUTT/
 │   │   ├── JobUTT_Slide_BaoVe_Nhom1.pptx             # Bộ 17 Slide bảo vệ đồ án (tông Cam – Tím than UTT, 16:9)
 │   │   └── JobUTT_KichBan_Demo_BaoVe.md              # Kịch bản Demo trực tiếp 10–12 phút & 10 câu hỏi phản biện
 │   ├── screenshots/               # 12 ảnh chụp & biểu đồ nghiệm thu (Tuần 3–10) cho Phụ lục A–C
-│   ├── DEPLOY_GUIDE.md            # Hướng dẫn triển khai Cloud miễn phí (MongoDB Atlas + Render + Vercel)
+│   ├── DEPLOY_GUIDE.md            # Hướng dẫn nâng cấp và triển khai (MongoDB Atlas + Render + Vercel)
 │   ├── Nhom1_DeCuongChiTiet_DT3_JobUTT.pdf   # Đề cương chi tiết
 │   ├── PHAN_CONG.md               # Bảng phân công & kế hoạch 10 tuần
 │   └── schemas-sample.json        # JSON mẫu chuẩn 7 Collection (hợp đồng dữ liệu)
@@ -188,18 +190,12 @@ JobUTT/
 └── README.md
 ```
 
-### Chạy Fullstack cục bộ (`:5000` + `:5173`)
+### Chạy và kiểm thử cục bộ
 
-1. **Khởi động MongoDB 7.0 Replica Set `rs0`:** `docker compose -f docker/docker-compose.yml up -d`
-2. **Chạy Backend (`http://localhost:5000`):** `cd backend && npm install && npm run migrate:up && npm run dev`
-3. **Chạy Frontend (`http://localhost:5173`):** `cd frontend && npm install && npm run dev`
-   - Web App: `http://localhost:5173` · Swagger UI: `http://localhost:5000/api/docs` · Health: `http://localhost:5000/api/health`
+Xem [hướng dẫn](docs/DEPLOY_GUIDE.md) trước khi nâng cấp DB hiện có. Sau khi cài thư viện hai thư mục, chạy `npm --prefix backend run test:isolated` trên Docker hoặc `npm --prefix backend run test:fullstack` với trình duyệt. Cả hai tạo DB tạm riêng.
 
-### Sao lưu nóng, Khôi phục & Kiểm định toàn vẹn CSDL (Tuần 9)
-
-- **Sao lưu nóng (`mongodump --oplog`):** `powershell -ExecutionPolicy Bypass -File scripts/backup-mongo.ps1` *(hoặc `bash scripts/backup-mongo.sh`)* → tạo file nén tại `backups/jobutt_backup_<timestamp>.archive.gz` (thư mục `backups/` đã được `.gitignore` bỏ qua).
-- **Khôi phục nguyên trạng (`mongorestore --oplogReplay --drop`):** `powershell -ExecutionPolicy Bypass -File scripts/restore-mongo.ps1 -ArchivePath backups/<ten-file>.archive.gz` *(hoặc `bash scripts/restore-mongo.sh backups/<ten-file>.archive.gz`)*.
-- **Kiểm định toàn vẹn 7 bảng / `$jsonSchema` / 18 Index / 2 Views / RBAC / `IXSCAN`:** `npm --prefix backend run db:verify`
+- Web `http://localhost:5173` · Swagger `http://localhost:5000/api/docs` · Health `http://localhost:5000/api/health`.
+- Phiên bản hiện tại dùng 5 migration, 7 collection, 23 chỉ mục tự tạo và 4 view. Các mốc dưới đây là số liệu từng tuần.
 
 ## 7. Lộ trình 10 tuần
 

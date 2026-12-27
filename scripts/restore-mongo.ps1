@@ -1,15 +1,14 @@
 ﻿<#
 .SYNOPSIS
-  Khôi phục nguyên trạng cơ sở dữ liệu jobutt_db từ bản sao lưu nóng .archive.gz.
+  Khôi phục bản sao lưu nóng .archive.gz trong container được xác nhận.
 .DESCRIPTION
   Copy file archive vào /tmp của container jobutt-mongo-rs0 và chạy mongorestore:
-  - Mặc định (Point-in-Time Hot Restore): dùng --oplogReplay --drop --gzip --archive=...
-    (MongoDB tự động bỏ qua local.*, config.* và không ghi đè admin.system.users/roles
-    khi không bật --restoreDbUsersAndRoles, nên an toàn tuyệt đối cho Replica Set rs0).
+  - Mặc định phục hồi toàn bộ archive với --oplogReplay --drop.
+    Các collection trùng tên bị thay thế, bao gồm cả các DB khác có trong archive.
   - Tùy chọn -Namespace (vd: "jobutt_db.jobs"): dùng --drop --nsInclude=... (lưu ý
     mongorestore không cho phép kết hợp --oplogReplay chung với --nsInclude).
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File scripts/restore-mongo.ps1 -ArchivePath backups/jobutt_backup_20261215_182852.archive.gz
+  powershell -File scripts/restore-mongo.ps1 -ArchivePath backups/jobutt_backup_20261215_182852.archive.gz -ConfirmContainer jobutt-mongo-rs0
 #>
 param(
   [Parameter(Mandatory = $true, Position = 0)]
@@ -17,16 +16,31 @@ param(
   [string]$Namespace = "",
   [string]$ContainerName = "jobutt-mongo-rs0",
   [string]$AdminUser = $(if ($env:MONGO_ADMIN_USER) { $env:MONGO_ADMIN_USER } else { "admin" }),
-  [string]$AdminPassword = $(if ($env:MONGO_ADMIN_PASSWORD) { $env:MONGO_ADMIN_PASSWORD } else { "AdminPassword123" })
+  [string]$AdminPassword = $env:MONGO_ADMIN_PASSWORD,
+  [string]$ConfirmContainer = ""
 )
 
-if (-not (Test-Path -LiteralPath $ArchivePath)) {
+$ErrorActionPreference = "Stop"
+if ([string]::IsNullOrWhiteSpace($ContainerName) -or $ConfirmContainer -cne $ContainerName) {
+  throw "Restore --drop thay the du lieu. Chi tiep tuc voi -ConfirmContainer <ten-container-dich>."
+}
+if ([string]::IsNullOrWhiteSpace($AdminPassword)) { throw "Thieu MONGO_ADMIN_PASSWORD." }
+if (-not (Test-Path -LiteralPath $ArchivePath -PathType Leaf)) {
   Write-Error "Khong tim thay file sao luu: $ArchivePath"
   exit 1
 }
 
 $ResolvedArchive = (Resolve-Path -LiteralPath $ArchivePath).Path
 $FileInfo = Get-Item -LiteralPath $ResolvedArchive
+if ($FileInfo.Length -eq 0) { throw "File sao luu rong." }
+if (Test-Path -LiteralPath "$ResolvedArchive.sha256" -PathType Leaf) {
+  $Expected = (Get-Content -LiteralPath "$ResolvedArchive.sha256" -Raw).Trim()
+  if ((Get-FileHash -LiteralPath $ResolvedArchive -Algorithm SHA256).Hash -ne $Expected) {
+    throw "SHA-256 khong khop. Dung truoc khi ghi du lieu."
+  }
+} else {
+  Write-Warning "Ban sao luu cu thieu tep .sha256. Khong the doi chieu checksum."
+}
 $SizeMB = [Math]::Round($FileInfo.Length / 1MB, 2)
 $TempName = "restore_$(Get-Date -Format 'yyyyMMdd_HHmmss').archive.gz"
 $ContainerArchive = "/tmp/$TempName"
@@ -88,7 +102,7 @@ $Stopwatch.Stop()
 $RtoSec = [Math]::Round($Stopwatch.Elapsed.TotalSeconds, 2)
 
 Write-Host "`n============================================================" -ForegroundColor Green
-Write-Host " KHOI PHUC NGUYEN TRANG jobutt_db THANH CONG" -ForegroundColor Green
+Write-Host " MONGORESTORE DA HOAN TAT. CAN DOI CHIEU DU LIEU." -ForegroundColor Green
 Write-Host "============================================================" -ForegroundColor Green
 Write-Host ("File nguon               : {0}" -f $FileInfo.Name)
 Write-Host ("Che do khoi phuc         : {0}" -f $(if ([string]::IsNullOrWhiteSpace($Namespace)) { "Point-in-Time (--oplogReplay --drop)" } else { "Namespace (--drop --nsInclude=$Namespace)" }))

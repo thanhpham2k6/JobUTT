@@ -1,108 +1,112 @@
-# Sơ đồ Use Case — Quy trình nghiệp vụ 6 bước JobUTT
+# JobUTT — Quy trình tuyển dụng và quyền truy cập
 
-> Đầu ra Tuần 2 · Nhóm 1 (Lớp 75DCHT21 — GVHD: ThS. Trần Đức Thắng) · Người phụ trách: Bùi Văn Thắng, Phạm Văn Thanh
-> Xuất ảnh chèn báo cáo: dán khối Mermaid vào https://mermaid.live → **Actions → PNG/SVG**, lưu vào `docs/diagrams/use-case.png`.
+Nhóm 1 · 75DCHT21 · GVHD ThS. Trần Đức Thắng · Phụ trách Bùi Văn Thắng và Phạm Văn Thanh
 
----
+Tài liệu mô tả phiên bản sau [năm migration](../../backend/migrations/). Xem [lược đồ bảy collection](schema-7-collections.md) để đối chiếu từng trường, khóa và view.
 
-## 1. Tác nhân
+## 1. Tác nhân và xác thực
 
-| Tác nhân | Mô tả |
-| --- | --- |
-| `CANDIDATE` | Ứng viên (sinh viên, người tìm việc) — tìm việc, quản lý CV, ứng tuyển |
-| `HR` | Nhân sự tuyển dụng của doanh nghiệp — đăng ký công ty, đăng tin, xử lý đơn, phỏng vấn, chốt tuyển |
-| `ADMIN` | Quản trị viên hệ thống — kiểm duyệt doanh nghiệp, quản lý tài khoản, xem thống kê |
+- Khách có thể tìm việc, xem tin công khai, thông tin công ty và thống kê kỹ năng.
+- Ứng viên (`CANDIDATE`) lưu tin, quản lý CV, nộp hoặc rút đơn, theo dõi lịch phỏng vấn.
+- Nhân sự (`HR`) quản lý tin, đơn, lịch và báo cáo của doanh nghiệp mình.
+- Quản trị viên (`ADMIN`) duyệt doanh nghiệp, quản lý tài khoản, gỡ tin và theo dõi báo cáo toàn hệ thống.
 
-## 2. Sơ đồ Use Case tổng quát (tác nhân – chức năng)
+Người dùng chỉ tự đăng ký vai trò `CANDIDATE` hoặc `HR`. Khi `REQUIRE_EMAIL_VERIFICATION=true`, API đăng ký trả `access_token: null`. Tài khoản mới phải xác nhận email để đăng nhập và dùng API cần xác thực. Mỗi liên kết có hiệu lực 24 giờ. Gửi lại sẽ thay thế mã cũ. Middleware kiểm tra tài khoản hiện tại trên mỗi yêu cầu có xác thực, kể cả khi JWT chưa hết hạn.
+
+## 2. Chức năng theo tác nhân
 
 ```mermaid
 flowchart LR
-    HR(["👤 HR"])
-    ADMIN(["👤 ADMIN"])
-    CAND(["👤 CANDIDATE"])
-
-    subgraph SYS["Hệ thống JobUTT"]
-        direction TB
-        UC1a["UC1a. Đăng ký công ty theo tax_code"]
-        UC1b["UC1b. Kiểm duyệt verified_status"]
-        UC2["UC2. Đăng tin tuyển dụng"]
-        UC3["UC3. Tìm kiếm tiếng Việt & lọc đa tiêu chí ($facet)"]
-        UC3b["UC3b. Lưu tin (saved_jobs)"]
-        UC4a["UC4a. Quản lý CV (resumes)"]
-        UC4["UC4. Ứng tuyển CV"]
-        UC5["UC5. Xếp lịch phỏng vấn"]
-        UC6["UC6. Chốt tuyển dụng HIRED"]
-        UCX["Xem thống kê (Views)"]
-        UCL["Khóa / mở tài khoản"]
-    end
-
-    HR --- UC1a
-    HR --- UC2
-    HR --- UC5
-    HR --- UC6
-    ADMIN --- UC1b
-    ADMIN --- UCX
-    ADMIN --- UCL
-    CAND --- UC3
-    CAND --- UC3b
-    CAND --- UC4a
-    CAND --- UC4
-
-    UC1a -. "«precede»" .-> UC1b
-    UC1b -. "«precede» chỉ VERIFIED mới đăng tin" .-> UC2
-    UC4 -. "«include»" .-> UC4a
-    UC5 -. "«extend»" .-> UC4
-    UC6 -. "«extend»" .-> UC5
+    G["Khách"] --- Search["Tìm việc và xem kỹ năng phổ biến"]
+    C["Ứng viên"] --- Search
+    C --- CV["Quản lý CV và lưu tin"]
+    C --- Apply["Nộp, theo dõi và rút đơn"]
+    C --- Calendar["Xem lịch phỏng vấn"]
+    H["Nhân sự"] --- Company["Đăng ký và sửa hồ sơ doanh nghiệp"]
+    H --- Post["Đăng, sửa, đóng hoặc gỡ tin"]
+    H --- Review["Xem CV đã nộp, sàng lọc và gửi đề nghị"]
+    H --- Interview["Đặt, đổi, hủy và đánh giá lịch"]
+    H --- Hire["Chốt trúng tuyển"]
+    H --- Funnel["Xem phễu tuyển dụng"]
+    A["Quản trị viên"] --- Moderate["Duyệt công ty, khóa tài khoản và gỡ tin"]
+    A --- Funnel
+    A --- Manage["Xem đơn, hủy và đánh giá lịch"]
 ```
 
-## 3. Luồng nghiệp vụ khép kín 6 bước
+## 3. Quy trình sáu bước
 
 ```mermaid
 flowchart TD
-    S1["<b>Bước 1 — Xác thực doanh nghiệp</b><br/>HR đăng ký companies theo tax_code (Unique)<br/>ADMIN duyệt verified_status: PENDING → VERIFIED / REJECTED"]
-    S2["<b>Bước 2 — Đăng tin tuyển dụng</b><br/>HR tạo jobs: skills[], salary_range, work_mode,<br/>hiring_quota, max_applications, deadline<br/>Hook ghi company_snapshot + search_normalized"]
-    S3["<b>Bước 3 — Tìm kiếm & lọc</b><br/>CANDIDATE tìm tiếng Việt không dấu<br/>Faceted Search $facet: kỹ năng, thành phố, mức lương, work_mode"]
-    S4["<b>Bước 4 — Ứng tuyển CV</b><br/>CANDIDATE nộp CV vào applications<br/>Compound Unique chặn nộp trùng · ACID tăng applied_count"]
-    S5["<b>Bước 5 — Xếp lịch phỏng vấn</b><br/>HR tạo interviews (SCHEDULED)<br/>Partial Unique chặn trùng ca HR & ứng viên"]
-    S6["<b>Bước 6 — Chốt HIRED</b><br/>ACID: applications.status = HIRED, tăng hired_count<br/>Đủ hiring_quota → jobs.status = CLOSED"]
-
-    S1 --> S2 --> S3 --> S4 --> S5 --> S6
-    S1 -- "REJECTED" --> X1["Không được đăng tin"]
-    S4 -- "applied_count ≥ max_applications<br/>hoặc quá deadline" --> X2["Từ chối nộp đơn"]
-    S5 -- "FAIL" --> X3["applications.status = REJECTED"]
+    Company["1. HR đăng ký doanh nghiệp"] --> Verify{"ADMIN phê duyệt?"}
+    Verify -->|Từ chối| Stop["Đóng tin đang mở"]
+    Verify -->|Duyệt| Job["2. HR đăng tin đã có hạn nộp và chỉ tiêu"]
+    Job --> Search["3. Ứng viên tìm việc và có thể lưu tin"]
+    Search --> Apply["4. Nộp CV và tạo đơn APPLIED"]
+    Apply --> Review{"HR xử lý đơn"}
+    Review -->|Sàng lọc| Screen["SCREENING"]
+    Screen --> Review
+    Review -->|Mời phỏng vấn| Interview["5. Đặt lịch và chuyển đơn sang INTERVIEW"]
+    Interview -->|FAIL| Rejected["REJECTED"]
+    Interview -->|PASS| Decision{"HR quyết định"}
+    Decision -->|Vòng tiếp theo| Interview
+    Decision -->|Đề nghị| Offer["OFFER"]
+    Decision -->|Tuyển| Hired["6. HIRED và tăng số đã tuyển"]
+    Review -->|Đề nghị trực tiếp| Offer
+    Review -->|Tuyển thẳng| Hired
+    Review -->|Từ chối| Rejected
+    Offer -->|Chốt tuyển| Hired
+    Hired -->|Đủ chỉ tiêu| Closed["CLOSED"]
 ```
 
-### Đặc tả ngắn từng bước
+| Bước | Kiểm tra và thay đổi dữ liệu |
+| --- | --- |
+| 1. Duyệt doanh nghiệp | HR chưa thuộc công ty nào mới được tạo hồ sơ `PENDING`. Giao dịch gắn `users.company_id` và tạo công ty có `tax_code` duy nhất. Khi từ chối công ty, hệ thống đóng các tin `OPEN` trong cùng giao dịch. Nếu được duyệt lại, HR tự mở lại từng tin còn phù hợp. |
+| 2. Đăng tin | Chỉ HR của công ty `VERIFIED` được tạo tin. Tin mở phải còn hạn và còn chỉ tiêu. HR không thể hạ chỉ tiêu dưới số đã tuyển hoặc giảm giới hạn hồ sơ dưới số đã nộp. Tin nháp chỉ dành cho HR cùng công ty và ADMIN. Gỡ tin sẽ đóng và đánh dấu `archived_at`, giữ các liên kết đã phát sinh. |
+| 3. Tìm việc | `GET /api/jobs/search` mặc định lọc tin `OPEN` chưa gỡ, còn hạn, còn chỗ nhận đơn và chưa đủ người. `$facet` trả trang kết quả, tổng số và bốn nhóm thống kê. Với `disjunctive=true`, mỗi nhóm thành phố, hình thức làm việc và lương bỏ qua bộ lọc của chính nhóm đó khi đếm. Một dải lương có thể giao với nhiều nhóm. |
+| 4. Nộp đơn | CV phải thuộc ứng viên và chưa bị ẩn. Doanh nghiệp vẫn phải được duyệt. Giao dịch kiểm tra lại hạn và giới hạn, tăng `applied_count`, lưu `resume_snapshot`, `job_snapshot` và tạo đơn có lịch sử ban đầu. Cặp ứng viên và tin chỉ được nộp một lần. Nếu trùng, giao dịch hoàn tác cả lần tăng bộ đếm. |
+| 5. Phỏng vấn | Người phỏng vấn phải là HR đang hoạt động cùng doanh nghiệp. Ca bắt đầu trong tương lai theo giờ Việt Nam. Giao dịch chuyển đơn sang `INTERVIEW` và tạo lịch `SCHEDULED`. Khi đổi lịch, ca cũ được hủy cùng giao dịch. Nếu ca mới bị trùng, trả HTTP 409 và giữ ca cũ. |
+| 6. Chốt tuyển | `PATCH /api/applications/:id/hire` cập nhật đơn, lịch sử và `hired_count` trong một giao dịch. Đạt `hiring_quota` thì tin tự đóng. Khi nhiều yêu cầu tranh suất cuối, chỉ yêu cầu còn chỉ tiêu được ghi nhận. |
 
-| Bước | Tác nhân | Dữ liệu tác động | Ràng buộc / Kỹ thuật CSDL |
-| :---: | --- | --- | --- |
-| 1 | `HR` → `ADMIN` | `companies`, `users.company_id` | `tax_code` **Unique**; `verified_status ∈ {PENDING, VERIFIED, REJECTED}` (`$jsonSchema`) |
-| 2 | `HR` | `jobs` | Chỉ công ty `VERIFIED`; `hiring_quota ≥ 1`, `max_applications ≥ 1`; nhúng `company_snapshot`, `skills[]`, `salary_range`, `location` |
-| 3 | `CANDIDATE` | `jobs` (đọc), `saved_jobs` | `search_normalized` không dấu; `$facet` một lần truy vấn trả về kết quả + bộ đếm theo nhóm; Compound Index |
-| 4 | `CANDIDATE` | `applications`, `jobs.applied_count` | **Compound Unique** `{candidate_id, job_id}`; **Transaction #1**: insert đơn + `$inc applied_count` có điều kiện `applied_count < max_applications` |
-| 5 | `HR` | `interviews`, `applications.status` | **2 Partial Unique** (`status: "SCHEDULED"`) theo HR & ứng viên; **Transaction #2**: tạo lịch + chuyển đơn sang `INTERVIEW` |
-| 6 | `HR` | `applications`, `jobs.hired_count`, `jobs.status` | **Transaction #3**: đơn → `HIRED` + `$inc hired_count`; nếu `hired_count = hiring_quota` → `jobs.status = "CLOSED"` |
+### Vòng đời đơn
 
-## 4. Quyền hạn tác nhân nghiệp vụ (RBAC lớp 1 — tầng API)
+Bảng dưới đây mô tả [các chuyển trạng thái hợp lệ](../../backend/src/modules/applications/workflow.ts). Đổi trạng thái qua `PATCH /api/applications/:id/status`, trừ đặt lịch và chốt tuyển có API riêng.
 
-| Chức năng | `CANDIDATE` | `HR` | `ADMIN` |
-| --- | :---: | :---: | :---: |
-| Đăng ký / cập nhật hồ sơ công ty | — | ✅ (công ty của mình) | ✅ |
-| Kiểm duyệt `verified_status` | — | — | ✅ |
-| Tạo / sửa / đóng tin tuyển dụng | — | ✅ (công ty `VERIFIED`) | ✅ (ẩn tin vi phạm) |
-| Tìm kiếm & lọc việc làm | ✅ | ✅ | ✅ |
-| Lưu tin (`saved_jobs`) | ✅ | — | — |
-| Quản lý CV (`resumes`) | ✅ (của mình) | 👁️ (CV đã nộp vào tin của mình) | 👁️ |
-| Ứng tuyển / rút đơn | ✅ | — | — |
-| Đổi trạng thái đơn, xếp lịch phỏng vấn | — | ✅ | — |
-| Chốt `HIRED` | — | ✅ | — |
-| Khóa / mở tài khoản (`users.status`) | — | — | ✅ |
-| Xem thống kê (Views) | — | ✅ (công ty mình) | ✅ |
+| Trạng thái hiện tại | Trạng thái tiếp theo |
+| --- | --- |
+| `APPLIED` | `SCREENING`, `INTERVIEW`, `OFFER`, `HIRED`, `REJECTED`, `WITHDRAWN` |
+| `SCREENING` | `INTERVIEW`, `OFFER`, `HIRED`, `REJECTED`, `WITHDRAWN` |
+| `INTERVIEW` | `INTERVIEW` (đổi ca hoặc vòng mới), `OFFER`, `HIRED`, `REJECTED`, `WITHDRAWN` |
+| `OFFER` | `HIRED`, `REJECTED`, `WITHDRAWN` |
+| `HIRED`, `REJECTED`, `WITHDRAWN` | Đã kết thúc |
 
-## 5. Tài khoản kỹ thuật MongoDB (RBAC lớp 2 — tầng CSDL)
+- Chỉ ứng viên sở hữu đơn được rút. Rút đơn giữ nguyên tổng số hồ sơ từng nộp và khóa duy nhất của lần nộp đó.
+- Hủy lịch để giải phóng ca giữ nguyên trạng thái đơn. Hoàn thành lịch phải ghi `PASS` hoặc `FAIL`. Đạt phỏng vấn cho phép HR quyết định bước tiếp theo. Không đạt chuyển đơn sang `REJECTED` cùng giao dịch. Lịch đã kết thúc hoặc hủy không được đánh giá lại.
+- Khi gửi đề nghị hoặc kết thúc đơn, hệ thống hủy các lịch đang chờ của đơn. Nếu dữ liệu cũ có lịch đã hoàn thành với kết quả `FAIL`, hệ thống chặn đặt thêm lịch, gửi đề nghị và chốt tuyển.
 
-| Tài khoản | Database | Role | Quyền | Dùng cho |
-| --- | --- | --- | --- | --- |
-| `admin` | `admin` | `root` | Toàn quyền | Chỉ quản trị hạ tầng, **không** dùng trong ứng dụng |
-| `jobutt_app_rw` | `jobutt_db` | `readWrite` | Đọc / ghi mọi collection của `jobutt_db` | Backend Express (chuỗi kết nối ứng dụng) |
-| `jobutt_report_ro` | `jobutt_db` | `readJobuttViewsOnly` (custom) | Chỉ `find` trên `v_recruitment_funnel`, `v_hot_skills_stats` | Báo cáo / BI, **không** đọc được bảng gốc, **không** ghi |
+## 4. Phạm vi quyền tại API
+
+| Chức năng | Ứng viên | HR | ADMIN |
+| --- | --- | --- | --- |
+| Đăng ký công ty | — | Khi chưa có công ty | — |
+| Sửa hồ sơ công ty | — | Công ty mình | Mọi công ty |
+| Duyệt công ty, khóa hoặc mở tài khoản | — | — | Có, trừ tự khóa mình |
+| Tạo, sửa và đóng tin | — | Công ty mình | — |
+| Gỡ tin | — | Công ty mình | Mọi tin |
+| Lưu và bỏ lưu tin | Của mình | — | — |
+| CV | Quản lý CV của mình | Xem bản đã nộp qua đơn thuộc công ty | Đọc CV theo ID hoặc qua đơn |
+| Xem đơn và lịch | Của mình | Công ty mình | Toàn hệ thống |
+| Nộp, rút đơn | Của mình | — | — |
+| Sàng lọc, gửi đề nghị, từ chối, chốt tuyển | — | Công ty mình | — |
+| Đặt hoặc đổi lịch | — | Công ty mình | — |
+| Hủy hoặc đánh giá lịch | — | Công ty mình | Toàn hệ thống |
+| Phễu tuyển dụng | — | Công ty mình | Toàn hệ thống |
+
+## 5. Tài khoản MongoDB và báo cáo
+
+| Tài khoản kỹ thuật | Phạm vi |
+| --- | --- |
+| `admin` | Quản trị hạ tầng, migration và kiểm định. Backend phục vụ yêu cầu thông thường bằng hai kết nối bên dưới. |
+| `jobutt_app_rw` | `readWrite` trên database ứng dụng. Backend kiểm tra chủ sở hữu theo tài khoản và công ty. |
+| `jobutt_report_ro` | Role `readJobuttViewsOnly` chỉ cấp `find` trên `v_recruitment_funnel`, `v_hot_skills_stats`, `v_report_jobs`, `v_report_interviews`. Không có quyền đọc trực tiếp bảy collection gốc. |
+
+API phễu phân trang trước khi ghép hai view phụ. `scheduled_interviews` đếm lịch đang chờ. Tỷ lệ phỏng vấn dùng số đơn khác nhau có ít nhất một lịch `COMPLETED` chia cho tổng đơn, nên phỏng vấn nhiều vòng chỉ tính một lần. Tỷ lệ trúng tuyển dùng số đơn `HIRED` chia cho tổng đơn.

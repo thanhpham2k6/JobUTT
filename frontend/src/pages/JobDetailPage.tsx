@@ -33,6 +33,8 @@ import {
   unsaveJobApi,
 } from '../api/services';
 import { CompanyLogo } from '../components/CompanyLogo';
+import { ResumePreview } from '../components/ResumePreview';
+import { applicationBlockedReason } from '../utils/application';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Company, Job, Resume } from '../types/api';
@@ -138,6 +140,12 @@ const InfoBadge: React.FC<{
 
 export const JobDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  // Khi đổi tài khoản hoặc tin, không giữ lại hồ sơ đã chọn và thư của phiên trước.
+  return <JobDetail key={`${id}-${user?._id}`} id={id} />;
+};
+
+const JobDetail: React.FC<{ id?: string }> = ({ id }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { showSuccess, showError, showInfo } = useToast();
@@ -151,10 +159,10 @@ export const JobDetailPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
 
   const [resumes, setResumes] = useState<Resume[]>([]);
+  const [loadingResumes, setLoadingResumes] = useState(false);
+  const [resumeLoadFailed, setResumeLoadFailed] = useState(false);
   const [selectedResumeId, setSelectedResumeId] = useState('');
-  const [coverLetter, setCoverLetter] = useState(
-    'Kính gửi Quý công ty, em xin ứng tuyển vào vị trí này và mong muốn đóng góp năng lực chuyên môn.'
-  );
+  const [coverLetter, setCoverLetter] = useState('');
   const [applying, setApplying] = useState(false);
   const [showApplyForm, setShowApplyForm] = useState(false);
 
@@ -168,23 +176,25 @@ export const JobDetailPage: React.FC = () => {
   const stickyBarRef = useRef<HTMLDivElement | null>(null);
 
   /* ---------------- Data loading ---------------- */
-  const loadJob = useCallback(async () => {
+  const loadJob = useCallback(async (signal?: AbortSignal) => {
     if (!id) return;
     setLoading(true);
     try {
-      const data = await getJobByIdApi(id);
-      setJob(data);
+      const data = await getJobByIdApi(id, signal);
+      if (!signal?.aborted) setJob(data);
     } catch (err) {
-      showError(err);
+      if (!signal?.aborted) showError(err);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [id, showError]);
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
     setShowApplyForm(false);
-    void loadJob();
+    const controller = new AbortController();
+    void loadJob(controller.signal);
+    return () => controller.abort();
   }, [loadJob]);
 
   // Hồ sơ doanh nghiệp + việc làm liên quan
@@ -219,16 +229,26 @@ export const JobDetailPage: React.FC = () => {
       setIsSaved(false);
       return;
     }
+    let cancelled = false;
+    setLoadingResumes(true);
+    setResumeLoadFailed(false);
     listMyResumesApi({ page: 1, limit: 50 })
       .then((res) => {
+        if (cancelled) return;
         setResumes(res.items);
         const def = res.items.find((r) => r.is_default) ?? res.items[0];
         if (def) setSelectedResumeId(def._id);
       })
-      .catch(() => {
-        // Bỏ qua nếu chưa có CV
+      .catch((err) => {
+        if (cancelled) return;
+        setResumeLoadFailed(true);
+        showError(err, 'Không thể tải danh sách CV');
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingResumes(false);
       });
-  }, [user]);
+    return () => { cancelled = true; };
+  }, [user?.role, showError]);
 
   useEffect(() => {
     if (user?.role !== 'CANDIDATE' || !id) return;
@@ -282,7 +302,7 @@ export const JobDetailPage: React.FC = () => {
   const requireCandidate = (action: string): boolean => {
     if (!user) {
       showInfo(`Vui lòng đăng nhập tài khoản Ứng viên để ${action}.`);
-      navigate('/login');
+      navigate('/login', { state: { from: `/jobs/${id}` } });
       return false;
     }
     if (user.role !== 'CANDIDATE') {
@@ -314,8 +334,9 @@ export const JobDetailPage: React.FC = () => {
 
   const handleOpenApply = () => {
     if (!job || !requireCandidate('nộp hồ sơ ứng tuyển')) return;
-    if (job.status !== 'OPEN') {
-      showInfo('Tin tuyển dụng này đã ngừng nhận hồ sơ.');
+    const reason = applicationBlockedReason(job);
+    if (reason) {
+      showInfo(reason);
       return;
     }
     setShowApplyForm(true);
@@ -324,7 +345,13 @@ export const JobDetailPage: React.FC = () => {
 
   const handleApplySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!job || !selectedResumeId) return;
+    if (!job || !selectedResumeId || applying) return;
+    const reason = applicationBlockedReason(job);
+    if (reason) {
+      showInfo(reason);
+      setShowApplyForm(false);
+      return;
+    }
     setApplying(true);
     try {
       await applyJobApi({
@@ -376,8 +403,10 @@ export const JobDetailPage: React.FC = () => {
     );
   }
 
-  const statusMeta = JOB_STATUS_BADGE[job.status];
-  const isOpen = job.status === 'OPEN';
+  const blockedReason = applicationBlockedReason(job);
+  const isOpen = !blockedReason;
+  const statusMeta = JOB_STATUS_BADGE[isOpen || job.status !== 'OPEN' ? job.status : 'CLOSED'];
+  const selectedResume = resumes.find((resume) => resume._id === selectedResumeId);
   const salaryText = formatSalaryRange(
     job.salary_range.min,
     job.salary_range.max,
@@ -405,7 +434,7 @@ export const JobDetailPage: React.FC = () => {
       } ${className}`}
     >
       <Send className="h-4 w-4" />
-      {isOpen ? 'Ứng tuyển ngay' : `Tin ${statusMeta.label.toLowerCase()}`}
+      {isOpen ? 'Ứng tuyển ngay' : blockedReason}
     </button>
   );
 
@@ -475,7 +504,7 @@ export const JobDetailPage: React.FC = () => {
           <div className="hidden min-w-0 max-w-xs truncate text-sm font-semibold text-navy-900 md:block">
             {job.title}
           </div>
-          <ApplyButton compact className="!rounded-full" />
+          {(!user || user.role === 'CANDIDATE') && <ApplyButton compact className="!rounded-full" />}
         </div>
       </div>
 
@@ -533,7 +562,7 @@ export const JobDetailPage: React.FC = () => {
                 <span
                   className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusMeta.cls}`}
                 >
-                  {statusMeta.label}
+                  {blockedReason || statusMeta.label}
                 </span>
                 {job.salary_range.min >= 30_000_000 && (
                   <span className="rounded bg-utt-600 px-2 py-0.5 text-[11px] font-bold uppercase text-white">
@@ -597,9 +626,7 @@ export const JobDetailPage: React.FC = () => {
             <div className="flex items-center gap-3 rounded-xl bg-white px-5 py-3.5 text-sm text-slate-600 shadow-sm">
               <ShieldCheck className="h-6 w-6 shrink-0 text-utt-600" />
               <span>
-                100% tin đăng trên JobUTT đến từ{' '}
-                <strong className="text-navy-900">doanh nghiệp đã được kiểm duyệt</strong> bởi Ban quản
-                trị hệ thống.
+                Vui lòng kiểm tra thông tin doanh nghiệp và địa điểm làm việc trước khi nộp hồ sơ.
               </span>
             </div>
 
@@ -622,7 +649,7 @@ export const JobDetailPage: React.FC = () => {
                 <dl className="space-y-3 text-sm">
                   {[
                     ['Kỹ năng:', job.skills],
-                    ['Hình thức:', [WORK_MODE_LABELS[job.work_mode], 'Toàn thời gian']],
+                    ['Hình thức:', [WORK_MODE_LABELS[job.work_mode]]],
                     ['Khu vực:', [job.location.city]],
                   ].map(([label, chips]) => (
                     <div key={label as string} className="flex flex-wrap items-start gap-2">
@@ -771,7 +798,7 @@ export const JobDetailPage: React.FC = () => {
                 </p>
 
                 {/* Inline Apply panel */}
-                {showApplyForm && user?.role === 'CANDIDATE' && (
+                {showApplyForm && isOpen && user?.role === 'CANDIDATE' && (
                   <div
                     ref={applyRef}
                     className="mt-5 rounded-xl border border-utt-200 bg-utt-50/50 p-5"
@@ -780,7 +807,13 @@ export const JobDetailPage: React.FC = () => {
                       <Send className="h-4 w-4 text-utt-600" />
                       Ứng tuyển: {job.title}
                     </h3>
-                    {resumes.length === 0 ? (
+                    {loadingResumes ? (
+                      <p role="status" className="text-sm text-slate-600">Đang tải CV...</p>
+                    ) : resumeLoadFailed ? (
+                      <p role="alert" className="text-sm text-rose-700">
+                        Không thể tải danh sách CV. Vui lòng tải lại trang.
+                      </p>
+                    ) : resumes.length === 0 ? (
                       <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                         Bạn chưa có hồ sơ CV nào. Hãy tạo ít nhất 1 CV trước khi ứng tuyển.
                         <div className="mt-2">
@@ -813,6 +846,14 @@ export const JobDetailPage: React.FC = () => {
                             ))}
                           </select>
                         </div>
+                        {selectedResume && (
+                          <details className="rounded-lg border border-utt-200 bg-white p-3">
+                            <summary className="cursor-pointer text-sm font-semibold text-utt-700">
+                              Xem trước CV đã chọn
+                            </summary>
+                            <div className="mt-2"><ResumePreview resume={selectedResume} /></div>
+                          </details>
+                        )}
                         <div>
                           <label
                             htmlFor="apply-cover-letter"
@@ -823,13 +864,15 @@ export const JobDetailPage: React.FC = () => {
                           <textarea
                             id="apply-cover-letter"
                             rows={4}
+                            maxLength={3000}
+                            placeholder="Giới thiệu ngắn gọn lý do bạn phù hợp với vị trí này"
                             value={coverLetter}
                             onChange={(e) => setCoverLetter(e.target.value)}
                             className="input-base"
                           />
                         </div>
                         <div className="flex items-center gap-2">
-                          <button type="submit" disabled={applying} className="btn-utt">
+                          <button type="submit" disabled={applying || !selectedResume} className="btn-utt">
                             <Send className="h-4 w-4" />
                             {applying ? 'Đang gửi hồ sơ...' : 'Nộp hồ sơ ứng tuyển'}
                           </button>

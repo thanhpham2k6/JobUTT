@@ -53,11 +53,11 @@ export const HrInterviewsPage: React.FC = () => {
   }, [loadInterviews]);
 
   const handleComplete = async (iv: InterviewItem, result: Extract<InterviewResult, 'PASS' | 'FAIL'>) => {
+    if (result === 'FAIL' && !window.confirm('Xác nhận chưa đạt và từ chối đơn ứng tuyển này?')) return;
     try {
       await updateInterviewStatusApi(iv._id, {
         status: 'COMPLETED',
         result,
-        notes: `Đánh giá phỏng vấn: ${INTERVIEW_RESULT_LABELS[result]}`,
       });
       showSuccess(
         `Đã cập nhật kết quả phỏng vấn: ${INTERVIEW_RESULT_LABELS[result]}`
@@ -75,7 +75,6 @@ export const HrInterviewsPage: React.FC = () => {
     try {
       await updateInterviewStatusApi(iv._id, {
         status: 'CANCELLED',
-        notes: 'Hủy lịch phỏng vấn',
       });
       showSuccess('Đã hủy lịch phỏng vấn thành công');
       await loadInterviews();

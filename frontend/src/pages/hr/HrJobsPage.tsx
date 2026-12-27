@@ -12,9 +12,11 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { Job, JobStatus, JobWorkMode, PaginationMeta } from '../../types/api';
 import {
+  endOfVietnamDay,
   formatDateVi,
   formatSalaryRange,
   JOB_STATUS_BADGE,
+  vietnamDateInput,
   WORK_MODE_LABELS,
 } from '../../utils/format';
 
@@ -33,8 +35,6 @@ interface JobFormState {
   status: JobStatus;
 }
 
-const DEFAULT_DEADLINE = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
-
 const EMPTY_JOB_FORM: JobFormState = {
   title: '',
   description: '',
@@ -46,7 +46,7 @@ const EMPTY_JOB_FORM: JobFormState = {
   work_mode: 'HYBRID',
   hiring_quota: '2',
   max_applications: '30',
-  deadline: DEFAULT_DEADLINE,
+  deadline: '',
   status: 'OPEN',
 };
 
@@ -66,9 +66,15 @@ export const HrJobsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingJob, setEditingJob] = useState<Job | null>(null);
+  const editingId = editingJob?._id;
   const [form, setForm] = useState<JobFormState>(EMPTY_JOB_FORM);
   const [saving, setSaving] = useState(false);
+  const reopening = editingJob?.status !== 'OPEN' && form.status === 'OPEN';
+  const minimumQuota = Math.max(1, (editingJob?.hired_count ?? 0) + Number(form.status === 'OPEN'));
+  const minimumApplications = Math.max(
+    1, Number(form.hiring_quota), (editingJob?.applied_count ?? 0) + Number(reopening)
+  );
 
   const loadJobs = useCallback(async () => {
     if (!user?.company_id) {
@@ -98,13 +104,13 @@ export const HrJobsPage: React.FC = () => {
   }, [loadJobs]);
 
   const openCreate = () => {
-    setEditingId(null);
-    setForm(EMPTY_JOB_FORM);
+    setEditingJob(null);
+    setForm({ ...EMPTY_JOB_FORM, deadline: vietnamDateInput(Date.now() + 30 * 86_400_000) });
     setShowForm(true);
   };
 
   const openEdit = (job: Job) => {
-    setEditingId(job._id);
+    setEditingJob(job);
     setForm({
       title: job.title,
       description: job.description,
@@ -116,7 +122,7 @@ export const HrJobsPage: React.FC = () => {
       work_mode: job.work_mode,
       hiring_quota: String(job.hiring_quota),
       max_applications: String(job.max_applications),
-      deadline: job.deadline.slice(0, 10),
+      deadline: vietnamDateInput(job.deadline),
       status: job.status,
     });
     setShowForm(true);
@@ -147,7 +153,7 @@ export const HrJobsPage: React.FC = () => {
         work_mode: form.work_mode,
         hiring_quota: Number(form.hiring_quota),
         max_applications: Number(form.max_applications),
-        deadline: new Date(form.deadline).toISOString(),
+        deadline: endOfVietnamDay(form.deadline),
         status: form.status,
       };
 
@@ -168,10 +174,11 @@ export const HrJobsPage: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Bạn có chắc muốn xóa tin tuyển dụng này?')) return;
+    if (!window.confirm('Ẩn tin tuyển dụng này? Các đơn đã nhận vẫn được lưu.')) return;
     try {
       await deleteJobApi(id);
-      showSuccess('Đã xóa tin tuyển dụng');
+      showSuccess('Đã ẩn tin tuyển dụng');
+      if (editingId === id) setShowForm(false);
       await loadJobs();
     } catch (err) {
       showError(err);
@@ -336,7 +343,7 @@ export const HrJobsPage: React.FC = () => {
                 id="job-salary-max"
                 type="number"
                 required
-                min={0}
+                min={Number(form.salaryMin)}
                 value={form.salaryMax}
                 onChange={(e) => setForm({ ...form, salaryMax: e.target.value })}
                 className="input-base"
@@ -387,11 +394,14 @@ export const HrJobsPage: React.FC = () => {
                 id="job-hiring-quota"
                 type="number"
                 required
-                min={1}
+                min={minimumQuota}
                 value={form.hiring_quota}
                 onChange={(e) => setForm({ ...form, hiring_quota: e.target.value })}
                 className="input-base"
               />
+              {Number(form.hiring_quota) < minimumQuota && (
+                <p className="mt-1 text-xs text-rose-700">Chỉ tiêu tối thiểu là {minimumQuota} người.</p>
+              )}
             </div>
 
             <div>
@@ -405,11 +415,16 @@ export const HrJobsPage: React.FC = () => {
                 id="job-max-applications"
                 type="number"
                 required
-                min={1}
+                min={minimumApplications}
                 value={form.max_applications}
                 onChange={(e) => setForm({ ...form, max_applications: e.target.value })}
                 className="input-base"
               />
+              {Number(form.max_applications) < minimumApplications && (
+                <p className="mt-1 text-xs text-rose-700">
+                  Cần tiếp nhận ít nhất {minimumApplications} hồ sơ để đáp ứng chỉ tiêu và số đơn hiện có.
+                </p>
+              )}
             </div>
 
             <div>
@@ -417,11 +432,12 @@ export const HrJobsPage: React.FC = () => {
                 htmlFor="job-deadline"
                 className="mb-1 block text-xs font-semibold text-slate-700"
               >
-                Hạn nộp hồ sơ *
+                Hạn nộp hồ sơ (hết ngày theo giờ Việt Nam) *
               </label>
               <input
                 id="job-deadline"
                 type="date"
+                min={form.status === 'OPEN' ? vietnamDateInput() : undefined}
                 required
                 value={form.deadline}
                 onChange={(e) => setForm({ ...form, deadline: e.target.value })}
@@ -532,8 +548,8 @@ export const HrJobsPage: React.FC = () => {
                         </button>
                         <button
                           type="button"
-                          title={`Xóa tin: ${job.title}`}
-                          aria-label={`Xóa tin tuyển dụng ${job.title}`}
+                          title={`Ẩn tin: ${job.title}`}
+                          aria-label={`Ẩn tin tuyển dụng ${job.title}`}
                           onClick={() => handleDelete(job._id)}
                           className="btn-secondary !border-rose-200 !px-2.5 !py-1 text-xs !text-rose-600 hover:!bg-rose-50"
                         >

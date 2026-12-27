@@ -262,6 +262,6 @@ describe('Suite 3 — Mongoose Hooks, Faceted Search ($facet) & 2 Read-only View
       .set('Authorization', `Bearer ${adminToken}`);
     expect(adminFunnel.status).toBe(200);
     expect(adminFunnel.body.data.length).toBeGreaterThan(0);
-    expect(adminFunnel.body.pagination.total).toBeGreaterThan(1000);
+    expect(adminFunnel.body.pagination.total).toBeGreaterThanOrEqual(hrFunnel.body.pagination.total);
   });
 });

@@ -11,10 +11,14 @@
 param(
   [string]$ContainerName = "jobutt-mongo-rs0",
   [string]$AdminUser = $(if ($env:MONGO_ADMIN_USER) { $env:MONGO_ADMIN_USER } else { "admin" }),
-  [string]$AdminPassword = $(if ($env:MONGO_ADMIN_PASSWORD) { $env:MONGO_ADMIN_PASSWORD } else { "AdminPassword123" }),
+  [string]$AdminPassword = $env:MONGO_ADMIN_PASSWORD,
   [string]$OutputDir = ""
 )
 
+$ErrorActionPreference = "Stop"
+if ([string]::IsNullOrWhiteSpace($AdminPassword)) {
+  throw "Can cau hinh MONGO_ADMIN_PASSWORD truoc khi sao luu."
+}
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 if ([string]::IsNullOrWhiteSpace($OutputDir)) {
   $OutputDir = Join-Path $RepoRoot "backups"
@@ -28,6 +32,9 @@ $Timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
 $ArchiveName = "jobutt_backup_$Timestamp.archive.gz"
 $ContainerArchive = "/tmp/$ArchiveName"
 $HostArchive = Join-Path $OutputDir $ArchiveName
+if (Test-Path -LiteralPath $HostArchive) {
+  throw "File sao luu da ton tai. Khong ghi de."
+}
 
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host " JobUTT — Sao luu nong MongoDB Replica Set (mongodump --oplog)" -ForegroundColor Cyan
@@ -72,6 +79,9 @@ finally {
 
 $Stopwatch.Stop()
 $FileInfo = Get-Item -LiteralPath $HostArchive
+if ($FileInfo.Length -eq 0) { throw "File sao luu rong." }
+$Digest = (Get-FileHash -LiteralPath $HostArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+Set-Content -LiteralPath "$HostArchive.sha256" -Value $Digest -Encoding ASCII
 $SizeMB = [Math]::Round($FileInfo.Length / 1MB, 2)
 $ElapsedSec = [Math]::Round($Stopwatch.Elapsed.TotalSeconds, 2)
 

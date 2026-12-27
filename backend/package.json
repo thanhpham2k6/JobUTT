@@ -21,6 +21,8 @@
     "db:verify": "tsx src/scripts/verify-db-integrity.ts",
     "benchmark:explain": "tsx src/scripts/benchmark-explain.ts",
     "test": "jest --runInBand",
+    "test:isolated": "node tests/run-isolated.cjs",
+    "test:fullstack": "node tests/run-isolated.cjs --browser",
     "test:coverage": "jest --runInBand --coverage",
     "test:stress": "tsx src/scripts/stress-test.ts"
   },

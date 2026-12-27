@@ -7,7 +7,8 @@ set -euo pipefail
 
 CONTAINER_NAME="${MONGO_CONTAINER_NAME:-jobutt-mongo-rs0}"
 ADMIN_USER="${MONGO_ADMIN_USER:-admin}"
-ADMIN_PASSWORD="${MONGO_ADMIN_PASSWORD:-AdminPassword123}"
+ADMIN_PASSWORD="${MONGO_ADMIN_PASSWORD:?Thieu MONGO_ADMIN_PASSWORD}"
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -19,6 +20,10 @@ TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
 ARCHIVE_NAME="jobutt_backup_${TIMESTAMP}.archive.gz"
 CONTAINER_ARCHIVE="/tmp/${ARCHIVE_NAME}"
 HOST_ARCHIVE="${OUTPUT_DIR}/${ARCHIVE_NAME}"
+if [[ -e "${HOST_ARCHIVE}" ]]; then
+  echo "File sao luu da ton tai. Khong ghi de." >&2
+  exit 1
+fi
 
 echo "============================================================"
 echo " JobUTT — Sao luu nong MongoDB Replica Set (mongodump --oplog)"
@@ -53,6 +58,8 @@ docker exec "${CONTAINER_NAME}" mongodump \
 echo ""
 echo "[2/3] Dang sao chep file archive ra thu muc backups/..."
 docker cp "${CONTAINER_NAME}:${CONTAINER_ARCHIVE}" "${HOST_ARCHIVE}"
+[[ -s "${HOST_ARCHIVE}" ]] || { echo "File sao luu rong." >&2; exit 1; }
+sha256sum < "${HOST_ARCHIVE}" | awk '{print $1}' > "${HOST_ARCHIVE}.sha256"
 
 END_NS="$(date +%s%N)"
 ELAPSED_SEC="$(awk "BEGIN { printf \"%.2f\", (${END_NS} - ${START_NS}) / 1000000000 }")"

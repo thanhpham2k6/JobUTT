@@ -67,7 +67,7 @@ function buildVerifyUrl(rawToken: string): string {
 }
 
 export async function registerUser(input: RegisterInput): Promise<{
-  access_token: string;
+  access_token: string | null;
   user: SafeUser;
   email_verification: EmailSendResult;
 }> {
@@ -93,7 +93,7 @@ export async function registerUser(input: RegisterInput): Promise<{
   });
 
   const user = toSafeUser(created);
-  const access_token = signAccessToken(user._id, user.role);
+  const access_token = env.REQUIRE_EMAIL_VERIFICATION ? null : signAccessToken(user._id, user.role);
 
   return { access_token, user, email_verification };
 }
@@ -101,10 +101,11 @@ export async function registerUser(input: RegisterInput): Promise<{
 export async function verifyEmailToken(rawToken: string): Promise<SafeUser> {
   const hashedToken = crypto.createHash('sha256').update(rawToken.trim()).digest('hex');
 
-  const userDoc = await UserModel.findOne({
-    email_verification_token: hashedToken,
-    email_verification_expires: { $gt: new Date() },
-  });
+  const userDoc = await UserModel.findOneAndUpdate(
+    { email_verification_token: hashedToken, email_verification_expires: { $gt: new Date() } },
+    { $set: { email_verified: true, email_verification_token: null, email_verification_expires: null } },
+    { new: true }
+  );
 
   if (!userDoc) {
     throw new AppError(
@@ -113,11 +114,6 @@ export async function verifyEmailToken(rawToken: string): Promise<SafeUser> {
       'INVALID_VERIFICATION_TOKEN'
     );
   }
-
-  userDoc.email_verified = true;
-  userDoc.email_verification_token = null;
-  userDoc.email_verification_expires = null;
-  await userDoc.save();
 
   return toSafeUser(userDoc);
 }
@@ -146,9 +142,13 @@ export async function resendVerificationEmail(options: {
   }
 
   const { rawToken, hashedToken, expiresAt } = createVerificationTokenPair();
-  userDoc.email_verification_token = hashedToken;
-  userDoc.email_verification_expires = expiresAt;
-  await userDoc.save();
+  const result = await UserModel.updateOne(
+    { _id: userDoc._id, email_verified: false },
+    { $set: { email_verification_token: hashedToken, email_verification_expires: expiresAt } }
+  );
+  if (!result.matchedCount) {
+    throw new AppError('Địa chỉ email đã được xác nhận', 400, 'EMAIL_ALREADY_VERIFIED');
+  }
 
   const email_verification = await sendVerificationEmail({
     to: userDoc.email,

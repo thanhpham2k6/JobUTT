@@ -1,17 +1,19 @@
 # Sơ đồ Document Schema — 7 Collection JobUTT
 
-> Đầu ra Tuần 2 · Nhóm 1 (Lớp 75DCHT21 — GVHD: ThS. Trần Đức Thắng) · Người phụ trách: Bùi Văn Thắng
-> Quy ước: tên trường `snake_case`, thời gian lưu kiểu `Date` (UTC), tiền tệ mặc định `VND`.
-> Ký hiệu trong sơ đồ: **PK** khóa chính · **FK** tham chiếu (Referencing) · **UK** Unique · chú thích `EMBEDDED` = trường nhúng · `PARTIAL UNIQUE` = Unique có điều kiện.
-> Dữ liệu mẫu tương ứng (hợp đồng dữ liệu cho Tuần 3–4): [`../schemas-sample.json`](../schemas-sample.json) — định dạng **MongoDB Extended JSON v2** (`{"$oid": ...}`, `{"$date": ...}`), đọc được bằng `EJSON.parse` hoặc tách từng mảng để `mongoimport --jsonArray`.
+> Thiết kế từ Tuần 2, cập nhật sau migration thứ năm · Nhóm 1 (Lớp 75DCHT21 — GVHD: ThS. Trần Đức Thắng) · Người phụ trách: Bùi Văn Thắng
+> Dùng tên trường `snake_case`, thời gian lưu kiểu `Date` (UTC), tiền tệ mặc định `VND`.
+> **PK** khóa chính · **FK** tham chiếu (Referencing) · **UK** Unique · chú thích `EMBEDDED` = trường nhúng · `PARTIAL UNIQUE` = Unique có điều kiện.
+> [Dữ liệu minh họa](../schemas-sample.json) dùng MongoDB Extended JSON v2. Đọc bằng `EJSON.parse`. Ngày trong ví dụ là mốc cố định và các tài khoản dùng để minh họa lược đồ.
 
 ---
+
+Trường `email_verification_token` lưu giá trị băm của mã xác nhận, hết hạn sau 24 giờ. Xác nhận thành công đặt `email_verified` thành `true`, đồng thời xóa giá trị mã băm và ngày hết hạn.
 
 ## 1. Sơ đồ quan hệ (Mermaid `erDiagram`)
 
 ```mermaid
 erDiagram
-    companies ||--o{ users : "company_id (HR thuộc công ty)"
+    companies |o--o{ users : "company_id (HR thuộc công ty)"
     companies ||--o{ jobs : "company_snapshot.company_id"
     users ||--o{ jobs : "created_by"
     users ||--o{ resumes : "candidate_id"
@@ -31,6 +33,9 @@ erDiagram
         ObjectId _id PK
         string email UK "UNIQUE"
         string password_hash
+        bool email_verified
+        string email_verification_token "ma bam, co the null"
+        date email_verification_expires "co the null"
         string full_name
         string role "CANDIDATE | HR | ADMIN"
         string status "ACTIVE | LOCKED"
@@ -59,7 +64,7 @@ erDiagram
         string description
         string search_normalized "khong dau, sinh boi Hook"
         object company_snapshot "EMBEDDED company_id, name, logo_url, city"
-        array skills "EMBEDDED string array, duoi 15 phan tu"
+        array skills "EMBEDDED string array, toi da 15 phan tu"
         object salary_range "EMBEDDED min, max, currency"
         object location "EMBEDDED city, address"
         string work_mode "ONSITE | HYBRID | REMOTE"
@@ -68,6 +73,7 @@ erDiagram
         int applied_count "lon hon hoac bang 0"
         int hired_count "lon hon hoac bang 0"
         date deadline
+        date archived_at "tuy chon, tin da go"
         string status "DRAFT | OPEN | CLOSED | EXPIRED"
         ObjectId created_by FK "ref users (HR)"
         date created_at
@@ -83,7 +89,8 @@ erDiagram
         array skills "EMBEDDED string array"
         array experiences "EMBEDDED company, position, from, to, description"
         array educations "EMBEDDED school, major, from, to, gpa"
-        bool is_default
+        bool is_default "PARTIAL UNIQUE theo candidate_id"
+        date archived_at "tuy chon, CV da an"
         date created_at
         date updated_at
     }
@@ -94,6 +101,9 @@ erDiagram
         ObjectId job_id FK "COMPOUND UNIQUE voi candidate_id"
         ObjectId resume_id FK "ref resumes"
         ObjectId company_id FK "ref companies"
+        object resume_snapshot "EMBEDDED ban CV khi nop"
+        string resume_snapshot_source "BEFORE_EDIT neu bo sung tu CV cu"
+        object job_snapshot "EMBEDDED noi dung tin khi nop"
         string cover_letter
         string status "APPLIED | SCREENING | INTERVIEW | OFFER | HIRED | REJECTED | WITHDRAWN"
         array status_history "EMBEDDED status, changed_by, note, changed_at"
@@ -106,10 +116,12 @@ erDiagram
         ObjectId application_id FK "ref applications"
         ObjectId job_id FK "ref jobs"
         ObjectId company_id FK "ref companies"
-        ObjectId interviewer_id FK "PARTIAL UNIQUE 1 khi SCHEDULED"
-        ObjectId candidate_id FK "PARTIAL UNIQUE 2 khi SCHEDULED"
-        date interview_date "thuoc ca 2 PARTIAL UNIQUE"
-        string time_slot "thuoc ca 2 PARTIAL UNIQUE, VD 09:00-10:00"
+        ObjectId interviewer_id FK "ref users HR"
+        ObjectId candidate_id FK "ref users CANDIDATE"
+        date interview_date "ngay lich luu tai UTC 00:00"
+        string time_slot "gio Viet Nam, VD 09:00-10:00"
+        array slot_minutes "phut trong ca, dung cho PARTIAL UNIQUE"
+        object legacy_slot "ngay va ca goc neu migration chuan hoa"
         string mode "ONLINE | OFFLINE"
         string location_or_link
         string result "PENDING | PASS | FAIL"
@@ -129,37 +141,71 @@ erDiagram
 
 > Ghi chú: chú thích thuộc tính trong `erDiagram` được viết không dấu và tránh ký tự `{ } ≥` để tương thích với nhiều trình render Mermaid (GitHub, mermaid.live, VS Code). Đặc tả đầy đủ xem các bảng bên dưới.
 
-## 2. Danh mục ràng buộc Unique / Partial Unique
+## 2. Chỉ mục và ràng buộc
 
-| Collection | Index | Loại | Mục đích nghiệp vụ |
+Sau năm [migration](../../backend/migrations/), bảy collection có **23 chỉ mục do dự án tạo**. Con số này gồm 9 chỉ mục duy nhất và 14 chỉ mục phục vụ truy vấn, ngoài các chỉ mục `_id` tự động. Ký hiệu `FK` trong sơ đồ diễn tả tham chiếu bằng `ObjectId`. Backend kiểm tra liên kết khi ghi và `db:verify` đối chiếu lại chúng.
+
+### 2.1. Chín chỉ mục duy nhất
+
+| Collection | Tên chỉ mục | Khóa theo thứ tự | Điều kiện áp dụng |
 | --- | --- | --- | --- |
-| `users` | `{ email: 1 }` | **Unique** | Mỗi email chỉ một tài khoản |
-| `companies` | `{ tax_code: 1 }` | **Unique** | Mỗi mã số thuế chỉ đăng ký một doanh nghiệp (Bước 1) |
-| `applications` | `{ candidate_id: 1, job_id: 1 }` | **Compound Unique** | Chặn ứng viên nộp trùng một tin (Bước 4) |
-| `interviews` | `{ interviewer_id: 1, interview_date: 1, time_slot: 1 }` + `partialFilterExpression: { status: "SCHEDULED" }` | **Partial Unique** | Chặn HR bị xếp 2 lịch cùng ca (Bước 5) |
-| `interviews` | `{ candidate_id: 1, interview_date: 1, time_slot: 1 }` + `partialFilterExpression: { status: "SCHEDULED" }` | **Partial Unique** | Chặn ứng viên bị xếp 2 lịch cùng ca (Bước 5) |
-| `saved_jobs` | `{ candidate_id: 1, job_id: 1 }` | **Compound Unique** | Một tin chỉ lưu một lần |
+| `users` | `uq_users_email` | `email` | Mọi tài khoản |
+| `companies` | `uq_companies_tax_code` | `tax_code` | Mọi công ty |
+| `applications` | `uq_applications_candidate_job` | `candidate_id, job_id` | Kể cả đơn đã rút hoặc bị từ chối |
+| `saved_jobs` | `uq_saved_jobs_candidate_job` | `candidate_id, job_id` | Mọi tin lưu |
+| `resumes` | `puq_resumes_candidate_default` | `candidate_id` | `is_default: true` |
+| `interviews` | `puq_interviews_interviewer_slot` | `interviewer_id, interview_date, time_slot` | `status: "SCHEDULED"` |
+| `interviews` | `puq_interviews_candidate_slot` | `candidate_id, interview_date, time_slot` | `status: "SCHEDULED"` |
+| `interviews` | `puq_interviews_interviewer_minutes` | `interviewer_id, interview_date, slot_minutes` | `status: "SCHEDULED"` |
+| `interviews` | `puq_interviews_candidate_minutes` | `candidate_id, interview_date, slot_minutes` | `status: "SCHEDULED"` |
 
-> Partial Unique chỉ áp dụng cho lịch `SCHEDULED`: lịch đã `CANCELLED` / `COMPLETED` không chiếm ca, cho phép xếp lại cùng khung giờ.
+Mọi khóa trong bảng trên đều tăng dần. Hai chỉ mục theo `time_slot` chặn trùng ca chính xác. Hai chỉ mục đa khóa theo `slot_minutes` chặn cả trường hợp giao nhau một phần. Ngày lịch theo giờ Việt Nam được lưu dưới dạng ngày UTC lúc 00:00. Trường `time_slot` chứa khung giờ địa phương, còn `slot_minutes` chứa từng phút từ lúc bắt đầu đến ngay trước lúc kết thúc.
 
-## 3. Danh mục trường nhúng (Embedded)
+Ví dụ, `09:00-10:00` chiếm các phút 540–599. Ca `09:30-10:30` trùng 30 phút nên cùng người phỏng vấn hoặc ứng viên không thể nhận cả hai ca trong một ngày. Ca `10:00-11:00` bắt đầu ở phút 600 và không trùng. Lịch `CANCELLED` hoặc `COMPLETED` giải phóng các khóa này. Migration giữ giá trị gốc trong `legacy_slot` khi phải chuẩn hóa ngày hoặc chuỗi giờ cũ.
 
-| Collection | Trường nhúng | Cấu trúc | Lý do |
-| --- | --- | --- | --- |
-| `jobs` | `company_snapshot` | `{ company_id, name, logo_url, city }` | **Extended Reference** — hiển thị danh sách tin & `$facet` không cần `$lookup` sang `companies` |
-| `jobs` | `skills[]` | `string[]` (< 15 phần tử) | Lọc / facet theo kỹ năng trực tiếp, Multikey Index |
-| `jobs` | `salary_range` | `{ min, max, currency }` | Luôn đọc cùng tin, dùng cho `$bucket` mức lương |
-| `jobs` | `location` | `{ city, address }` | Lọc theo thành phố |
-| `resumes` | `skills[]`, `experiences[]`, `educations[]` | mảng nhỏ, có giới hạn | Thuộc về CV, luôn đọc/ghi cùng CV |
-| `applications` | `status_history[]` | `{ status, changed_by, note, changed_at }` | Vòng đời đơn hữu hạn (≤ 7 trạng thái), lưu vết kiểm toán |
+### 2.2. Mười bốn chỉ mục truy vấn
 
-## 4. So sánh chiến lược Nhúng (Embedding) và Tham chiếu (Referencing)
+Các trường dưới đây được liệt kê đúng thứ tự khóa. Dấu `−` cho biết trường được sắp giảm dần. Các khóa còn lại tăng dần, trừ chỉ mục văn bản.
 
-| Tiêu chí | Nhúng (Embedding) | Tham chiếu (Referencing) |
+| Collection | Tên chỉ mục | Trường |
 | --- | --- | --- |
-| **Áp dụng tại** | `jobs.company_snapshot`, `jobs.skills[]`, `jobs.salary_range`, `jobs.location`, `resumes.experiences[]/educations[]/skills[]`, `applications.status_history[]` | Tách riêng `applications`, `interviews`, `resumes`, `jobs`, `saved_jobs`; liên kết bằng `ObjectId` |
-| **Mẫu thiết kế** | Extended Reference (`company_snapshot`), Subset / mảng nhỏ có giới hạn (< 15 phần tử) | One-to-Many / Many-to-Many qua collection trung gian |
-| **Lợi ích chính** | Một lần đọc lấy đủ dữ liệu hiển thị; `$facet` trên `jobs` **không cần `$lookup`** → nhanh trên 500K bản ghi | Tránh **Unbounded Array** (một tin hot có thể nhận hàng nghìn đơn) chạm trần **16MB BSON**; đặt được **Unique / Partial Unique Index** trên từng đơn, từng lịch |
-| **Đánh đổi** | Dữ liệu trùng lặp → phải đồng bộ khi `companies` đổi tên/logo (Mongoose Hook đồng bộ `company_snapshot`) | Cần `$lookup` hoặc truy vấn thứ 2 khi xem chi tiết; ghi nhiều document → cần **ACID Transaction** |
-| **Tần suất thay đổi** | Dữ liệu ít đổi (tên công ty, logo, thành phố) hoặc gắn chặt vòng đời cha | Dữ liệu tăng liên tục, có vòng đời độc lập (đơn, lịch phỏng vấn) |
-| **Ví dụ quyết định** | `company_snapshot` nhúng vào `jobs` vì danh sách tin được đọc hàng nghìn lần/ngày, còn công ty hiếm khi đổi tên | `applications` không nhúng vào `jobs.applications[]` vì không giới hạn số lượng và cần Compound Unique `{candidate_id, job_id}` |
+| `jobs` | `idx_jobs_status_snapshot_city_mode_created` | `status, company_snapshot.city, work_mode, −created_at` |
+| `jobs` | `idx_jobs_status_location_city_mode_created` | `status, location.city, work_mode, −created_at` |
+| `jobs` | `idx_jobs_company_status_created` | `company_snapshot.company_id, status, −created_at` |
+| `jobs` | `idx_jobs_skills_status_created` | `skills, status, −created_at` |
+| `jobs` | `idx_jobs_text_search` | `search_normalized` và `title` dạng text, trọng số lần lượt 5 và 10, `default_language: "none"` |
+| `applications` | `idx_applications_company_status_created` | `company_id, status, −created_at` |
+| `applications` | `idx_applications_candidate_created` | `candidate_id, −created_at` |
+| `applications` | `idx_applications_job_status` | `job_id, status` |
+| `resumes` | `idx_resumes_candidate_default` | `candidate_id, −is_default, −created_at` |
+| `resumes` | `idx_resumes_skills_created` | `skills, −created_at` |
+| `interviews` | `idx_interviews_company_status_date` | `company_id, status, interview_date, time_slot` |
+| `interviews` | `idx_interviews_candidate_date` | `candidate_id, interview_date, time_slot` |
+| `interviews` | `idx_interviews_application_status` | `application_id, status` |
+| `interviews` | `idx_interviews_job_company_status` | `job_id, company_id, status` |
+
+## 3. Dữ liệu nhúng và dữ liệu tham chiếu
+
+| Trường | Nội dung và vòng đời |
+| --- | --- |
+| `jobs.company_snapshot` | Gồm `company_id`, `name`, `logo_url`, `city`. Khi công ty sửa tên, logo hoặc thành phố, hook cập nhật theo lô cả bản sao công ty và `search_normalized` trong giao dịch. `location.city` vẫn là nơi làm việc của tin. |
+| `jobs.skills`, `jobs.location`, `jobs.salary_range` | API nhận tối đa 15 kỹ năng cho một tin. Thành phố, địa chỉ và dải lương đi cùng tin. Bộ lọc lương dùng điều kiện giao khoảng, nên tin có mức 20–35 triệu xuất hiện trong cả nhóm 15–30 và 30–50 triệu. |
+| `resumes.skills`, `experiences`, `educations` | CV chứa thông tin kỹ năng, kinh nghiệm và học vấn. Ngày kết thúc có thể trống hoặc từ ngày bắt đầu trở đi. GPA nếu có nằm trong khoảng 0–4. |
+| `applications.resume_snapshot` | Đơn mới giữ `title`, `summary`, `skills`, `experiences`, `educations` và `is_default` khi nộp. Với đơn cũ thiếu bản chụp, lần sửa hoặc ẩn CV đầu tiên lưu bản còn biết trước thay đổi và đánh dấu `resume_snapshot_source: "BEFORE_EDIT"`. Bản này có thể khác CV ở thời điểm nộp. |
+| `applications.job_snapshot` | Đơn mới giữ `title`, `description`, `skills`, `location`, `work_mode`, `salary_range`, `company_snapshot` và `deadline` của tin tại thời điểm ứng tuyển. Trường này có thể thiếu ở đơn cũ. |
+| `applications.status_history` | Mỗi mốc gồm `status`, `changed_by`, `note` và `changed_at`. Đặt lại lịch khi đơn vẫn ở `INTERVIEW` cập nhật mốc cuối. Từng lịch cũ vẫn được lưu riêng trong `interviews`. |
+
+Mỗi đơn vẫn tham chiếu `job_id` và `resume_id` để truy ngược bản gốc. Việc gỡ tin hoặc ẩn CV ghi `archived_at` thay vì xóa bản ghi. Gỡ tin đồng thời chuyển tin sang `CLOSED`. Ẩn CV mặc định sẽ bỏ cờ mặc định và chọn CV còn lại được cập nhật gần nhất nếu có. Chỉ mục duy nhất cho phép mỗi ứng viên có tối đa một CV mặc định.
+
+`jobs.applied_count` đếm toàn bộ đơn của tin, kể cả đơn đã rút. `jobs.hired_count` chỉ đếm đơn `HIRED`. Giao dịch nộp đơn và chốt tuyển cập nhật bộ đếm cùng bản ghi ứng tuyển. [Quy trình nghiệp vụ](use-case.md) mô tả các điều kiện và chuyển trạng thái.
+
+## 4. Bốn view báo cáo
+
+| View | Nguồn | Chức năng |
+| --- | --- | --- |
+| `v_recruitment_funnel` | `applications` | Nhóm đơn theo công ty và tin, đếm trạng thái và tính tỷ lệ trúng tuyển. |
+| `v_hot_skills_stats` | `jobs` | Tổng hợp kỹ năng và lương của các tin mở chưa gỡ, chưa hết hạn, còn chỗ nhận đơn và còn chỉ tiêu. |
+| `v_report_jobs` | `jobs` | Cung cấp mã tin, tiêu đề, trạng thái, chỉ tiêu, mã và tên công ty để ghép thông tin sau phân trang. |
+| `v_report_interviews` | `interviews` | Chỉ cung cấp mã đơn, tin, công ty và trạng thái để đếm lịch đang chờ và số đơn đã phỏng vấn. |
+
+Tài khoản báo cáo đọc bốn view qua quyền `find`. API lọc theo công ty của HR trước khi trả dữ liệu phễu. Hai view phụ không chứa tên ứng viên, liên kết họp, ghi chú hay nội dung CV.

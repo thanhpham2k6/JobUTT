@@ -101,6 +101,8 @@ async function getTransporter(): Promise<{
     return { transporter: cachedTransporter, mode: 'smtp' };
   }
 
+  if (env.NODE_ENV === 'production') return null;
+
   // Ở môi trường development chưa cấu hình SMTP thật: tự tạo hộp thư thử nghiệm Ethereal
   try {
     const testAccount = await Promise.race([
@@ -139,6 +141,10 @@ export async function sendVerificationEmail(
 
   try {
     const transportInfo = await getTransporter();
+    if (env.NODE_ENV === 'production' && transportInfo?.mode !== 'smtp') {
+      console.error('[mailer] SMTP chưa được cấu hình. Không gửi được thư xác nhận.');
+      return { sent: false, mode: 'failed' };
+    }
     if (!transportInfo) {
       console.log(`[mailer] Verification link for ${payload.to}: ${payload.verifyUrl}`);
       return {
@@ -168,7 +174,7 @@ export async function sendVerificationEmail(
 
     return { sent: true, mode: 'smtp' };
   } catch (err) {
-    console.error('[mailer] Không thể gửi email xác nhận:', err);
+    console.error('[mailer] Không thể gửi email xác nhận', err instanceof Error ? err.name : '');
     if (env.NODE_ENV !== 'production') {
       console.log(`[mailer] Fallback verify URL for ${payload.to}: ${payload.verifyUrl}`);
       return {

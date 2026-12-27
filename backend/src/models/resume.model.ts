@@ -26,6 +26,7 @@ export interface IResume {
   experiences: IResumeExperience[];
   educations: IResumeEducation[];
   is_default: boolean;
+  archived_at?: Date;
   created_at: Date;
   updated_at: Date;
 }
@@ -49,7 +50,7 @@ export function buildResumeSearchNormalized(params: {
   return normalizeVietnamese(parts.filter(Boolean).join(' '));
 }
 
-const experienceSchema = new Schema<IResumeExperience>(
+export const experienceSchema = new Schema<IResumeExperience>(
   {
     company: {
       type: String,
@@ -75,7 +76,7 @@ const experienceSchema = new Schema<IResumeExperience>(
   { _id: false }
 );
 
-const educationSchema = new Schema<IResumeEducation>(
+export const educationSchema = new Schema<IResumeEducation>(
   {
     school: {
       type: String,
@@ -140,6 +141,7 @@ const resumeSchema = new Schema<IResumeDocument>(
       type: Boolean,
       default: false,
     },
+    archived_at: Date,
   },
   {
     collection: 'resumes',

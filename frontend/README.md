@@ -1,5 +1,7 @@
 # JobUTT Web Frontend
 
+> [Hướng dẫn cài đặt và nâng cấp an toàn](../docs/DEPLOY_GUIDE.md) · [Kết quả kiểm thử sau tuần 10](../docs/reports/JobUTT_KiemThu_Va_NangCap.md)
+
 > **React 18 + Vite + TypeScript + Tailwind CSS + Axios** — Giao diện Web tiếng Việt mang nhận diện **Trường Đại học Công nghệ Giao thông Vận tải (UTT)** của đồ án **JobUTT** (Đề tài 3 · Nhóm 1 · Lớp `75DCHT21` · **GVHD: ThS. Trần Đức Thắng**).
 
 ## 1. Yêu cầu môi trường
@@ -81,11 +83,8 @@ npm run build
 npm run dev
 ```
 
-## 5. Tài khoản Demo nhanh (trên dữ liệu 191,001 bản ghi)
+## 5. Demo và kiểm thử
 
-| Vai trò | Email | Mật khẩu | Chức năng kiểm chứng nổi bật |
-| --- | --- | --- | --- |
-| `ADMIN` | `admin@jobutt.edu.vn` | `Admin@123456` | Duyệt doanh nghiệp (`VERIFIED`/`REJECTED`), Khóa tài khoản (`LOCKED`), xem toàn bộ Views (`/analytics`) |
-| `HR` (`ACTIVE`) | `hr2@jobutt-seed.vn` | `SeedPass@123` | Sửa công ty đồng bộ `company_snapshot`, 48 tin tuyển dụng, 76 đơn, đặt lịch PV (`409` trùng ca), chốt `HIRED` |
-| `CANDIDATE` (`ACTIVE`) | `candidate2@jobutt-seed.vn` | `SeedPass@123` | Tìm việc `$facet`, 2 phiên bản CV, lưu tin, nộp CV ACID & xem timeline `status_history[]` |
-| `HR` (`LOCKED`) | `hr1@jobutt-seed.vn` | `SeedPass@123` | Kiểm chứng chặn tài khoản bị khóa trả `HTTP 403 ACCOUNT_LOCKED` |
+Tài khoản `hr2@jobutt-seed.vn` và `candidate2@jobutt-seed.vn` dùng `SEED_DEMO_PASSWORD` nếu đã cấu hình khi seed. ADMIN dùng `SEED_ADMIN_EMAIL` và mật khẩu được đặt khi tạo tài khoản. Không nạp lại dữ liệu để thay mật khẩu.
+
+Chạy `npm run test:e2e` với Chromium hoặc Chrome để kiểm tra giao diện bằng API mô phỏng. Từ gốc dự án, `npm --prefix backend run test:fullstack` chạy thêm kịch bản nộp và sửa CV rồi kiểm tra bản nộp từ tài khoản HR trên MongoDB tạm.

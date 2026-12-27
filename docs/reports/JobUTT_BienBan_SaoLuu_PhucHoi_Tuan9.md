@@ -1,5 +1,8 @@
 # BIÊN BẢN DIỄN TẬP SAO LƯU NÓNG & PHỤC HỒI THẢM HỌA CSDL (TUẦN 9)
 
+> [Hướng dẫn cài đặt và nâng cấp an toàn](../DEPLOY_GUIDE.md) · [Kết quả kiểm thử sau tuần 10](../reports/JobUTT_KiemThu_Va_NangCap.md)
+> Tài liệu này ghi nhận giai đoạn thực hiện đồ án. Các số liệu và câu lệnh cũ được giữ để đối chiếu. Khi vận hành, dùng hướng dẫn cập nhật ở trên.
+
 > **Dự án:** JobUTT — Hệ thống Tuyển dụng và Tìm việc làm trực tuyến (Đề tài 3, Nhóm 1, Lớp 75DCHT21, UTT)
 > **Giảng viên hướng dẫn:** ThS. Trần Đức Thắng
 > **Phụ trách chính:** Nguyễn Quang Lương, Phạm Văn Thanh (Nhóm 1 nghiệm thu)

@@ -57,13 +57,14 @@ export const listJobsQuerySchema = paginationQuerySchema.extend({
 
 export const searchJobsQuerySchema = paginationQuerySchema
   .extend({
-    q: z.string().trim().min(1).optional(),
+    q: z.string().trim().min(1).max(250).optional(),
+    disjunctive: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
     city: z.string().trim().min(1).optional(),
     work_mode: z.enum(JOB_WORK_MODES).optional(),
     skill: z.string().trim().min(1).optional(),
     salary_min: z.coerce.number().min(0).optional(),
     salary_max: z.coerce.number().min(0).optional(),
-    status: z.enum(JOB_STATUSES).default('OPEN'),
+    status: z.enum(['OPEN', 'CLOSED', 'EXPIRED']).default('OPEN'),
   })
   .refine(
     (q) =>

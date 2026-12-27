@@ -2,8 +2,6 @@ import mongoose, { Types } from 'mongoose';
 import request from 'supertest';
 import app from '../../src/app';
 
-export const EXPECTED_SEEDED_TOTAL = 191001;
-
 export const COLLECTION_NAMES = [
   'companies',
   'users',
@@ -122,8 +120,8 @@ export class SuiteTracker {
 
   async loginAsAdmin(): Promise<{ token: string; user: RegisteredAccount['user'] }> {
     const res = await request(app).post('/api/auth/login').send({
-      email: 'admin@jobutt.edu.vn',
-      password: process.env.SEED_ADMIN_PASSWORD || 'Admin@123456',
+      email: process.env.SEED_ADMIN_EMAIL || 'admin@jobutt.edu.vn',
+      password: process.env.SEED_ADMIN_PASSWORD,
     });
 
     if (res.status !== 200) {
@@ -315,7 +313,7 @@ export class SuiteTracker {
   /**
    * Xóa sạch ĐÚNG các bản ghi do suite kiểm thử hiện tại tạo ra theo danh sách _id
    * và prefix định danh riêng (@jest.jobutt.test / JEST-<runTag>-).
-   * Tuyệt đối KHÔNG gọi deleteMany({}) để bảo toàn nguyên vẹn 191,001 bản ghi seed.
+   * Tuyệt đối KHÔNG gọi deleteMany({}) để bảo toàn bộ dữ liệu ban đầu.
    */
   async cleanup(): Promise<void> {
     const db = mongoose.connection.db;
@@ -409,11 +407,11 @@ export class SuiteTracker {
 export async function assertSeededBaselineIntact(baseline: CollectionSnapshot): Promise<void> {
   const after = await getCollectionCounts();
   expect(after.counts).toEqual(baseline.counts);
-  expect(after.total).toBe(EXPECTED_SEEDED_TOTAL);
+  expect(after.total).toBe(baseline.total);
 
   const adminDoc = await mongoose.connection.db
     ?.collection('users')
-    .findOne({ email: 'admin@jobutt.edu.vn' }, { projection: { role: 1, status: 1 } });
+    .findOne({ email: process.env.SEED_ADMIN_EMAIL || 'admin@jobutt.edu.vn' }, { projection: { role: 1, status: 1 } });
   expect(adminDoc).not.toBeNull();
   expect(adminDoc?.role).toBe('ADMIN');
   expect(adminDoc?.status).toBe('ACTIVE');

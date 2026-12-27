@@ -37,7 +37,7 @@ export const authenticate: RequestHandler = async (
     }
 
     const user = await UserModel.findById(payload.sub)
-      .select('email role status company_id')
+      .select('email role status company_id email_verified')
       .lean();
 
     if (!user) {
@@ -50,6 +50,10 @@ export const authenticate: RequestHandler = async (
         403,
         'ACCOUNT_LOCKED'
       );
+    }
+
+    if (env.REQUIRE_EMAIL_VERIFICATION && user.email_verified === false) {
+      throw new AppError('Vui lòng xác nhận email trước khi tiếp tục', 403, 'EMAIL_NOT_VERIFIED');
     }
 
     req.user = {

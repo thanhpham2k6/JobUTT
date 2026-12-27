@@ -7,6 +7,7 @@ import {
   applyJobBodySchema,
   hireApplicationBodySchema,
   listApplicationsQuerySchema,
+  updateApplicationStatusBodySchema,
 } from './application.schema';
 
 const router = Router();
@@ -31,6 +32,14 @@ router.get(
   authenticate,
   validate({ params: idParamSchema }),
   applicationController.getApplicationById
+);
+
+router.patch(
+  '/:id/status',
+  authenticate,
+  authorizeRoles('HR', 'CANDIDATE'),
+  validate({ params: idParamSchema, body: updateApplicationStatusBodySchema }),
+  applicationController.updateApplicationStatus
 );
 
 router.patch(

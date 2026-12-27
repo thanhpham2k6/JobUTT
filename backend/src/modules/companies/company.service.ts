@@ -1,10 +1,12 @@
-import { FilterQuery } from 'mongoose';
+import { FilterQuery, Types } from 'mongoose';
 import { assertCompanyOwnership } from '../../middlewares/auth.middleware';
 import { CompanyModel, ICompanyDocument } from '../../models/company.model';
+import { JobModel } from '../../models/job.model';
 import { UserModel } from '../../models/user.model';
 import { AuthUser } from '../../types/express';
 import { AppError } from '../../utils/app-error';
 import { buildPaginationMeta } from '../../utils/pagination';
+import { runInTransaction } from '../../utils/transaction';
 import {
   CreateCompanyInput,
   ListCompaniesQuery,
@@ -13,28 +15,28 @@ import {
 } from './company.schema';
 
 export async function createCompany(input: CreateCompanyInput, requester: AuthUser) {
-  if (requester.company_id) {
-    throw new AppError(
-      'Tài khoản HR đã thuộc về một doanh nghiệp khác',
-      400,
-      'HR_ALREADY_HAS_COMPANY'
+  return runInTransaction(async (session) => {
+    // Gắn HR bằng điều kiện ghi trong DB. Hai yêu cầu đồng thời không thể
+    // cùng tạo thành công rồi ghi đè company_id của nhau.
+    const companyId = new Types.ObjectId();
+    const linked = await UserModel.updateOne(
+      { _id: requester.id, role: 'HR', status: 'ACTIVE', company_id: null },
+      { $set: { company_id: companyId } },
+      { session }
     );
-  }
-
-  const company = await CompanyModel.create({
-    tax_code: input.tax_code,
-    name: input.name,
-    logo_url: input.logo_url,
-    size: input.size,
-    address: input.address,
-    city: input.city,
-    description: input.description,
-    verified_status: 'PENDING',
+    if (!linked.matchedCount) {
+      throw new AppError(
+        'Tài khoản HR đã thuộc về một doanh nghiệp khác',
+        400,
+        'HR_ALREADY_HAS_COMPANY'
+      );
+    }
+    const [company] = await CompanyModel.create(
+      [{ ...input, _id: companyId, verified_status: 'PENDING' }],
+      { session }
+    );
+    return company;
   });
-
-  await UserModel.findByIdAndUpdate(requester.id, { company_id: company._id });
-
-  return company;
 }
 
 export async function listCompanies(query: ListCompaniesQuery) {
@@ -74,28 +76,39 @@ export async function updateCompany(
 ) {
   assertCompanyOwnership(requester, companyId);
 
-  const updated = await CompanyModel.findByIdAndUpdate(companyId, input, {
-    new: true,
-    runValidators: true,
-  }).lean();
-
-  if (!updated) {
-    throw new AppError('Không tìm thấy doanh nghiệp', 404, 'COMPANY_NOT_FOUND');
-  }
-
-  return updated;
+  return runInTransaction(async (session) => {
+    const updated = await CompanyModel.findByIdAndUpdate(companyId, input, {
+      new: true,
+      runValidators: true,
+      session,
+    }).lean();
+    if (!updated) {
+      throw new AppError('Không tìm thấy doanh nghiệp', 404, 'COMPANY_NOT_FOUND');
+    }
+    return updated;
+  });
 }
 
 export async function verifyCompany(companyId: string, input: VerifyCompanyInput) {
-  const updated = await CompanyModel.findByIdAndUpdate(
-    companyId,
-    { verified_status: input.verified_status },
-    { new: true, runValidators: true }
-  ).lean();
-
-  if (!updated) {
-    throw new AppError('Không tìm thấy doanh nghiệp', 404, 'COMPANY_NOT_FOUND');
-  }
-
-  return updated;
+  return runInTransaction(async (session) => {
+    const updated = await CompanyModel.findByIdAndUpdate(
+      companyId,
+      { verified_status: input.verified_status },
+      { new: true, runValidators: true, session }
+    ).lean();
+    if (!updated) {
+      throw new AppError('Không tìm thấy doanh nghiệp', 404, 'COMPANY_NOT_FOUND');
+    }
+    if (updated.verified_status === 'REJECTED') {
+      // Cùng ghi vào jobs với giao dịch nộp đơn. Nếu hai thao tác đồng thời,
+      // một bên phải đọc lại trạng thái mới nhất sau khi thử lại.
+      await JobModel.updateMany(
+        { 'company_snapshot.company_id': updated._id, status: 'OPEN' },
+        { $set: { status: 'CLOSED' } },
+        { session }
+      );
+    }
+    // Khi duyệt lại, HR phải chủ động mở tin còn phù hợp.
+    return updated;
+  });
 }

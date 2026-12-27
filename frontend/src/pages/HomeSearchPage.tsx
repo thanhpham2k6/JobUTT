@@ -107,6 +107,7 @@ export const HomeSearchPage: React.FC = () => {
   const [salaryOptions, setSalaryOptions] = useState<
     Array<{ bucket: string; label: string; count: number }>
   >([]);
+  const [highSalaryCount, setHighSalaryCount] = useState(0);
   const [featuredSkills, setFeaturedSkills] = useState<Array<{ skill: string; count: number }>>([]);
   const [savedJobIds, setSavedJobIds] = useState<Set<string>>(new Set());
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
@@ -124,11 +125,12 @@ export const HomeSearchPage: React.FC = () => {
     }
   }, [searchParams, setSearchParams]);
 
-  const fetchSearch = useCallback(async () => {
+  const fetchSearch = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     try {
       const range = salaryBucket ? SALARY_BUCKET_RANGES[salaryBucket] : undefined;
       const params: SearchJobsParams = {
+        disjunctive: true,
         q: appliedQ || undefined,
         city: city || undefined,
         work_mode: workMode || undefined,
@@ -139,28 +141,14 @@ export const HomeSearchPage: React.FC = () => {
         page,
         limit: 12,
       };
-      const [res, cityRes, workModeRes, salaryRes] = await Promise.all([
-        searchJobsApi(params),
-        city ? searchJobsApi({ ...params, city: undefined, page: 1, limit: 1 }) : Promise.resolve(null),
-        workMode
-          ? searchJobsApi({ ...params, work_mode: undefined, page: 1, limit: 1 })
-          : Promise.resolve(null),
-        salaryBucket
-          ? searchJobsApi({
-              ...params,
-              salary_min: undefined,
-              salary_max: undefined,
-              page: 1,
-              limit: 1,
-            })
-          : Promise.resolve(null),
-      ]);
+      const res = await searchJobsApi(params, signal);
+      if (signal.aborted) return;
 
       setFacetData(res.data);
       setPagination(res.pagination);
 
       // Disjunctive city facet: giữ các thành phố anh em hiển thị để chuyển trực tiếp 1 cú nhấp
-      const rawCities = (cityRes ?? res).data.by_city;
+      const rawCities = res.data.by_city;
       if (city && !rawCities.some((item) => item.city === city)) {
         setCityOptions([...rawCities, { city, count: 0 }]);
       } else {
@@ -168,7 +156,7 @@ export const HomeSearchPage: React.FC = () => {
       }
 
       // Disjunctive work mode facet theo thứ tự chuẩn
-      const rawWorkModes = (workModeRes ?? res).data.by_work_mode;
+      const rawWorkModes = res.data.by_work_mode;
       const workModeMap = new Map(rawWorkModes.map((item) => [item.work_mode, item.count]));
       setWorkModeOptions(
         WORK_MODE_ORDER.map((mode) => ({
@@ -178,8 +166,10 @@ export const HomeSearchPage: React.FC = () => {
       );
 
       // Disjunctive salary facet theo thứ tự chuẩn
-      const rawSalaries = (salaryRes ?? res).data.by_salary_bucket;
+      const rawSalaries = res.data.by_salary_bucket;
       const salaryMap = new Map(rawSalaries.map((item) => [String(item.bucket), item.count]));
+      // Các khoảng lương có thể giao nhau, không cộng các nhóm con.
+      setHighSalaryCount(salaryMap.get('30000000+') ?? 0);
       setSalaryOptions(
         SALARY_BUCKET_ORDER.map((bucket) => ({
           bucket,
@@ -199,14 +189,23 @@ export const HomeSearchPage: React.FC = () => {
         setFeaturedSkills(res.data.by_skills.slice(0, 8));
       }
     } catch (err) {
+      if (signal.aborted) return;
+      setFacetData(null);
+      setPagination({ page: 1, limit: 12, total: 0, total_pages: 1 });
+      setCityOptions([]);
+      setWorkModeOptions([]);
+      setSalaryOptions([]);
+      setHighSalaryCount(0);
       showError(err, 'Không thể tải danh sách việc làm');
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [appliedQ, city, workMode, skill, salaryBucket, page, showError]);
 
   useEffect(() => {
-    void fetchSearch();
+    const controller = new AbortController();
+    void fetchSearch(controller.signal);
+    return () => controller.abort();
   }, [fetchSearch]);
 
   // Đồng bộ khi URL query thay đổi (từ Navbar, Footer hoặc điều hướng liên kết chéo)
@@ -344,9 +343,6 @@ export const HomeSearchPage: React.FC = () => {
   };
 
   const hasFilters = Boolean(appliedQ || city || workMode || skill || salaryBucket);
-  const highSalaryCount =
-    (salaryOptions.find((item) => item.bucket === '30000000')?.count ?? 0) +
-    (salaryOptions.find((item) => item.bucket === '50000000+')?.count ?? 0);
 
   return (
     <div>

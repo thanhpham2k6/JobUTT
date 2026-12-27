@@ -62,13 +62,11 @@ export const AnalyticsPage: React.FC = () => {
       acc.total += row.total_applications;
       acc.applied += row.by_status.APPLIED || 0;
       acc.screening += row.by_status.SCREENING || 0;
-      acc.interview += row.by_status.INTERVIEW || 0;
-      acc.offer += row.by_status.OFFER || 0;
+      acc.interview += row.reached_interview_count;
       acc.hired += row.by_status.HIRED || 0;
-      acc.rejected += row.by_status.REJECTED || 0;
       return acc;
     },
-    { total: 0, applied: 0, screening: 0, interview: 0, offer: 0, hired: 0, rejected: 0 }
+    { total: 0, applied: 0, screening: 0, interview: 0, hired: 0 }
   );
 
   const funnelStages = [
@@ -76,8 +74,8 @@ export const AnalyticsPage: React.FC = () => {
     { key: 'Đang chờ xử lý', value: funnelTotals.applied, color: 'bg-navy-600' },
     { key: 'Đang sàng lọc', value: funnelTotals.screening, color: 'bg-utt-400' },
     {
-      key: 'Vào vòng phỏng vấn & Đề nghị',
-      value: funnelTotals.interview + funnelTotals.offer + funnelTotals.hired,
+      key: 'Hồ sơ đã phỏng vấn',
+      value: funnelTotals.interview,
       color: 'bg-utt-600',
     },
     { key: 'Trúng tuyển', value: funnelTotals.hired, color: 'bg-emerald-600' },
@@ -95,8 +93,8 @@ export const AnalyticsPage: React.FC = () => {
             Thống kê Tuyển dụng &amp; Thị trường Kỹ năng
           </h1>
           <p className="mt-1 text-xs text-slate-600">
-            Tổng quan hiệu quả chuyển đổi hồ sơ và xu hướng mức lương theo kỹ năng. Phạm vi hiển
-            thị: <strong>{user?.role === 'ADMIN' ? 'Toàn hệ thống' : 'Doanh nghiệp của bạn'}</strong>.
+            Phễu tuyển dụng của <strong>{user?.role === 'ADMIN' ? 'toàn hệ thống' : 'doanh nghiệp của bạn'}</strong>
+            {' '}và xu hướng mức lương theo kỹ năng trên thị trường.
           </p>
         </div>
       </div>
@@ -110,8 +108,8 @@ export const AnalyticsPage: React.FC = () => {
               Phễu chuyển đổi tuyển dụng
             </h2>
             <p className="text-xs text-slate-500">
-              Tỷ lệ chuyển đổi từ tiếp nhận hồ sơ đến phỏng vấn và trúng tuyển theo từng tin đăng (
-              {funnelPagination.total.toLocaleString('vi-VN')} tin tuyển dụng).
+              {funnelPagination.total.toLocaleString('vi-VN')} tin tuyển dụng. Mỗi hồ sơ đã phỏng vấn
+              được tính một lần, kể cả khi đã hoàn thành nhiều vòng.
             </p>
           </div>
         </div>
@@ -120,7 +118,7 @@ export const AnalyticsPage: React.FC = () => {
         {!loadingFunnel && funnelRows.length > 0 && (
           <div className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">
-              Biểu đồ Phễu tổng hợp (Top {funnelRows.length} tin trang {funnelPagination.page})
+              Tổng hợp {funnelRows.length} tin trên trang {funnelPagination.page}
             </div>
             <div className="space-y-2.5">
               {funnelStages.map((stage) => {
@@ -164,7 +162,8 @@ export const AnalyticsPage: React.FC = () => {
                 <tr>
                   <th className="px-3 py-2.5">Tin tuyển dụng / Doanh nghiệp</th>
                   <th className="px-3 py-2.5 text-right">Tổng đơn</th>
-                  <th className="px-3 py-2.5 text-right">Lịch PV</th>
+                  <th className="px-3 py-2.5 text-right">Lịch đang chờ</th>
+                  <th className="px-3 py-2.5 text-right">Hồ sơ đã PV</th>
                   <th className="px-3 py-2.5 text-right">Trúng tuyển / Chỉ tiêu</th>
                   <th className="px-3 py-2.5 text-right">Tỷ lệ PV (%)</th>
                   <th className="px-3 py-2.5 text-right">Tỷ lệ trúng tuyển (%)</th>
@@ -184,6 +183,9 @@ export const AnalyticsPage: React.FC = () => {
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono text-slate-700">
                       {row.scheduled_interviews}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-mono text-slate-700">
+                      {row.reached_interview_count}
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono font-bold text-emerald-700">
                       {row.by_status.HIRED} / {row.hiring_quota}
