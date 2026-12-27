@@ -68,17 +68,13 @@ frontend/
 
 ## 3. Cài đặt & Cấu hình
 
-Chạy từ thư mục `frontend/`:
-
-```bash
-cd frontend
-npm install
-cp .env.example .env
-```
+Từ gốc dự án, chạy `npm --prefix frontend ci`. Nếu cần cấu hình riêng, chỉ tạo `frontend/.env` từ `frontend/.env.example` khi tệp đích chưa tồn tại.
 
 Mặc định `VITE_API_BASE_URL=/api` đi qua **Vite dev proxy** (`/api` → `http://localhost:5000`), tránh hoàn toàn lỗi CORS khi phát triển cục bộ. Có thể đặt `VITE_API_BASE_URL=http://localhost:5000/api` nếu gọi trực tiếp Backend (Backend đã mở CORS cho `http://localhost:5173`).
 
 ## 4. Lệnh chạy & Kiểm tra
+
+Chạy các lệnh sau trong `frontend/`.
 
 ```bash
 # Kiểm tra kiểu TypeScript (0 lỗi)

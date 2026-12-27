@@ -218,7 +218,11 @@ async function main() {
         await report.collection(name).findOne({}, { projection: { _id: 1 } });
         baseAccessFailures.push(name);
       } catch (err) {
-        if ((err as mongo.MongoServerError).code !== 13) throw err;
+        const mongoErr = err as mongo.MongoServerError;
+        const isUnauthorized =
+          mongoErr.code === 13 ||
+          (mongoErr.code === 8000 && /not allowed to do action/i.test(mongoErr.message ?? ''));
+        if (!isUnauthorized) throw err;
       }
     }
     const email = getAdminEmail();

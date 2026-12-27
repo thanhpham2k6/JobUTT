@@ -270,9 +270,13 @@ async function run() {
     throw new Error('Chưa có Text Index. Chạy migrate:up hoặc chỉ đo --phase=before.');
   }
 
-  const targetCompany = await db.collection('companies')
-    .find({ verified_status: 'VERIFIED' }).sort({ tax_code: 1 }).limit(1).next();
-  if (!targetCompany) throw new Error('Thiếu công ty đã duyệt để đo benchmark.');
+  const sampleInterviewApp = await db.collection('applications')
+    .findOne({ status: 'INTERVIEW' }, { projection: { company_id: 1 } });
+  const targetCompanyId = sampleInterviewApp?.company_id ?? (
+    await db.collection('companies')
+      .find({ verified_status: 'VERIFIED' }).sort({ tax_code: 1 }).limit(1).next()
+  )?._id;
+  if (!targetCompanyId) throw new Error('Thiếu công ty đã duyệt để đo benchmark.');
 
   const filters: Array<{
     id: string; name: string; collection: string; indexGroup: string; filter: mongo.Document;
@@ -283,7 +287,7 @@ async function run() {
     },
     {
       id: 'Q2', name: 'Đơn ứng tuyển theo công ty và trạng thái', collection: 'applications',
-      indexGroup: 'Compound ESR', filter: { company_id: targetCompany._id, status: 'INTERVIEW' },
+      indexGroup: 'Compound ESR', filter: { company_id: targetCompanyId, status: 'INTERVIEW' },
     },
     {
       id: 'Q3a', name: 'Lọc tin tuyển dụng theo kỹ năng', collection: 'jobs', indexGroup: 'Multikey',
@@ -301,9 +305,28 @@ async function run() {
 
   // Construct once. Both variants use exactly the same city, mode, expiration
   // instant and facet branches. Only the text search strategy changes.
+  // Stabilize $sort in results and tie-break by_skills before $limit so BEFORE
+  // (COLLSCAN) and AFTER (IXSCAN) return identical deterministic slices.
   const searchPipeline = buildSearchJobsPipeline({
     q: 'kỹ sư devops', city: 'Đà Nẵng', work_mode: 'HYBRID', status: 'OPEN', page: 1, limit: 20,
   }) as mongo.Document[];
+  const facetStage = searchPipeline.find((stage) => '$facet' in stage)?.$facet as
+    | Record<string, mongo.Document[]>
+    | undefined;
+  if (facetStage) {
+    if (Array.isArray(facetStage.results)) {
+      facetStage.results = facetStage.results.map((stage) =>
+        '$sort' in stage ? { $sort: { created_at: -1, _id: -1 } } : stage
+      );
+    }
+    if (Array.isArray(facetStage.by_skills)) {
+      facetStage.by_skills = facetStage.by_skills.flatMap((stage) =>
+        '$sortByCount' in stage
+          ? [{ $group: { _id: stage.$sortByCount, count: { $sum: 1 } } }, { $sort: { count: -1, _id: 1 } }]
+          : [stage]
+      );
+    }
+  }
   const report: BenchmarkReportFile = { generatedAt: new Date().toISOString(), datasetTotalDocs };
 
   const executePhase = async (phase: Phase): Promise<PhaseSnapshot> => {

@@ -1,0 +1,38 @@
+JobUTT | 2026-12-28 | dev c933193015b32298daeca07e76f9cf5c66a53f3d | Windows, Node 26.13.0, Chrome
+Build backend, frontend + tsc tests/e2e: exit 0
+npm --prefix frontend run test:e2e
+  14 passed (9.5s)
+npm --prefix backend run test:fullstack
+MIGRATED UP: 20261201000001-init-7-collections-schema-and-indexes.js
+MIGRATED UP: 20261209000001-create-readonly-views.js
+MIGRATED UP: 20261209000002-add-performance-indexes.js
+MIGRATED UP: 20261226000001-data-integrity.js
+MIGRATED UP: 20261226000002-analytics.js
+  TOTAL DOCUMENTS : 191,001 documents
+[db:verify] jobutt_test | 191001 documents | 23 indexes
+  adminAccountIntact: true,
+  baseAccessFailures: [],
+  issues: {},
+  baselineMatches: null
+Statements   : 84.96% ( 1407/1656 )
+Branches     : 65.25% ( 584/895 )
+Functions    : 95.4% ( 187/196 )
+Lines        : 86.09% ( 1381/1604 )
+Test Suites: 7 passed, 7 total
+Tests:       41 passed, 41 total
+│ 0       │ 'Stress 1: POST /api/applications (max_applications=5)'    │ 30           │ '5 x 201'  │ '25 x 409'  │ 'applied_count=5, apps=5'                  │ 529.5   │ 'PASS' │
+│ 1       │ 'Stress 2: POST /api/interviews (1 HR + 1 slot)'           │ 20           │ '1 x 201'  │ '19 x 409'  │ 'interviews=1, INTERVIEW=1, rolledBack=19' │ 228     │ 'PASS' │
+│ 2       │ 'Stress 3: PATCH /api/applications/:id/hire (quota=3)'     │ 20           │ '3 x 200'  │ '17 x 409'  │ 'hired_count=3, job=CLOSED, rolledBack=17' │ 332     │ 'PASS' │
+│ 3       │ 'Stress 4: GET /api/jobs/search ($facet, 40000 seed jobs)' │ 30           │ '30 x 200' │ '0'         │ 'avg=99.5ms, p95=166.54ms, VN_match=75'    │ 186.8   │ 'PASS' │
+[test:stress] Cleanup verified: CLEAN (exact pre-test counts preserved) | Total remaining docs: 191,001
+│ 0       │ 'Stress 1: POST /api/applications (max_applications=5)'    │ 100          │ '5 x 201'  │ '95 x 409'  │ 'applied_count=5, apps=5'                  │ 1537.6  │ 'PASS' │
+│ 1       │ 'Stress 2: POST /api/interviews (1 HR + 1 slot)'           │ 20           │ '1 x 201'  │ '19 x 409'  │ 'interviews=1, INTERVIEW=1, rolledBack=19' │ 198.9   │ 'PASS' │
+│ 2       │ 'Stress 3: PATCH /api/applications/:id/hire (quota=1)'     │ 20           │ '1 x 200'  │ '19 x 409'  │ 'hired_count=1, job=CLOSED, rolledBack=19' │ 142     │ 'PASS' │
+│ 3       │ 'Stress 4: GET /api/jobs/search ($facet, 40000 seed jobs)' │ 30           │ '30 x 200' │ '0'         │ 'avg=89.92ms, p95=147.44ms, VN_match=75'   │ 165.4   │ 'PASS' │
+[test:stress] Cleanup verified: CLEAN (exact pre-test counts preserved) | Total remaining docs: 191,001
+[db:verify] jobutt_test | 191001 documents | 23 indexes
+  adminAccountIntact: true,
+  baseAccessFailures: [],
+  issues: {},
+  baselineMatches: true
+  1 passed (4.4s)
