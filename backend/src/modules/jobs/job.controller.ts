@@ -29,7 +29,7 @@ export async function listJobs(
   next: NextFunction
 ): Promise<void> {
   try {
-    const result = await jobService.listJobs(req.query as unknown as ListJobsQuery);
+    const result = await jobService.listJobs(req.query as unknown as ListJobsQuery, req.user);
     res.status(200).json({
       success: true,
       data: result.items,
@@ -69,7 +69,7 @@ export async function getJobById(
   next: NextFunction
 ): Promise<void> {
   try {
-    const job = await jobService.getJobById(req.params.id);
+    const job = await jobService.getJobById(req.params.id, req.user);
     res.status(200).json({
       success: true,
       data: job,

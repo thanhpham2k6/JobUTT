@@ -1,17 +1,18 @@
 import bcrypt from 'bcryptjs';
 import { faker } from '@faker-js/faker';
-import mongoose, { Types } from 'mongoose';
-import { connectDatabase, disconnectDatabase } from '../config/db';
-import { ApplicationStatus } from '../models/application.model';
+import { Types } from 'mongoose';
+import { randomBytes } from 'node:crypto';
+import { parseArgs } from 'node:util';
+import { ensureAdmin, getAdminEmail, seedPassword, withSeedDatabase } from './seed-admin';
+import { COLLECTIONS } from './database-target';
+import { slotMinutes } from '../modules/interviews/slot';
+import type { mongo } from 'mongoose';
+import type { ApplicationStatus, ResumeSnapshot } from '../models/application.model';
 import { CompanyVerifiedStatus } from '../models/company.model';
 import { InterviewMode, InterviewResult, InterviewStatus } from '../models/interview.model';
-import { buildJobSearchNormalized, JobStatus, JobWorkMode } from '../models/job.model';
+import { buildJobSearchNormalized, JobSnapshot, JobStatus, JobWorkMode } from '../models/job.model';
 import { buildResumeSearchNormalized } from '../models/resume.model';
 import { normalizeSkills } from '../utils/normalize';
-
-const ADMIN_EMAIL = (process.env.SEED_ADMIN_EMAIL || 'admin@jobutt.edu.vn').toLowerCase();
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || 'Admin@123456';
-const ADMIN_FULL_NAME = process.env.SEED_ADMIN_NAME || 'Quản Trị Viên JobUTT';
 
 const BASE_COUNTS = {
   companies: 1_000,
@@ -370,92 +371,89 @@ const APP_STATUS_LIST: ApplicationStatus[] = [
   'WITHDRAWN',
 ];
 
-function parseCliOptions() {
-  const args = process.argv.slice(2);
-  let clearOnly = false;
-  let scale = 1;
-  let batchSize = 3_000;
-
-  for (const arg of args) {
-    if (arg === '--clear') {
-      clearOnly = true;
-    } else if (arg.startsWith('--scale=')) {
-      const parsed = Number(arg.split('=')[1]);
-      if (Number.isFinite(parsed) && parsed > 0) {
-        scale = parsed;
-      }
-    } else if (arg.startsWith('--batch=')) {
-      const parsed = Number(arg.split('=')[1]);
-      if (Number.isFinite(parsed) && parsed >= 500 && parsed <= 10_000) {
-        batchSize = Math.floor(parsed);
-      }
-    }
+function validateScale(scale: number, batchSize: number) {
+  if (!Number.isFinite(scale) || scale <= 0 || scale > 3) {
+    throw new Error('--scale phải là một số trong khoảng (0, 3].');
   }
+  if (!Number.isInteger(batchSize) || batchSize < 500 || batchSize > 10_000) {
+    throw new Error('--batch phải là số nguyên trong khoảng 500–10000.');
+  }
+}
 
-  return { clearOnly, scale, batchSize };
+export function parseCliOptions(args = process.argv.slice(2)) {
+  const { values, tokens } = parseArgs({
+    args,
+    tokens: true,
+    strict: true,
+    options: {
+      scale: { type: 'string' },
+      batch: { type: 'string' },
+      clear: { type: 'boolean' },
+      reset: { type: 'boolean' },
+      confirm: { type: 'string' },
+    },
+  });
+  const flags = tokens.flatMap((t) => t.kind === 'option' ? [t.name] : []);
+  if (new Set(flags).size !== flags.length) throw new Error('Không được lặp tham số.');
+  if (values.clear && (values.reset || values.scale !== undefined || values.batch !== undefined)) {
+    throw new Error('--clear không đi kèm --reset, --scale hoặc --batch.');
+  }
+  if (!!(values.clear || values.reset) !== (values.confirm !== undefined)) {
+    throw new Error('Chỉ dùng --confirm=<tên_database> cùng --clear hoặc --reset.');
+  }
+  const scale = Number(values.scale ?? 1);
+  const batchSize = Number(values.batch ?? 3000);
+  validateScale(scale, batchSize);
+  return { ...values, scale, batchSize };
 }
 
 function randomVnName(): string {
-  const s = VN_SURNAMES[Math.floor(Math.random() * VN_SURNAMES.length)];
-  const m = VN_MIDDLES[Math.floor(Math.random() * VN_MIDDLES.length)];
-  const g = VN_GIVEN_NAMES[Math.floor(Math.random() * VN_GIVEN_NAMES.length)];
+  const s = VN_SURNAMES[Math.floor(faker.number.float() * VN_SURNAMES.length)];
+  const m = VN_MIDDLES[Math.floor(faker.number.float() * VN_MIDDLES.length)];
+  const g = VN_GIVEN_NAMES[Math.floor(faker.number.float() * VN_GIVEN_NAMES.length)];
   return `${s} ${m} ${g}`;
 }
 
 function pickRandomSkills(base: string[], extraCount: number): string[] {
   const result = [...base];
   for (let i = 0; i < extraCount; i += 1) {
-    result.push(SKILLS_POOL[Math.floor(Math.random() * SKILLS_POOL.length)]);
+    result.push(SKILLS_POOL[Math.floor(faker.number.float() * SKILLS_POOL.length)]);
   }
   return normalizeSkills(result);
 }
 
-function pickApplicationStatusCode(): number {
-  // 0: APPLIED (30%), 1: SCREENING (20%), 2: INTERVIEW (20%),
-  // 3: OFFER (8%), 4: HIRED (7%), 5: REJECTED (12%), 6: WITHDRAWN (3%)
-  const r = Math.random();
-  if (r < 0.30) return 0;
-  if (r < 0.50) return 1;
-  if (r < 0.70) return 2;
-  if (r < 0.78) return 3;
-  if (r < 0.85) return 4;
-  if (r < 0.97) return 5;
-  return 6;
-}
-
 function pickSalaryRange(): { min: number; max: number; currency: string } {
-  const r = Math.random();
+  const r = faker.number.float();
   if (r < 0.22) {
     // < 15 triệu
-    const min = (6 + Math.floor(Math.random() * 5)) * 1_000_000;
-    const max = min + (2 + Math.floor(Math.random() * 4)) * 1_000_000;
+    const min = (6 + Math.floor(faker.number.float() * 5)) * 1_000_000;
+    const max = min + (2 + Math.floor(faker.number.float() * 4)) * 1_000_000;
     return { min, max: Math.min(max, 14_500_000), currency: 'VND' };
   }
   if (r < 0.62) {
     // 15 - 30 triệu
-    const min = (12 + Math.floor(Math.random() * 9)) * 1_000_000;
-    const max = Math.max(min + 3_000_000, (16 + Math.floor(Math.random() * 14)) * 1_000_000);
+    const min = (12 + Math.floor(faker.number.float() * 9)) * 1_000_000;
+    const max = Math.max(min + 3_000_000, (16 + Math.floor(faker.number.float() * 14)) * 1_000_000);
     return { min, max: Math.min(max, 29_500_000), currency: 'VND' };
   }
   if (r < 0.88) {
     // 30 - 50 triệu
-    const min = (22 + Math.floor(Math.random() * 13)) * 1_000_000;
-    const max = Math.max(min + 5_000_000, (31 + Math.floor(Math.random() * 19)) * 1_000_000);
+    const min = (22 + Math.floor(faker.number.float() * 13)) * 1_000_000;
+    const max = Math.max(min + 5_000_000, (31 + Math.floor(faker.number.float() * 19)) * 1_000_000);
     return { min, max: Math.min(max, 49_500_000), currency: 'VND' };
   }
   // >= 50 triệu
-  const min = (40 + Math.floor(Math.random() * 25)) * 1_000_000;
-  const max = min + (12 + Math.floor(Math.random() * 30)) * 1_000_000;
+  const min = (40 + Math.floor(faker.number.float() * 25)) * 1_000_000;
+  const max = min + (12 + Math.floor(faker.number.float() * 30)) * 1_000_000;
   return { min, max, currency: 'VND' };
 }
 
 async function insertInBatches(
+  db: mongo.Db,
   collectionName: string,
   docs: Record<string, unknown>[],
   batchSize: number
 ): Promise<number> {
-  const db = mongoose.connection.db;
-  if (!db) throw new Error('Database connection is not initialized');
   const col = db.collection(collectionName);
   let inserted = 0;
 
@@ -468,60 +466,60 @@ async function insertInBatches(
   return inserted;
 }
 
-async function clearSeededData(): Promise<void> {
-  const db = mongoose.connection.db;
-  if (!db) throw new Error('Database connection is not initialized');
+async function run(): Promise<void> {
+  const options = parseCliOptions();
+  const reset = !!(options.clear || options.reset);
+  await withSeedDatabase(reset, options.confirm, async (db) => {
+    const email = getAdminEmail();
+    const collections = await db.listCollections({}, { nameOnly: true }).toArray();
+    for (const name of COLLECTIONS) {
+      if (!collections.some((item) => item.name === name && item.type === 'collection')) {
+        throw new Error(`Thiếu collection ${name}. Chạy migrate:up trước khi seed.`);
+      }
+      if (!reset && await db.collection(name).findOne(
+        name === 'users' ? { email: { $ne: email } } : {}, { projection: { _id: 1 } }
+      )) {
+        throw new Error(`${db.databaseName} đã có dữ liệu trong ${name}. Đã dừng trước khi ghi.`);
+      }
+    }
 
-  const collectionsToClear = [
-    'saved_jobs',
-    'interviews',
-    'applications',
-    'resumes',
-    'jobs',
-    'companies',
-  ];
-
-  for (const name of collectionsToClear) {
-    await db.collection(name).deleteMany({});
-  }
-
-  // Giữ nguyên tài khoản ADMIN mặc định (admin@jobutt.edu.vn)
-  await db.collection('users').deleteMany({ email: { $ne: ADMIN_EMAIL } });
-
-  // Đảm bảo luôn có tài khoản ADMIN sẵn sàng
-  const existingAdmin = await db.collection('users').findOne({ email: ADMIN_EMAIL });
-  if (!existingAdmin) {
-    const adminHash = await bcrypt.hash(ADMIN_PASSWORD, 10);
-    const now = new Date();
-    await db.collection('users').insertOne({
-      email: ADMIN_EMAIL,
-      password_hash: adminHash,
-      full_name: ADMIN_FULL_NAME,
-      role: 'ADMIN',
-      status: 'ACTIVE',
-      company_id: null,
-      created_at: now,
-      updated_at: now,
-    });
-  }
+    // Validate passwords and generate hashes before any destructive operation.
+    const sharedPassword = process.env.SEED_SHARED_PASSWORD === undefined
+      ? randomBytes(32).toString('hex') : seedPassword('SEED_SHARED_PASSWORD');
+    const demoHash = process.env.SEED_DEMO_PASSWORD === undefined
+      ? undefined : await bcrypt.hash(seedPassword('SEED_DEMO_PASSWORD'), 10);
+    const sharedHash = await bcrypt.hash(sharedPassword, 10);
+    const admin = options.clear
+      ? await db.collection('users').findOne({ email, role: 'ADMIN' }, { projection: { _id: 1 } })
+      : { _id: await ensureAdmin(db) };
+    if (reset) {
+      if (!admin) throw new Error('Không tìm thấy ADMIN cần giữ lại. Dừng trước khi xóa.');
+      // Confirmation is specific to this demo/test database. Do not touch views,
+      // migrations, system collections or other databases in the same cluster.
+      for (const name of [...COLLECTIONS].reverse()) {
+        await db.collection(name).deleteMany(name === 'users' ? { _id: { $ne: admin._id } } : {});
+      }
+      console.log(`[seed] Đã dọn dữ liệu demo tại ${db.databaseName}, giữ lại ADMIN.`);
+    }
+    if (!options.clear) {
+      await insertScaleData(db, options.scale, options.batchSize, sharedHash, demoHash);
+    }
+  });
 }
 
-async function run(): Promise<void> {
-  const { clearOnly, scale, batchSize } = parseCliOptions();
+// Insert only. The caller owns the database connection, admin and preflight checks.
+export async function insertScaleData(
+  db: mongo.Db,
+  scale: number,
+  batchSize: number,
+  sharedPasswordHash: string,
+  demoPasswordHash?: string,
+  referenceDate = new Date()
+): Promise<void> {
+  validateScale(scale, batchSize);
+  if (!Number.isFinite(referenceDate.getTime())) throw new Error('Ngày tham chiếu không hợp lệ.');
   faker.seed(20261209);
-
-  await connectDatabase();
-  const db = mongoose.connection.db;
-  if (!db) throw new Error('Database connection is not ready');
-
-  if (clearOnly) {
-    const t0 = performance.now();
-    await clearSeededData();
-    const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
-    console.log(`[seed:clear] Cleared seeded collections in ${elapsed}s (preserved ${ADMIN_EMAIL}).`);
-    return;
-  }
-
+  const nextId = () => new Types.ObjectId(faker.database.mongodbObjectId());
   const counts = {
     companies: Math.max(10, Math.round(BASE_COUNTS.companies * scale)),
     hrUsers: Math.max(20, Math.round(BASE_COUNTS.hrUsers * scale)),
@@ -538,12 +536,8 @@ async function run(): Promise<void> {
   );
   const totalStart = performance.now();
 
-  // Dọn dữ liệu cũ (giữ nguyên ADMIN) để chạy seed:scale idempotent
-  await clearSeededData();
-
-  const nowMs = Date.now();
   const DAY_MS = 86_400_000;
-  const sharedPasswordHash = await bcrypt.hash('SeedPass@123', 8);
+  const nowMs = Math.floor(referenceDate.getTime() / DAY_MS) * DAY_MS;
 
   // =========================================================
   // 1. COMPANIES (~1,000)
@@ -564,17 +558,17 @@ async function run(): Promise<void> {
   const companyDocs: Record<string, unknown>[] = [];
 
   for (let i = 0; i < counts.companies; i += 1) {
-    const _id = new Types.ObjectId();
+    const _id = nextId();
     const prefix = COMPANY_PREFIXES[i % COMPANY_PREFIXES.length];
     const core = COMPANY_CORES[Math.floor(i / COMPANY_PREFIXES.length) % COMPANY_CORES.length];
     const name = `${prefix} ${core} #${i + 1}`;
-    const city = CITIES_WEIGHTED[i % CITIES_WEIGHTED.length];
+    const city = i === 4 ? 'Đà Nẵng' : CITIES_WEIGHTED[i % CITIES_WEIGHTED.length];
     const address = `Số ${(i % 250) + 1} Đường ${faker.location.street()}, ${city}`;
     const logo_url = `https://cdn.jobutt.edu.vn/logos/company-${i + 1}.png`;
     const r = i / counts.companies;
     const verified_status: CompanyVerifiedStatus =
       r < 0.85 ? 'VERIFIED' : r < 0.95 ? 'PENDING' : 'REJECTED';
-    const createdAt = new Date(nowMs - (180 + Math.floor(Math.random() * 180)) * DAY_MS);
+    const createdAt = new Date(nowMs - (240 + Math.floor(faker.number.float() * 180)) * DAY_MS);
 
     companyMetas.push({
       _id,
@@ -604,7 +598,7 @@ async function run(): Promise<void> {
     });
   }
 
-  const insertedCompanies = await insertInBatches('companies', companyDocs, batchSize);
+  const insertedCompanies = await insertInBatches(db, 'companies', companyDocs, batchSize);
   companyDocs.length = 0;
   console.log(
     `  [1/7] companies:    ${insertedCompanies.toLocaleString()} docs (${((performance.now() - tComp) / 1000).toFixed(2)}s)`
@@ -615,11 +609,12 @@ async function run(): Promise<void> {
   // =========================================================
   const tUsers = performance.now();
   const candidateIds: Types.ObjectId[] = new Array(counts.candidateUsers);
+  const lockedUsers = new Set<Types.ObjectId>();
   let insertedUsers = 0;
   let userBatch: Record<string, unknown>[] = [];
 
   for (let i = 0; i < counts.hrUsers; i += 1) {
-    const _id = new Types.ObjectId();
+    const _id = nextId();
     // Bảo đảm mọi công ty đều có ít nhất 1 HR, phần dư ưu tiên công ty VERIFIED
     const compIdx =
       i < counts.companies
@@ -627,15 +622,17 @@ async function run(): Promise<void> {
         : verifiedCompanyIndices[i % verifiedCompanyIndices.length];
     const company = companyMetas[compIdx];
     company.hrIds.push(_id);
+    if (i % 50 === 0) lockedUsers.add(_id);
 
-    const createdAt = new Date(nowMs - Math.floor(Math.random() * 180) * DAY_MS);
+    const createdAt = new Date(nowMs - (200 + Math.floor(faker.number.float() * 40)) * DAY_MS);
     userBatch.push({
       _id,
       email: `hr${i + 1}@jobutt-seed.vn`,
-      password_hash: sharedPasswordHash,
+      password_hash: i === 1 && demoPasswordHash ? demoPasswordHash : sharedPasswordHash,
       full_name: randomVnName(),
+      email_verified: true,
       role: 'HR',
-      status: i % 50 === 0 ? 'LOCKED' : 'ACTIVE',
+      status: lockedUsers.has(_id) ? 'LOCKED' : 'ACTIVE',
       company_id: company._id,
       created_at: createdAt,
       updated_at: createdAt,
@@ -649,16 +646,18 @@ async function run(): Promise<void> {
   }
 
   for (let i = 0; i < counts.candidateUsers; i += 1) {
-    const _id = new Types.ObjectId();
+    const _id = nextId();
     candidateIds[i] = _id;
-    const createdAt = new Date(nowMs - Math.floor(Math.random() * 180) * DAY_MS);
+    if (i % 50 === 0) lockedUsers.add(_id);
+    const createdAt = new Date(nowMs - (200 + Math.floor(faker.number.float() * 40)) * DAY_MS);
     userBatch.push({
       _id,
       email: `candidate${i + 1}@jobutt-seed.vn`,
-      password_hash: sharedPasswordHash,
+      password_hash: i === 1 && demoPasswordHash ? demoPasswordHash : sharedPasswordHash,
       full_name: randomVnName(),
+      email_verified: true,
       role: 'CANDIDATE',
-      status: i % 50 === 0 ? 'LOCKED' : 'ACTIVE',
+      status: lockedUsers.has(_id) ? 'LOCKED' : 'ACTIVE',
       company_id: null,
       created_at: createdAt,
       updated_at: createdAt,
@@ -684,13 +683,14 @@ async function run(): Promise<void> {
   // =========================================================
   const tResumes = performance.now();
   const defaultResumeIds: Types.ObjectId[] = new Array(counts.candidateUsers);
+  const defaultSnapshots: ResumeSnapshot[] = new Array(counts.candidateUsers);
   let insertedResumes = 0;
   let resumeBatch: Record<string, unknown>[] = [];
 
   for (let i = 0; i < counts.resumes; i += 1) {
     const isDefault = i < counts.candidateUsers;
     const candIdx = isDefault ? i : i % counts.candidateUsers;
-    const _id = new Types.ObjectId();
+    const _id = nextId();
     if (isDefault) {
       defaultResumeIds[candIdx] = _id;
     }
@@ -727,7 +727,12 @@ async function run(): Promise<void> {
       experiences,
       educations,
     });
-    const createdAt = new Date(nowMs - Math.floor(Math.random() * 160) * DAY_MS);
+    const createdAt = new Date(nowMs - (180 + faker.number.float() * 20) * DAY_MS);
+    if (isDefault) {
+      defaultSnapshots[candIdx] = {
+        title, summary, skills, experiences, educations, is_default: true,
+      };
+    }
 
     resumeBatch.push({
       _id,
@@ -767,22 +772,26 @@ async function run(): Promise<void> {
   const jobHrIds: Types.ObjectId[] = new Array(counts.jobs);
   const jobStatusCodes = new Uint8Array(counts.jobs); // 0: OPEN, 1: CLOSED, 2: EXPIRED, 3: DRAFT
   const jobCreatedMs = new Float64Array(counts.jobs);
+  const jobDeadlineMs = new Float64Array(counts.jobs);
   const nonDraftJobIndices: number[] = [];
 
   for (let j = 0; j < counts.jobs; j += 1) {
-    jobIds[j] = new Types.ObjectId();
-    const compIdx = verifiedCompanyIndices[j % verifiedCompanyIndices.length];
+    jobIds[j] = nextId();
+    const compIdx = j < 2 ? 1 : verifiedCompanyIndices[j % verifiedCompanyIndices.length];
     jobCompanyIdx[j] = compIdx;
     const comp = companyMetas[compIdx];
-    jobHrIds[j] = comp.hrIds[j % comp.hrIds.length];
+    jobHrIds[j] = comp.hrIds[j < 2 ? 0 : j % comp.hrIds.length];
 
-    const r = Math.random();
-    const statusCode = r < 0.70 ? 0 : r < 0.85 ? 1 : r < 0.95 ? 2 : 3;
+    const r = faker.number.float();
+    const statusCode = j < 5 || r < 0.70 ? 0 : r < 0.85 ? 1 : r < 0.95 ? 2 : 3;
     jobStatusCodes[j] = statusCode;
     if (statusCode !== 3) {
       nonDraftJobIndices.push(j);
     }
-    jobCreatedMs[j] = nowMs - Math.floor(Math.random() * 150 * DAY_MS);
+    jobCreatedMs[j] = nowMs - (j < 2 ? (j + 1) * DAY_MS : (30 + faker.number.float() * 120) * DAY_MS);
+    jobDeadlineMs[j] = statusCode === 2
+      ? nowMs - (1 + (j % 15)) * DAY_MS
+      : nowMs + (15 + (j % 75)) * DAY_MS;
   }
 
   // Pre-plan 60,000 unique (candidateIdx, jobIdx) applications
@@ -790,6 +799,7 @@ async function run(): Promise<void> {
   const targetApps = Math.min(counts.applications, maxUniquePairs);
   const appCandIdx = new Int32Array(targetApps);
   const appJobIdx = new Int32Array(targetApps);
+  const appHasInterview = new Uint8Array(targetApps);
   const appStatusCode = new Uint8Array(targetApps);
   const appliedCountByJob = new Int32Array(counts.jobs);
   const hiredCountByJob = new Int32Array(counts.jobs);
@@ -797,13 +807,28 @@ async function run(): Promise<void> {
 
   let plannedApps = 0;
   while (plannedApps < targetApps) {
-    const cIdx = Math.floor(Math.random() * counts.candidateUsers);
-    const jIdx = nonDraftJobIndices[Math.floor(Math.random() * nonDraftJobIndices.length)];
+    // Two ready-to-review applications on the quota=1 demo job. The other
+    // demo job stays empty so that applying and duplicate handling are repeatable.
+    const demo = plannedApps < 2;
+    const cIdx = demo ? plannedApps + 2 : Math.floor(faker.number.float() * counts.candidateUsers);
+    const jIdx = demo ? 1 : nonDraftJobIndices[Math.floor(faker.number.float() * nonDraftJobIndices.length)];
+    if (!demo && jIdx < 2) continue;
     const pairKey = cIdx * counts.jobs + jIdx;
     if (seenAppPairs.has(pairKey)) continue;
     seenAppPairs.add(pairKey);
 
-    const statusCode = pickApplicationStatusCode();
+    // Exactly counts.interviews applications have an interview. Distribute
+    // them across the dataset rather than assigning only the first few rows.
+    const withInterview = !demo &&
+      Math.floor((plannedApps - 1) * counts.interviews / (targetApps - 2)) >
+      Math.floor((plannedApps - 2) * counts.interviews / (targetApps - 2));
+    const r = faker.number.float();
+    const schedulable = jobStatusCodes[jIdx] === 0 && !lockedUsers.has(candidateIds[cIdx]) &&
+      !lockedUsers.has(jobHrIds[jIdx]);
+    const statusCode = demo ? 0 : withInterview
+      ? (r < 0.35 && schedulable ? 2 : r < 0.50 ? 3 : r < 0.85 ? 4 : 5)
+      : (r < 0.45 ? 0 : r < 0.75 ? 1 : r < 0.95 ? 5 : 6);
+    appHasInterview[plannedApps] = Number(withInterview);
     appCandIdx[plannedApps] = cIdx;
     appJobIdx[plannedApps] = jIdx;
     appStatusCode[plannedApps] = statusCode;
@@ -832,6 +857,7 @@ async function run(): Promise<void> {
   ];
 
   let insertedJobs = 0;
+  const jobSnapshots: JobSnapshot[] = [];
   let jobBatch: Record<string, unknown>[] = [];
 
   for (let j = 0; j < counts.jobs; j += 1) {
@@ -842,23 +868,20 @@ async function run(): Promise<void> {
     const description = `${tmpl.desc} Làm việc tại ${comp.name} - ${comp.city}. Môi trường trẻ trung, thưởng hiệu suất hấp dẫn.`;
     const skills = pickRandomSkills(tmpl.coreSkills, 2);
     const salary_range = pickSalaryRange();
-    const work_mode = WORK_MODES_WEIGHTED[j % WORK_MODES_WEIGHTED.length];
+    const work_mode = j === 4 ? 'HYBRID' : WORK_MODES_WEIGHTED[j % WORK_MODES_WEIGHTED.length];
     const status = JOB_STATUS_BY_CODE[jobStatusCodes[j]];
 
     const applied_count = appliedCountByJob[j];
     const hired_count = hiredCountByJob[j];
     const baseQuota = 1 + (j % 8);
-    const hiring_quota =
+    const hiring_quota = j < 2 ? 1 :
       status === 'OPEN'
         ? Math.max(baseQuota, hired_count + 2)
         : Math.max(baseQuota, hired_count, 1);
-    const max_applications = Math.max(30 + (j % 90), applied_count + 10);
+    const max_applications = j < 2 ? 2 : Math.max(30 + (j % 90), applied_count + 10);
 
     const createdAt = new Date(jobCreatedMs[j]);
-    const deadline =
-      status === 'EXPIRED'
-        ? new Date(nowMs - (1 + (j % 45)) * DAY_MS)
-        : new Date(nowMs + (15 + (j % 75)) * DAY_MS);
+    const deadline = new Date(jobDeadlineMs[j]);
 
     const company_snapshot = {
       company_id: comp._id,
@@ -878,6 +901,9 @@ async function run(): Promise<void> {
       location,
     });
 
+    jobSnapshots.push({
+      title, description, company_snapshot, skills, salary_range, location, work_mode, deadline,
+    });
     jobBatch.push({
       _id: jobIds[j],
       title,
@@ -925,6 +951,7 @@ async function run(): Promise<void> {
     interviewer_id: Types.ObjectId;
     candidate_id: Types.ObjectId;
     appStatus: ApplicationStatus;
+    bookedAt: Date;
   }
 
   const eligibleForInterview: InterviewCandidateApp[] = [];
@@ -932,7 +959,7 @@ async function run(): Promise<void> {
   let appBatch: Record<string, unknown>[] = [];
 
   for (let a = 0; a < targetApps; a += 1) {
-    const _id = new Types.ObjectId();
+    const _id = nextId();
     const cIdx = appCandIdx[a];
     const jIdx = appJobIdx[a];
     const status = APP_STATUS_LIST[appStatusCode[a]];
@@ -943,10 +970,10 @@ async function run(): Promise<void> {
     const hrId = jobHrIds[jIdx];
 
     const minCreated = jobCreatedMs[jIdx] + 3_600_000;
-    const appliedAtMs =
-      minCreated < nowMs
-        ? minCreated + Math.floor(Math.random() * (nowMs - minCreated))
-        : nowMs - 3_600_000;
+    const latest = Math.min(nowMs - 6 * DAY_MS, jobDeadlineMs[jIdx] - 5 * DAY_MS);
+    const appliedAtMs = jIdx === 1
+      ? nowMs - (3 - a) * 3_600_000
+      : minCreated + Math.floor(faker.number.float() * (latest - minCreated));
     const appliedAt = new Date(appliedAtMs);
 
     const status_history: Array<{
@@ -954,31 +981,17 @@ async function run(): Promise<void> {
       changed_by: Types.ObjectId;
       note: string;
       changed_at: Date;
-    }> = [
-      {
-        status: 'APPLIED',
-        changed_by: candidate_id,
-        note: 'Ứng viên nộp hồ sơ',
-        changed_at: appliedAt,
-      },
-    ];
+    }> = [{
+      status: 'APPLIED', changed_by: candidate_id,
+      note: 'Ứng viên nộp hồ sơ', changed_at: appliedAt,
+    }];
 
-    let updatedAt = appliedAt;
-    if (status !== 'APPLIED') {
-      const nextAt = new Date(Math.min(nowMs, appliedAtMs + 2 * DAY_MS));
+    if (appHasInterview[a]) {
+      const bookedAt = new Date(appliedAtMs + DAY_MS);
       status_history.push({
-        status,
-        changed_by: status === 'WITHDRAWN' ? candidate_id : hrId,
-        note: `Cập nhật trạng thái sang ${status}`,
-        changed_at: nextAt,
+        status: 'INTERVIEW', changed_by: hrId,
+        note: 'Đặt lịch phỏng vấn', changed_at: bookedAt,
       });
-      updatedAt = nextAt;
-    }
-
-    if (
-      (status === 'INTERVIEW' || status === 'OFFER' || status === 'HIRED') &&
-      eligibleForInterview.length < counts.interviews
-    ) {
       eligibleForInterview.push({
         application_id: _id,
         job_id,
@@ -986,14 +999,26 @@ async function run(): Promise<void> {
         interviewer_id: hrId,
         candidate_id,
         appStatus: status,
+        bookedAt,
       });
     }
+    if (status !== 'APPLIED' && status !== 'INTERVIEW') {
+      status_history.push({
+        status,
+        changed_by: status === 'WITHDRAWN' ? candidate_id : hrId,
+        note: `Cập nhật trạng thái sang ${status}`,
+        changed_at: new Date(appliedAtMs + 4 * DAY_MS),
+      });
+    }
+    const updatedAt = status_history[status_history.length - 1].changed_at;
 
     appBatch.push({
       _id,
       candidate_id,
       job_id,
       resume_id,
+      job_snapshot: jobSnapshots[jIdx],
+      resume_snapshot: defaultSnapshots[cIdx],
       company_id,
       cover_letter: 'Kính gửi Quý công ty, em xin ứng tuyển vào vị trí này với tinh thần cầu tiến và sẵn sàng đóng góp.',
       status,
@@ -1027,16 +1052,17 @@ async function run(): Promise<void> {
   let savedBatch: Record<string, unknown>[] = [];
 
   while (seenSavedPairs.size < targetSaved) {
-    const cIdx = Math.floor(Math.random() * counts.candidateUsers);
-    const jIdx = Math.floor(Math.random() * counts.jobs);
+    const cIdx = Math.floor(faker.number.float() * counts.candidateUsers);
+    const jIdx = nonDraftJobIndices[Math.floor(faker.number.float() * nonDraftJobIndices.length)];
     const pairKey = cIdx * counts.jobs + jIdx;
     if (seenSavedPairs.has(pairKey)) continue;
     seenSavedPairs.add(pairKey);
 
     savedBatch.push({
+      _id: nextId(),
       candidate_id: candidateIds[cIdx],
       job_id: jobIds[jIdx],
-      created_at: new Date(nowMs - Math.floor(Math.random() * 90) * DAY_MS),
+      created_at: new Date(jobCreatedMs[jIdx] + faker.number.float() * (nowMs - jobCreatedMs[jIdx])),
     });
 
     if (savedBatch.length >= batchSize) {
@@ -1059,7 +1085,6 @@ async function run(): Promise<void> {
   // 7. INTERVIEWS (~10,000 — bảo đảm 0 đụng độ 2 Partial Unique Index)
   // =========================================================
   const tInterviews = performance.now();
-  const baseInterviewDayUtc = Date.UTC(2026, 11, 10); // 2026-12-10T00:00:00.000Z
   const usedInterviewerSlots = new Set<string>();
   const usedCandidateSlots = new Set<string>();
   let insertedInterviews = 0;
@@ -1067,16 +1092,9 @@ async function run(): Promise<void> {
 
   for (let i = 0; i < eligibleForInterview.length; i += 1) {
     const item = eligibleForInterview[i];
-    const r = Math.random();
-    let status: InterviewStatus;
-    if (item.appStatus === 'HIRED' || item.appStatus === 'OFFER') {
-      status = r < 0.80 ? 'COMPLETED' : r < 0.90 ? 'SCHEDULED' : 'CANCELLED';
-    } else {
-      status = r < 0.55 ? 'SCHEDULED' : r < 0.85 ? 'COMPLETED' : 'CANCELLED';
-    }
-
-    let dayOffset = i % 120;
-    let slotIdx = Math.floor(i / 120) % TIME_SLOTS.length;
+    const status: InterviewStatus = item.appStatus === 'INTERVIEW' ? 'SCHEDULED' : 'COMPLETED';
+    let dayOffset = 1 + i % 10;
+    let slotIdx = Math.floor(i / 10) % TIME_SLOTS.length;
 
     if (status === 'SCHEDULED') {
       const hrStr = item.interviewer_id.toString();
@@ -1094,15 +1112,18 @@ async function run(): Promise<void> {
         if (slotIdx === 0) dayOffset += 1;
         attempts += 1;
       }
+      if (attempts >= 2000) throw new Error('Hết ca phỏng vấn trống.');
     }
 
-    const interviewDate = new Date(baseInterviewDayUtc + dayOffset * DAY_MS);
+    const interviewDate = status === 'SCHEDULED'
+      ? new Date(nowMs + dayOffset * DAY_MS)
+      : new Date((Math.floor(item.bookedAt.getTime() / DAY_MS) + 2) * DAY_MS);
     const mode: InterviewMode = i % 3 === 0 ? 'OFFLINE' : 'ONLINE';
     const result: InterviewResult =
-      status === 'COMPLETED' ? (i % 4 === 0 ? 'FAIL' : 'PASS') : 'PENDING';
-    const createdAt = new Date(nowMs - Math.floor(Math.random() * 30) * DAY_MS);
+      status === 'COMPLETED' ? (item.appStatus === 'REJECTED' ? 'FAIL' : 'PASS') : 'PENDING';
 
     interviewBatch.push({
+      _id: nextId(),
       application_id: item.application_id,
       job_id: item.job_id,
       company_id: item.company_id,
@@ -1110,6 +1131,7 @@ async function run(): Promise<void> {
       candidate_id: item.candidate_id,
       interview_date: interviewDate,
       time_slot: TIME_SLOTS[slotIdx],
+      slot_minutes: slotMinutes(TIME_SLOTS[slotIdx]),
       mode,
       location_or_link:
         mode === 'ONLINE'
@@ -1118,8 +1140,8 @@ async function run(): Promise<void> {
       result,
       notes: 'Phỏng vấn chuyên môn kỹ thuật và trao đổi định hướng công việc.',
       status,
-      created_at: createdAt,
-      updated_at: createdAt,
+      created_at: item.bookedAt,
+      updated_at: status === 'COMPLETED' ? new Date(interviewDate.getTime() + 12 * 3_600_000) : item.bookedAt,
     });
 
     if (interviewBatch.length >= batchSize) {
@@ -1162,11 +1184,9 @@ async function run(): Promise<void> {
   console.log('===========================================\n');
 }
 
-run()
-  .catch((err) => {
-    console.error('[seed:scale] Failed:', err);
+if (require.main === module) {
+  run().catch((err) => {
+    console.error('[seed:scale] Failed:', err.message);
     process.exitCode = 1;
-  })
-  .finally(async () => {
-    await disconnectDatabase();
   });
+}

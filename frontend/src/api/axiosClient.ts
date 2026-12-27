@@ -52,7 +52,21 @@ export const axiosClient = axios.create({
   },
 });
 
+type AuthInvalidHandler = (err: NormalizedApiError) => void;
+let onAuthInvalidHandler: AuthInvalidHandler | null = null;
+
+export function setAuthInvalidHandler(handler: AuthInvalidHandler | null): void {
+  onAuthInvalidHandler = handler;
+}
+
 axiosClient.interceptors.request.use((config) => {
+  const skipAuth = Boolean((config as { skipAuth?: boolean }).skipAuth);
+  if (skipAuth) {
+    if (config.headers && 'Authorization' in config.headers) {
+      delete config.headers.Authorization;
+    }
+    return config;
+  }
   const token = localStorage.getItem(TOKEN_STORAGE_KEY);
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -108,16 +122,35 @@ axiosClient.interceptors.response.use(
               ? 'BAD_REQUEST'
               : 'NETWORK_ERROR');
 
-    return Promise.reject(
-      new NormalizedApiError({
-        status,
-        code,
-        message,
-        errors: payload?.errors,
-        fields: payload?.fields,
-        details: payload?.details,
-      })
-    );
+    const normalized = new NormalizedApiError({
+      status,
+      code,
+      message,
+      errors: payload?.errors,
+      fields: payload?.fields,
+      details: payload?.details,
+    });
+
+    const isSessionInvalid =
+      status === 401 ||
+      (status === 403 && (code === 'ACCOUNT_LOCKED' || code === 'EMAIL_NOT_VERIFIED'));
+    const reqUrl = String(error.config?.url ?? '');
+    const isAuthCredentialEndpoint =
+      reqUrl.includes('/auth/login') ||
+      reqUrl.includes('/auth/register') ||
+      reqUrl.includes('/auth/resend-verification') ||
+      reqUrl.includes('/auth/verify-email');
+
+    if (
+      isSessionInvalid &&
+      !isAuthCredentialEndpoint &&
+      localStorage.getItem(TOKEN_STORAGE_KEY) &&
+      onAuthInvalidHandler
+    ) {
+      onAuthInvalidHandler(normalized);
+    }
+
+    return Promise.reject(normalized);
   }
 );
 

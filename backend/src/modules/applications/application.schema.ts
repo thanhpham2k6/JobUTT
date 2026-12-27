@@ -12,6 +12,10 @@ export const hireApplicationBodySchema = z.object({
   note: z.string().trim().max(1000).optional(),
 });
 
+export const updateApplicationStatusBodySchema = hireApplicationBodySchema.extend({
+  status: z.enum(['SCREENING', 'OFFER', 'REJECTED', 'WITHDRAWN']),
+});
+
 export const listApplicationsQuerySchema = paginationQuerySchema.extend({
   job_id: objectIdSchema.optional(),
   status: z.enum(APPLICATION_STATUSES).optional(),
@@ -20,4 +24,5 @@ export const listApplicationsQuerySchema = paginationQuerySchema.extend({
 
 export type ApplyJobInput = z.infer<typeof applyJobBodySchema>;
 export type HireApplicationInput = z.infer<typeof hireApplicationBodySchema>;
+export type UpdateApplicationStatusInput = z.infer<typeof updateApplicationStatusBodySchema>;
 export type ListApplicationsQuery = z.infer<typeof listApplicationsQuerySchema>;

@@ -1,393 +1,276 @@
-import mongoose, { Connection } from 'mongoose';
+import { createHash } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { mongo } from 'mongoose';
 import { env } from '../config/env';
+import { slotMinutes } from '../modules/interviews/slot';
+import { COLLECTIONS, databaseTarget } from './database-target';
+import { getAdminEmail } from './seed-admin';
 
-const EXPECTED_COLLECTIONS = [
-  'companies',
-  'users',
-  'resumes',
-  'jobs',
-  'applications',
-  'saved_jobs',
-  'interviews',
-] as const;
+const VIEWS = {
+  v_recruitment_funnel: 'applications',
+  v_hot_skills_stats: 'jobs',
+  v_report_jobs: 'jobs',
+  v_report_interviews: 'interviews',
+};
 
-const EXPECTED_VIEWS = ['v_recruitment_funnel', 'v_hot_skills_stats'] as const;
-const EXPECTED_TOTAL_DOCS = 191001;
-const EXPECTED_CUSTOM_INDEXES = 18;
+type CollectionName = typeof COLLECTIONS[number];
 
-interface CollectionInfoDoc {
-  name: string;
-  type?: string;
-  options?: {
-    validator?: { $jsonSchema?: unknown };
-    validationLevel?: string;
-    validationAction?: string;
-    viewOn?: string;
+// Additional local indexes are fine. Check required names and constraints,
+// rather than relying on a fixed global count.
+const INDEXES: Record<CollectionName, string[]> = {
+  companies: ['uq_companies_tax_code'],
+  users: ['uq_users_email'],
+  resumes: ['idx_resumes_candidate_default', 'idx_resumes_skills_created', 'puq_resumes_candidate_default'],
+  jobs: [
+    'idx_jobs_status_snapshot_city_mode_created', 'idx_jobs_status_location_city_mode_created',
+    'idx_jobs_company_status_created', 'idx_jobs_skills_status_created', 'idx_jobs_text_search',
+  ],
+  applications: [
+    'uq_applications_candidate_job', 'idx_applications_company_status_created',
+    'idx_applications_candidate_created', 'idx_applications_job_status',
+  ],
+  saved_jobs: ['uq_saved_jobs_candidate_job'],
+  interviews: [
+    'puq_interviews_interviewer_slot', 'puq_interviews_candidate_slot',
+    'puq_interviews_interviewer_minutes', 'puq_interviews_candidate_minutes',
+    'idx_interviews_application_status', 'idx_interviews_company_status_date',
+    'idx_interviews_candidate_date', 'idx_interviews_job_company_status',
+  ],
+};
+
+function indexValid(name: string, indexes: mongo.Document[]) {
+  const index = indexes.find((i) => i.name === name);
+  if (!index) return false;
+  if (name.startsWith('puq_')) {
+    const filter = name.startsWith('puq_resumes') ? { is_default: true } : { status: 'SCHEDULED' };
+    return index.unique === true && isDeepStrictEqual(index.partialFilterExpression, filter);
+  }
+  return !name.startsWith('uq_') || (index.unique === true && !index.partialFilterExpression);
+}
+
+// Stream projections only. Lookups below are linear in the number of documents
+// and do not require one database round trip per foreign key.
+export async function verifyRelationships(db: mongo.Db) {
+  const issues: Record<string, number> = {};
+  const check = (ok: boolean, rule: string) => {
+    if (!ok) issues[rule] = (issues[rule] ?? 0) + 1;
   };
-}
+  const rows = (name: CollectionName, projection: mongo.Document) =>
+    db.collection(name).find({}, { projection });
 
-interface PlanNode {
-  stage?: string;
-  indexName?: string;
-  inputStage?: PlanNode;
-  inputStages?: PlanNode[];
-}
+  const companies = new Set<string>();
+  for await (const row of rows('companies', { _id: 1 })) companies.add(String(row._id));
+  const users = new Map<string, { role: string; company: string }>();
+  for await (const row of rows('users', { role: 1, company_id: 1 })) {
+    const company = String(row.company_id);
+    if (row.company_id) check(companies.has(company), 'users.company_id');
+    users.set(String(row._id), { role: row.role, company });
+  }
+  const resumes = new Map<string, string>();
+  for await (const row of rows('resumes', { candidate_id: 1 })) {
+    const candidate = String(row.candidate_id);
+    check(users.get(candidate)?.role === 'CANDIDATE', 'resumes.candidate_id');
+    resumes.set(String(row._id), candidate);
+  }
 
-function collectStages(node: PlanNode | undefined, stages: string[], indexes: string[]): void {
-  if (!node) return;
-  if (node.stage) stages.push(node.stage);
-  if (node.indexName) indexes.push(node.indexName);
-  if (node.inputStage) collectStages(node.inputStage, stages, indexes);
-  if (Array.isArray(node.inputStages)) {
-    for (const child of node.inputStages) {
-      collectStages(child, stages, indexes);
+  const jobs = new Map<string, {
+    company: string; appliedCount: number; hiredCount: number; applied: number; hired: number;
+  }>();
+  for await (const row of rows('jobs', {
+    'company_snapshot.company_id': 1, created_by: 1, applied_count: 1,
+    hired_count: 1, max_applications: 1, hiring_quota: 1,
+  })) {
+    const company = String(row.company_snapshot?.company_id);
+    check(companies.has(company), 'jobs.company_snapshot.company_id');
+    const hr = users.get(String(row.created_by));
+    check(hr?.role === 'HR' && hr.company === company, 'jobs.created_by');
+    check(row.applied_count <= row.max_applications && row.hired_count <= row.hiring_quota, 'jobs.quota');
+    jobs.set(String(row._id), {
+      company, appliedCount: row.applied_count, hiredCount: row.hired_count, applied: 0, hired: 0,
+    });
+  }
+  const apps = new Map<string, { job: string; candidate: string; company: string }>();
+  for await (const row of rows('applications', {
+    candidate_id: 1, job_id: 1, company_id: 1, resume_id: 1, status: 1,
+    'status_history.status': 1, 'status_history.changed_by': 1,
+  })) {
+    const candidate = String(row.candidate_id);
+    const company = String(row.company_id);
+    const jobId = String(row.job_id);
+    const job = jobs.get(jobId);
+    check(!!job, 'applications.job_id');
+    check(job?.company === company && companies.has(company), 'applications.company_id');
+    check(users.get(candidate)?.role === 'CANDIDATE', 'applications.candidate_id');
+    check(resumes.get(String(row.resume_id)) === candidate, 'applications.resume_id');
+    check(row.status_history?.at(-1)?.status === row.status, 'applications.status_history.status');
+    for (const event of row.status_history ?? []) {
+      check(users.has(String(event.changed_by)), 'applications.status_history.changed_by');
+    }
+    if (job) {
+      job.applied++;
+      if (row.status === 'HIRED') job.hired++;
+    }
+    apps.set(String(row._id), { job: jobId, candidate, company });
+  }
+  for (const job of jobs.values()) {
+    check(job.applied === job.appliedCount, 'jobs.applied_count');
+    check(job.hired === job.hiredCount, 'jobs.hired_count');
+  }
+  for await (const row of rows('saved_jobs', { candidate_id: 1, job_id: 1 })) {
+    check(users.get(String(row.candidate_id))?.role === 'CANDIDATE', 'saved_jobs.candidate_id');
+    check(jobs.has(String(row.job_id)), 'saved_jobs.job_id');
+  }
+  for await (const row of rows('interviews', {
+    application_id: 1, job_id: 1, company_id: 1, candidate_id: 1, interviewer_id: 1,
+    interview_date: 1, time_slot: 1, slot_minutes: 1, status: 1,
+  })) {
+    const app = apps.get(String(row.application_id));
+    check(!!app, 'interviews.application_id');
+    check(app?.candidate === String(row.candidate_id), 'interviews.candidate_id');
+    check(app?.company === String(row.company_id), 'interviews.company_id');
+    check(app?.job === String(row.job_id), 'interviews.job_id');
+    const hr = users.get(String(row.interviewer_id));
+    check(hr?.role === 'HR' && hr.company === String(row.company_id), 'interviews.interviewer_id');
+    if (row.status === 'SCHEDULED') {
+      try {
+        check(row.interview_date.getTime() % 86_400_000 === 0 &&
+          isDeepStrictEqual(row.slot_minutes, slotMinutes(row.time_slot)), 'interviews.slot_minutes');
+      } catch {
+        check(false, 'interviews.slot_minutes');
+      }
     }
   }
+  return issues;
 }
 
-async function main(): Promise<void> {
-  const allowDegraded = process.argv.includes('--allow-degraded');
-  const jsonOutput = process.argv.includes('--json');
+async function dataDigest(db: mongo.Db, name: string) {
+  const hash = createHash('sha256');
+  // Exact BSON, sorted by _id so the order of insertion during restore is irrelevant.
+  for await (const row of db.collection(name).find({}, { raw: true }).sort({ _id: 1 })) {
+    hash.update(row as unknown as Buffer);
+  }
+  return hash.digest('hex');
+}
 
-  let adminConn: Connection | null = null;
-  let appConn: Connection | null = null;
-  let reportConn: Connection | null = null;
+function planStages(node: mongo.Document | undefined): string[] {
+  if (!node) return [];
+  const children = [node.queryPlan, node.inputStage, ...(node.inputStages ?? [])].filter(Boolean);
+  return [...(node.stage ? [node.stage] : []), ...children.flatMap(planStages)];
+}
+
+async function main() {
+  const { values } = parseArgs({ options: {
+    'allow-degraded': { type: 'boolean' }, json: { type: 'boolean' },
+    'write-baseline': { type: 'string' }, baseline: { type: 'string' },
+  } });
+  const save = values['write-baseline'];
+  const compare = values.baseline;
+  if ((save && compare) || [save, compare].some((p) => p !== undefined && !p.endsWith('.json'))) {
+    throw new Error('Chọn --write-baseline=<file.json> hoặc --baseline=<file.json>.');
+  }
+  const expected = compare ? JSON.parse(await readFile(compare, 'utf8')) : undefined;
+  if (!env.MONGO_ADMIN_URI) throw new Error('Thiếu MONGO_ADMIN_URI.');
+  const uris = [env.MONGO_ADMIN_URI, env.MONGO_APP_URI, env.MONGO_REPORT_URI];
+  const { database } = databaseTarget(...uris);
+  const clients = uris.map((uri) => new mongo.MongoClient(uri));
+  const [db, app, report] = clients.map((client) => client.db());
 
   try {
-    const adminUri = env.MONGO_ADMIN_URI;
-    if (!adminUri) {
-      throw new Error('Thiếu biến môi trường MONGO_ADMIN_URI trong backend/.env');
-    }
-
-    adminConn = await mongoose
-      .createConnection(adminUri, { autoCreate: false, autoIndex: false })
-      .asPromise();
-    const adminDb = adminConn.db;
-    if (!adminDb) throw new Error('Không thể lấy handle DB từ MONGO_ADMIN_URI');
-
-    const hello = await adminDb.command({ hello: 1 });
-    const replicaSet = typeof hello.setName === 'string' ? hello.setName : 'unknown';
-
-    const rawCollections = (await adminDb
-      .listCollections({}, { nameOnly: false })
-      .toArray()) as unknown as CollectionInfoDoc[];
-
-    const collectionMap = new Map<string, CollectionInfoDoc>();
-    for (const c of rawCollections) {
-      collectionMap.set(c.name, c);
-    }
-
-    const collectionReport: Array<{
-      name: string;
-      exists: boolean;
-      count: number;
-      hasJsonSchema: boolean;
-      validationLevel: string;
-      validationAction: string;
-      customIndexes: string[];
-    }> = [];
-
-    let totalDocs = 0;
-    let strictSchemaCount = 0;
-    let totalCustomIndexes = 0;
-
-    for (const name of EXPECTED_COLLECTIONS) {
-      const meta = collectionMap.get(name);
-      const exists = Boolean(meta && meta.type === 'collection');
-      if (!exists) {
-        collectionReport.push({
-          name,
-          exists: false,
-          count: 0,
-          hasJsonSchema: false,
-          validationLevel: 'MISSING',
-          validationAction: 'MISSING',
-          customIndexes: [],
-        });
-        continue;
+    const hello = await db.command({ hello: 1 });
+    const namespaces = await db.listCollections({}, { nameOnly: false }).toArray();
+    const collections = [];
+    const snapshot: Record<string, unknown> = {};
+    for (const name of COLLECTIONS) {
+      const meta = namespaces.find((c) => c.type === 'collection' && c.name === name);
+      const options = meta?.options;
+      const indexes = meta ? await db.collection(name).indexes() : [];
+      const count = meta ? await db.collection(name).countDocuments() : 0;
+      const customIndexes = indexes.map((i) => i.name).filter((n) => n && n !== '_id_').sort();
+      const invalidIndexes = INDEXES[name].filter((n) => !indexValid(n, indexes));
+      const strict = !!options?.validator?.$jsonSchema && options.validationLevel === 'strict' &&
+        options.validationAction === 'error';
+      collections.push({ name, exists: !!meta, count, strict, customIndexes, invalidIndexes });
+      if (meta && (save || compare)) {
+        const schema = JSON.stringify([options, indexes.sort((a, b) => String(a.name).localeCompare(String(b.name)))]);
+        snapshot[name] = { count, data: await dataDigest(db, name),
+          schema: createHash('sha256').update(schema).digest('hex') };
       }
-
-      const col = adminDb.collection(name);
-      const count = await col.countDocuments();
-      totalDocs += count;
-
-      const hasJsonSchema = Boolean(meta?.options?.validator?.$jsonSchema);
-      const validationLevel = meta?.options?.validationLevel ?? 'none';
-      const validationAction = meta?.options?.validationAction ?? 'none';
-      if (hasJsonSchema && validationLevel === 'strict' && validationAction === 'error') {
-        strictSchemaCount += 1;
+    }
+    const views = [];
+    for (const [name, source] of Object.entries(VIEWS)) {
+      const meta = namespaces.find((c) => c.type === 'view' && c.name === name);
+      const exists = !!meta && meta.options?.viewOn === source;
+      let readable = false;
+      if (exists) {
+        await report.collection(name).findOne({}, { projection: { _id: 1 } }).then(
+          () => { readable = true; }, () => { readable = false; }
+        );
+        snapshot[name] = createHash('sha256').update(JSON.stringify(meta.options)).digest('hex');
       }
-
-      const rawIndexes = await col.indexes();
-      const customIndexes = rawIndexes
-        .map((i) => i.name)
-        .filter((idxName): idxName is string => Boolean(idxName && idxName !== '_id_'))
-        .sort();
-      totalCustomIndexes += customIndexes.length;
-
-      collectionReport.push({
-        name,
-        exists: true,
-        count,
-        hasJsonSchema,
-        validationLevel,
-        validationAction,
-        customIndexes,
-      });
+      views.push({ name, exists, readable });
     }
 
-    // Kiểm tra tài khoản admin mặc định
-    const adminUserDoc = collectionMap.has('users')
-      ? await adminDb
-          .collection('users')
-          .findOne({ email: 'admin@jobutt.edu.vn' }, { projection: { email: 1, role: 1, status: 1 } })
-      : null;
-
-    // Kiểm tra 2 Read-only Views
-    const viewReport = EXPECTED_VIEWS.map((viewName) => {
-      const meta = collectionMap.get(viewName);
-      return {
-        name: viewName,
-        exists: Boolean(meta && meta.type === 'view'),
-        viewOn: meta?.options?.viewOn ?? null,
-      };
-    });
-
-    // Kiểm tra 2 DB Users (RBAC Lớp 2)
-    appConn = await mongoose
-      .createConnection(env.MONGO_APP_URI, { autoCreate: false, autoIndex: false })
-      .asPromise();
-    const appPing = await appConn.db!.command({ ping: 1 });
-    const appCanReadAdmin = collectionMap.has('users')
-      ? Boolean(await appConn.db!.collection('users').findOne({ email: 'admin@jobutt.edu.vn' }))
-      : false;
-
-    reportConn = await mongoose
-      .createConnection(env.MONGO_REPORT_URI, { autoCreate: false, autoIndex: false })
-      .asPromise();
-    const reportDb = reportConn.db!;
-
-    let funnelSampleCount = 0;
-    let hotSkillsSampleCount = 0;
-    let reportViewsReadable = false;
-    try {
-      const [funnelRows, skillRows] = await Promise.all([
-        reportDb.collection('v_recruitment_funnel').find({}).limit(1).toArray(),
-        reportDb.collection('v_hot_skills_stats').find({}).limit(1).toArray(),
-      ]);
-      funnelSampleCount = funnelRows.length;
-      hotSkillsSampleCount = skillRows.length;
-      reportViewsReadable = true;
-    } catch {
-      reportViewsReadable = false;
+    // Report user must not be able to read any of the underlying collections.
+    const baseAccessFailures = [];
+    for (const name of COLLECTIONS) {
+      try {
+        await report.collection(name).findOne({}, { projection: { _id: 1 } });
+        baseAccessFailures.push(name);
+      } catch (err) {
+        if ((err as mongo.MongoServerError).code !== 13) throw err;
+      }
     }
-
-    let reportBlockedBaseCollection = false;
-    let reportBlockedErrorCode: number | null = null;
-    try {
-      await reportDb.collection('users').find({}).limit(1).toArray();
-    } catch (err) {
-      const mongoErr = err as { code?: number };
-      reportBlockedErrorCode = mongoErr.code ?? null;
-      reportBlockedBaseCollection = mongoErr.code === 13;
-    }
-
-    // Kiểm tra nhanh .explain("executionStats") trên jobs để xác nhận Index hoạt động (IXSCAN)
-    let jobsExplain: {
-      executed: boolean;
-      stages: string[];
-      indexNames: string[];
-      usesIxscan: boolean;
-      nReturned: number;
-      totalDocsExamined: number;
-      totalKeysExamined: number;
-      executionTimeMillis: number;
-    } = {
-      executed: false,
-      stages: [],
-      indexNames: [],
-      usesIxscan: false,
-      nReturned: 0,
-      totalDocsExamined: 0,
-      totalKeysExamined: 0,
-      executionTimeMillis: 0,
-    };
-
-    if (collectionMap.get('jobs')?.type === 'collection') {
-      const explainDoc = (await adminDb
-        .collection('jobs')
-        .find({
-          status: 'OPEN',
-          'company_snapshot.city': 'Hà Nội',
-          work_mode: 'HYBRID',
-        })
-        .sort({ created_at: -1 })
-        .limit(20)
-        .explain('executionStats')) as {
-        queryPlanner?: { winningPlan?: PlanNode };
-        executionStats?: {
-          nReturned?: number;
-          totalDocsExamined?: number;
-          totalKeysExamined?: number;
-          executionTimeMillis?: number;
-        };
-      };
-
-      const stages: string[] = [];
-      const indexNames: string[] = [];
-      collectStages(explainDoc.queryPlanner?.winningPlan, stages, indexNames);
-      jobsExplain = {
-        executed: true,
-        stages,
-        indexNames,
-        usesIxscan: stages.includes('IXSCAN'),
-        nReturned: explainDoc.executionStats?.nReturned ?? 0,
-        totalDocsExamined: explainDoc.executionStats?.totalDocsExamined ?? 0,
-        totalKeysExamined: explainDoc.executionStats?.totalKeysExamined ?? 0,
-        executionTimeMillis: explainDoc.executionStats?.executionTimeMillis ?? 0,
-      };
-    }
-
-    const existingCollectionsCount = collectionReport.filter((c) => c.exists).length;
-    const existingViewsCount = viewReport.filter((v) => v.exists).length;
-
-    const allChecksPassed =
-      existingCollectionsCount === EXPECTED_COLLECTIONS.length &&
-      totalDocs === EXPECTED_TOTAL_DOCS &&
-      strictSchemaCount === EXPECTED_COLLECTIONS.length &&
-      totalCustomIndexes === EXPECTED_CUSTOM_INDEXES &&
-      existingViewsCount === EXPECTED_VIEWS.length &&
-      Boolean(adminUserDoc && adminUserDoc.role === 'ADMIN' && adminUserDoc.status === 'ACTIVE') &&
-      appPing.ok === 1 &&
-      appCanReadAdmin &&
-      reportViewsReadable &&
-      funnelSampleCount > 0 &&
-      hotSkillsSampleCount > 0 &&
-      reportBlockedBaseCollection &&
-      jobsExplain.usesIxscan;
-
+    const email = getAdminEmail();
+    const admin = await db.collection('users').findOne({ email, role: 'ADMIN', status: 'ACTIVE' }, { projection: { _id: 1 } });
+    const adminAccountIntact = !!admin && !!(await app.collection('users').findOne(
+      { _id: admin._id, email }, { projection: { _id: 1 } }
+    ));
+    const allCollections = collections.every((c) => c.exists);
+    const issues = allCollections ? await verifyRelationships(db) : { missingCollections: 1 };
+    const plan = allCollections ? await db.collection('jobs')
+      .find({ status: 'OPEN', 'location.city': 'Hà Nội', work_mode: 'HYBRID' })
+      .sort({ created_at: -1 }).limit(20).explain('executionStats') : undefined;
+    const stages = planStages(plan?.queryPlanner?.winningPlan);
+    const jobsExplain = { stages, usesIxscan: stages.includes('IXSCAN'),
+      nReturned: plan?.executionStats?.nReturned, totalDocsExamined: plan?.executionStats?.totalDocsExamined };
+    const baseline = { version: 1, snapshot };
+    const baselineMatches = compare ? isDeepStrictEqual(expected, baseline) : null;
+    const allChecksPassed = !!hello.setName && adminAccountIntact && !baseAccessFailures.length &&
+      collections.every((c) => c.exists && c.strict && !c.invalidIndexes.length) &&
+      views.every((v) => v.exists && v.readable) && !Object.keys(issues).length &&
+      jobsExplain.usesIxscan && baselineMatches !== false;
     const summary = {
-      checkedAt: new Date().toISOString(),
-      replicaSet,
-      existingCollectionsCount,
-      totalDocs,
-      strictSchemaCount,
-      totalCustomIndexes,
-      existingViewsCount,
-      adminAccountIntact: Boolean(
-        adminUserDoc && adminUserDoc.role === 'ADMIN' && adminUserDoc.status === 'ACTIVE'
-      ),
-      usersCheck: {
-        jobutt_app_rw: { connected: appPing.ok === 1, canReadAdmin: appCanReadAdmin },
-        jobutt_report_ro: {
-          viewsReadable: reportViewsReadable,
-          funnelSampleCount,
-          hotSkillsSampleCount,
-          blockedBaseUsersCode13: reportBlockedBaseCollection,
-          blockedErrorCode: reportBlockedErrorCode,
-        },
-      },
-      jobsExplain,
-      collections: collectionReport,
-      views: viewReport,
-      allChecksPassed,
+      checkedAt: new Date().toISOString(), database, replicaSet: hello.setName,
+      totalDocs: collections.reduce((n, row) => n + row.count, 0),
+      totalCustomIndexes: collections.reduce((n, row) => n + row.customIndexes.length, 0),
+      existingCollectionsCount: collections.filter((row) => row.exists).length,
+      strictSchemaCount: collections.filter((row) => row.strict).length,
+      existingViewsCount: views.filter((row) => row.exists).length,
+      collections, views, adminAccountIntact, baseAccessFailures, issues, jobsExplain, baselineMatches, allChecksPassed,
     };
-
-    if (jsonOutput) {
-      console.log(JSON.stringify(summary, null, 2));
-    } else {
-      console.log('========================================================================');
-      console.log(' JOBUTT — KIEM DINH TOAN VEN CO SO DU LIEU (jobutt_db / Replica Set ' + replicaSet + ')');
-      console.log('========================================================================');
-      console.log(`Thoi diem kiem tra : ${summary.checkedAt}`);
-      console.log(
-        `Tong quan          : ${existingCollectionsCount}/7 Collections | ${totalDocs.toLocaleString('en-US')} ban ghi | ${strictSchemaCount}/7 $jsonSchema strict | ${totalCustomIndexes}/18 Custom Indexes | ${existingViewsCount}/2 Views`
-      );
-      console.log('');
-      console.log('1. Chi tiet 7 Collection, $jsonSchema & Custom Indexes:');
-      console.log(
-        '   Collection      | Ton tai | Ban ghi   | $jsonSchema (level/action) | Custom Indexes'
-      );
-      console.log(
-        '   ----------------+---------+-----------+----------------------------+---------------'
-      );
-      for (const c of collectionReport) {
-        const schemaLabel = c.hasJsonSchema
-          ? `${c.validationLevel}/${c.validationAction}`
-          : 'NONE';
-        console.log(
-          `   ${c.name.padEnd(15)} | ${(c.exists ? 'CO' : 'MAT').padEnd(7)} | ${c.count
-            .toLocaleString('en-US')
-            .padStart(9)} | ${schemaLabel.padEnd(26)} | ${c.customIndexes.length}`
-        );
-      }
-      console.log(
-        `   TONG CONG       | ${existingCollectionsCount}/7     | ${totalDocs
-          .toLocaleString('en-US')
-          .padStart(9)} | ${strictSchemaCount}/7 strict/error           | ${totalCustomIndexes}`
-      );
-
-      console.log('');
-      console.log('2. Danh sach 18 Custom Indexes hien co:');
-      for (const c of collectionReport) {
-        if (c.customIndexes.length > 0) {
-          console.log(`   - ${c.name} (${c.customIndexes.length}): ${c.customIndexes.join(', ')}`);
-        }
-      }
-
-      console.log('');
-      console.log('3. Read-only Views:');
-      for (const v of viewReport) {
-        console.log(
-          `   - ${v.name}: ${v.exists ? `TON TAI (viewOn: ${v.viewOn})` : 'KHONG TON TAI'}`
-        );
-      }
-
-      console.log('');
-      console.log('4. Tai khoan quan tri & RBAC Lop 2 (DB Users):');
-      console.log(
-        `   - admin@jobutt.edu.vn : ${summary.adminAccountIntact ? 'NGUYEN VEN (ADMIN / ACTIVE)' : 'LOI / KHONG TON TAI'}`
-      );
-      console.log(
-        `   - jobutt_app_rw       : ${appPing.ok === 1 && appCanReadAdmin ? 'KET NOI & DOC OK' : 'LOI'}`
-      );
-      console.log(
-        `   - jobutt_report_ro    : doc 2 Views = ${reportViewsReadable ? `OK (funnel=${funnelSampleCount}, hot_skills=${hotSkillsSampleCount})` : 'LOI'} | chan doc bang goc users = ${reportBlockedBaseCollection ? `OK (code: ${reportBlockedErrorCode} Unauthorized)` : 'LOI'}`
-      );
-
-      console.log('');
-      console.log('5. Kiem chung explain("executionStats") tren jobs (Q1 Compound ESR):');
-      if (jobsExplain.executed) {
-        console.log(
-          `   - Stages: ${jobsExplain.stages.join(' -> ')} | Index: ${jobsExplain.indexNames.join(', ') || 'NONE'}`
-        );
-        console.log(
-          `   - IXSCAN: ${jobsExplain.usesIxscan ? 'DAT' : 'KHONG'} | nReturned=${jobsExplain.nReturned} | docsExamined=${jobsExplain.totalDocsExamined} | keysExamined=${jobsExplain.totalKeysExamined} | time=${jobsExplain.executionTimeMillis} ms`
-        );
-      } else {
-        console.log('   - Bo qua do collection jobs dang khong ton tai.');
-      }
-
-      console.log('');
-      console.log(
-        `KET LUAN: ${allChecksPassed ? 'DAT 100% TOAN VEN DU LIEU, SCHEMA, INDEX, VIEWS & RBAC' : 'PHAT HIEN THIEU HUT / CHUA DAT TOAN VEN'}`
-      );
-      console.log('========================================================================');
+    if (values.json) console.log(JSON.stringify(summary, null, 2));
+    else {
+      console.log(`[db:verify] ${database} | ${summary.totalDocs} documents | ${summary.totalCustomIndexes} indexes`);
+      console.table(collections.map(({ customIndexes, invalidIndexes, ...row }) => ({
+        ...row, indexes: customIndexes.length, invalid: invalidIndexes.join(', '),
+      })));
+      console.table(views);
+      console.log({ adminAccountIntact, baseAccessFailures, issues, jobsExplain, baselineMatches });
+      console.log(allChecksPassed ? 'PASS' : 'FAIL');
     }
-
-    if (!allChecksPassed && !allowDegraded) {
-      process.exitCode = 1;
+    if (save && allChecksPassed) {
+      await writeFile(save, JSON.stringify(baseline, null, 2), { flag: 'wx' });
     }
+    if (!allChecksPassed && (!values['allow-degraded'] || save || compare)) process.exitCode = 1;
   } finally {
-    await Promise.allSettled([
-      reportConn?.close(),
-      appConn?.close(),
-      adminConn?.close(),
-    ]);
+    await Promise.allSettled(clients.map((client) => client.close()));
   }
 }
 
-main().catch((err) => {
-  console.error('[db:verify] Loi khi kiem dinh CSDL:', err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error('[db:verify] Failed:', err.message);
+    process.exitCode = 1;
+  });
+}

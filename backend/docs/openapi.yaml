@@ -1,12 +1,15 @@
 openapi: 3.0.3
 info:
   title: JobUTT REST API
-  version: 1.0.0
+  version: 1.2.0
   description: >
     Tài liệu REST API cho **JobUTT — Hệ thống Tuyển dụng và Tìm việc làm trực tuyến**
     (Đề tài 3, Nhóm 1, Lớp 75DCHT21 — GVHD: ThS. Trần Đức Thắng — Trường Đại học Công nghệ Giao thông Vận tải).
-    Hỗ trợ xác thực Bearer JWT, xác nhận email đăng ký (Nodemailer + SHA-256 token 24h) và phân quyền RBAC 2 lớp (`CANDIDATE`, `HR`, `ADMIN` + cô lập doanh nghiệp).
+    API phân quyền theo vai trò và doanh nghiệp. Khi dùng Swagger, thay các biến trong dấu ngoặc nhọn bằng dữ liệu trên máy của bạn.
+    Dán JWT từ phản hồi đăng nhập vào Authorize. Các thời điểm dùng ISO 8601. Ngày và ca phỏng vấn tính theo giờ Việt Nam (UTC+7).
 servers:
+  - url: /api
+    description: Cùng máy chủ với Swagger
   - url: http://localhost:5000/api
     description: Local Development Server
 tags:
@@ -25,11 +28,11 @@ tags:
   - name: Saved Jobs
     description: Lưu và bỏ lưu tin tuyển dụng quan tâm
   - name: Applications
-    description: Nộp đơn ứng tuyển (ACID), xem danh sách/chi tiết có cô lập và chốt HIRED tự đóng tin (ACID)
+    description: Nộp, xem, sàng lọc, đề nghị tuyển, từ chối, rút đơn và xác nhận tuyển
   - name: Interviews
-    description: Đặt lịch phỏng vấn chống trùng ca bằng 2 Partial Unique Index (ACID) và hủy/hoàn tất lịch
+    description: Đặt, đổi, hủy lịch và ghi kết quả phỏng vấn. Ngăn trùng giờ cho HR và ứng viên đến từng phút.
   - name: Analytics
-    description: Thống kê phễu tuyển dụng & top kỹ năng đọc từ 2 Read-only Views qua tài khoản jobutt_report_ro (RBAC Lớp 2)
+    description: Hai báo cáo sử dụng bốn view chỉ đọc, gồm hai view tổng hợp và hai view bổ trợ.
 
 components:
   securitySchemes:
@@ -45,7 +48,8 @@ components:
       required: true
       schema:
         type: string
-        example: 665100000000000000000001
+        pattern: '^[0-9a-fA-F]{24}$'
+        example: '665100000000000000000001'
       description: MongoDB ObjectId (24 ký tự hex)
     PageParam:
       name: page
@@ -76,7 +80,7 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     Forbidden:
-      description: 403 Forbidden — Không đủ quyền RBAC, tài khoản bị khóa hoặc truy cập chéo doanh nghiệp
+      description: 403 Forbidden — Thiếu quyền, tài khoản bị khóa, email chưa xác nhận khi bắt buộc hoặc truy cập chéo doanh nghiệp
       content:
         application/json:
           schema:
@@ -88,7 +92,19 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     Conflict:
-      description: 409 Conflict — Trùng khóa duy nhất MongoDB (E11000)
+      description: 409 Conflict — Trùng dữ liệu, hết chỉ tiêu, chồng lịch hoặc chuyển trạng thái không hợp lệ
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: 429 Too Many Requests — Vượt quá giới hạn tần suất yêu cầu trong khung thời gian
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServiceUnavailable:
+      description: 503 Service Unavailable — Kết nối CSDL, kết nối báo cáo hoặc dịch vụ email tạm thời không khả dụng
       content:
         application/json:
           schema:
@@ -137,11 +153,13 @@ components:
         email:
           type: string
           format: email
-          example: tuyendung@fintechviet.vn
+          example: hr-a@example.test
         password:
           type: string
           minLength: 6
-          example: MatKhau@123
+          maxLength: 128
+          format: password
+          example: '{{hrPassword}}'
         full_name:
           type: string
           example: Trần Thị Mai
@@ -156,10 +174,11 @@ components:
         email:
           type: string
           format: email
-          example: admin@jobutt.edu.vn
+          example: '{{adminEmail}}'
         password:
           type: string
-          example: Admin@123456
+          format: password
+          example: '{{adminPassword}}'
     VerifyEmailRequest:
       type: object
       required: [token]
@@ -167,14 +186,14 @@ components:
         token:
           type: string
           minLength: 16
-          example: 9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e
+          example: '{{verificationToken}}'
     ResendVerificationRequest:
       type: object
       properties:
         email:
           type: string
           format: email
-          example: nguyenvanan.utt@gmail.com
+          example: candidate@example.test
     CreateCompanyRequest:
       type: object
       required: [tax_code, name]
@@ -202,6 +221,7 @@ components:
           example: Doanh nghiệp phát triển nền tảng thanh toán điện tử và ngân hàng số.
     UpdateCompanyRequest:
       type: object
+      minProperties: 1
       properties:
         name:
           type: string
@@ -233,17 +253,22 @@ components:
       properties:
         title:
           type: string
+          minLength: 3
+          maxLength: 200
           example: Lập trình viên Backend Node.js (Middle)
         description:
           type: string
+          maxLength: 5000
           example: Phát triển RESTful API bằng Node.js, Express, TypeScript và MongoDB.
         skills:
           type: array
+          maxItems: 15
           items:
             type: string
           example: [Node.js, Express, TypeScript, MongoDB, Docker]
         salary_range:
           type: object
+          description: Mức tối đa phải lớn hơn hoặc bằng mức tối thiểu.
           required: [min, max]
           properties:
             min:
@@ -283,12 +308,41 @@ components:
         deadline:
           type: string
           format: date-time
-          example: '2026-12-31T16:59:59.000Z'
+          description: Tin OPEN phải còn hạn. Ví dụ tương ứng 23 giờ 59 phút 59 giây ngày 31/12/2029 tại Việt Nam.
+          example: '2029-12-31T16:59:59.000Z'
         status:
           type: string
           enum: [DRAFT, OPEN, CLOSED, EXPIRED]
           default: OPEN
           example: OPEN
+    UpdateJobRequest:
+      type: object
+      minProperties: 1
+      properties:
+        title:
+          $ref: '#/components/schemas/CreateJobRequest/properties/title'
+        description:
+          $ref: '#/components/schemas/CreateJobRequest/properties/description'
+        skills:
+          $ref: '#/components/schemas/CreateJobRequest/properties/skills'
+        salary_range:
+          $ref: '#/components/schemas/CreateJobRequest/properties/salary_range'
+        location:
+          $ref: '#/components/schemas/CreateJobRequest/properties/location'
+        work_mode:
+          $ref: '#/components/schemas/CreateJobRequest/properties/work_mode'
+        hiring_quota:
+          $ref: '#/components/schemas/CreateJobRequest/properties/hiring_quota'
+        max_applications:
+          $ref: '#/components/schemas/CreateJobRequest/properties/max_applications'
+        deadline:
+          $ref: '#/components/schemas/CreateJobRequest/properties/deadline'
+        status:
+          type: string
+          enum: [DRAFT, OPEN, CLOSED, EXPIRED]
+      example:
+        title: Lập trình viên Backend Node.js (Senior)
+        hiring_quota: 3
     CreateResumeRequest:
       type: object
       required: [title]
@@ -306,6 +360,7 @@ components:
           example: [Node.js, Express, MongoDB, TypeScript]
         experiences:
           type: array
+          description: Ngày kết thúc phải từ ngày bắt đầu trở đi. Dùng null nếu đang làm việc.
           items:
             type: object
             required: [company, position, from]
@@ -330,6 +385,7 @@ components:
                 example: Xây dựng API Express & Mongoose.
         educations:
           type: array
+          description: Ngày kết thúc phải từ ngày bắt đầu trở đi. Dùng null nếu đang học.
           items:
             type: object
             required: [school, major, from]
@@ -351,74 +407,116 @@ components:
                 example: '2027-06-30T00:00:00.000Z'
               gpa:
                 type: number
+                minimum: 0
+                maximum: 4
                 nullable: true
                 example: 3.45
         is_default:
           type: boolean
           default: false
           example: true
+    UpdateResumeRequest:
+      type: object
+      minProperties: 1
+      properties:
+        title:
+          $ref: '#/components/schemas/CreateResumeRequest/properties/title'
+        summary:
+          $ref: '#/components/schemas/CreateResumeRequest/properties/summary'
+        skills:
+          $ref: '#/components/schemas/CreateResumeRequest/properties/skills'
+        experiences:
+          $ref: '#/components/schemas/CreateResumeRequest/properties/experiences'
+        educations:
+          $ref: '#/components/schemas/CreateResumeRequest/properties/educations'
+        is_default:
+          type: boolean
+      example:
+        title: CV Backend Node.js (phiên bản 2)
+        is_default: true
     SaveJobRequest:
       type: object
       required: [job_id]
       properties:
         job_id:
           type: string
-          example: 665200000000000000000001
+          example: '665200000000000000000001'
     ApplyJobRequest:
       type: object
       required: [job_id, resume_id]
       properties:
         job_id:
           type: string
-          example: 665200000000000000000001
+          example: '665200000000000000000001'
         resume_id:
           type: string
-          example: 665300000000000000000001
+          example: '665300000000000000000001'
         cover_letter:
           type: string
+          maxLength: 3000
           example: Kính gửi Quý công ty, em rất mong muốn ứng tuyển vị trí Backend Node.js.
+    UpdateApplicationStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [SCREENING, OFFER, REJECTED, WITHDRAWN]
+        note:
+          type: string
+          maxLength: 1000
+          description: Ứng viên và HR cùng xem được ghi chú này trong lịch sử đơn.
+      example:
+        status: SCREENING
+        note: Phòng nhân sự đang xem xét hồ sơ.
     CreateInterviewRequest:
       type: object
       required: [application_id, interview_date, time_slot, mode]
       properties:
         application_id:
           type: string
-          example: 665400000000000000000001
+          example: '665400000000000000000001'
         interviewer_id:
           type: string
-          description: Tùy chọn — mặc định lấy ID của HR đang đăng nhập
+          description: HR đang hoạt động của cùng công ty. Mặc định là HR đang đăng nhập.
         interview_date:
-          type: string
-          format: date-time
-          example: '2026-12-15T00:00:00.000Z'
+          oneOf:
+            - { type: string, format: date }
+            - { type: string, format: date-time }
+          description: Ngày Việt Nam. Nếu cung cấp thời điểm, API lấy ngày theo UTC+7 rồi lưu ở 00:00 UTC. Giờ bắt đầu phải ở tương lai.
+          example: '2029-12-15'
         time_slot:
           type: string
-          example: 09:00-10:00
+          description: Khung giờ trong ngày theo UTC+7, giờ kết thúc sau giờ bắt đầu. Hai ca liền kề được phép.
+          example: '09:00-10:00'
         mode:
           type: string
           enum: [ONLINE, OFFLINE]
           example: ONLINE
         location_or_link:
           type: string
+          maxLength: 500
           example: https://meet.google.com/utt-job-123
         notes:
           type: string
+          maxLength: 2000
+          description: Ghi chú hiển thị cho ứng viên.
           example: Phỏng vấn kỹ thuật vòng 1 MongoDB & TypeScript.
     UpdateInterviewStatusRequest:
-      type: object
-      required: [status]
-      properties:
-        status:
-          type: string
-          enum: [COMPLETED, CANCELLED]
-          example: CANCELLED
-        result:
-          type: string
-          enum: [PENDING, PASS, FAIL]
-          example: PASS
-        notes:
-          type: string
-          example: Ứng viên đổi lịch / Đạt yêu cầu kỹ thuật.
+      oneOf:
+        - type: object
+          required: [status, result]
+          properties:
+            status: { type: string, enum: [COMPLETED] }
+            result: { type: string, enum: [PASS, FAIL] }
+            notes: { type: string, maxLength: 2000 }
+        - type: object
+          required: [status]
+          properties:
+            status: { type: string, enum: [CANCELLED] }
+            result: { type: string, enum: [PENDING] }
+            notes: { type: string, maxLength: 2000 }
+      example: { status: COMPLETED, result: PASS, notes: Đạt yêu cầu kỹ thuật. }
 
 paths:
   /health:
@@ -427,7 +525,7 @@ paths:
       summary: Kiểm tra trạng thái Server & MongoDB Replica Set rs0
       responses:
         '200':
-          description: Server và MongoDB kết nối ổn định
+          description: Kết nối CSDL ứng dụng và kết nối báo cáo đều khả dụng (status = ok)
           content:
             application/json:
               example:
@@ -435,11 +533,16 @@ paths:
                 database: connected
                 reportDatabase: connected
                 replicaSet: rs0
+        '503':
+          description: Mất kết nối CSDL ứng dụng hoặc kết nối báo cáo (status = degraded)
 
   /auth/register:
     post:
       tags: [Auth]
       summary: Đăng ký tài khoản CANDIDATE hoặc HR
+      description: >
+        Khi REQUIRE_EMAIL_VERIFICATION=true, access_token là null cho đến khi xác nhận email và đăng nhập.
+        Kiểm tra email_verification.sent để biết kết quả gửi. Production không trả liên kết xem thử.
       requestBody:
         required: true
         content:
@@ -448,16 +551,43 @@ paths:
               $ref: '#/components/schemas/RegisterRequest'
       responses:
         '201':
-          description: Đăng ký thành công
+          description: Tạo tài khoản thành công, kể cả khi dịch vụ gửi email gặp lỗi.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      access_token: { type: string, nullable: true }
+                      user: { type: object }
+                      email_verification:
+                        type: object
+                        properties:
+                          sent: { type: boolean }
+                          mode: { type: string, enum: [smtp, ethereal, dev_preview, test, failed] }
+                          preview_url: { type: string, format: uri }
+              example:
+                success: true
+                data:
+                  access_token: null
+                  user: { role: HR, email: hr-a@example.test, email_verified: false }
+                  email_verification: { sent: true, mode: smtp }
         '400':
           $ref: '#/components/responses/BadRequest'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /auth/login:
     post:
       tags: [Auth]
       summary: Đăng nhập bằng email & mật khẩu
+      description: JWT có hiệu lực 7 ngày. Trả 403 ACCOUNT_LOCKED hoặc EMAIL_NOT_VERIFIED nếu chưa đủ điều kiện đăng nhập.
       requestBody:
         required: true
         content:
@@ -473,6 +603,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /auth/me:
     get:
@@ -492,6 +624,7 @@ paths:
     get:
       tags: [Auth]
       summary: Xác nhận địa chỉ email qua query token
+      description: Dùng một lần trong 24 giờ. Có thể dùng POST thay thế để giữ mã ngoài URL.
       parameters:
         - name: token
           in: query
@@ -505,9 +638,14 @@ paths:
           description: Xác nhận email thành công, cập nhật email_verified = true
         '400':
           $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     post:
       tags: [Auth]
       summary: Xác nhận địa chỉ email qua body token
+      description: Mã dùng một lần trong 24 giờ. Sau khi xác nhận, gọi đăng nhập để lấy JWT.
       requestBody:
         required: true
         content:
@@ -519,11 +657,19 @@ paths:
           description: Xác nhận email thành công, cập nhật email_verified = true
         '400':
           $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /auth/resend-verification:
     post:
       tags: [Auth]
-      summary: Gửi lại email xác nhận tài khoản (theo Bearer JWT hoặc email)
+      summary: Gửi lại email xác nhận tài khoản (ưu tiên email trong body, fallback Bearer JWT)
+      description: Nếu truyền email tường minh trong body, API ưu tiên xử lý email đó thay vì JWT hiện tại. Phản hồi công khai không tiết lộ sự tồn tại tài khoản; trả 503 khi gửi email thất bại.
+      security:
+        - {}
+        - BearerAuth: []
       requestBody:
         required: false
         content:
@@ -532,11 +678,15 @@ paths:
               $ref: '#/components/schemas/ResendVerificationRequest'
       responses:
         '200':
-          description: Đã phát hành token mới (24h) và gửi lại email xác nhận
+          description: Yêu cầu gửi lại email xác nhận đã được xử lý
         '400':
           $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /users:
     get:
@@ -638,6 +788,7 @@ paths:
     post:
       tags: [Companies]
       summary: Đăng ký hồ sơ doanh nghiệp mới (HR)
+      description: Tạo công ty và liên kết HR trong một giao dịch. HR đã có công ty nhận 400 HR_ALREADY_HAS_COMPANY.
       security:
         - BearerAuth: []
       requestBody:
@@ -672,6 +823,7 @@ paths:
     patch:
       tags: [Companies]
       summary: Cập nhật hồ sơ doanh nghiệp (HR đúng công ty hoặc ADMIN)
+      description: Khi đổi tên, logo hoặc thành phố, các tin của công ty được cập nhật company_snapshot và search_normalized trong cùng giao dịch.
       security:
         - BearerAuth: []
       parameters:
@@ -698,6 +850,7 @@ paths:
     patch:
       tags: [Companies]
       summary: Kiểm duyệt doanh nghiệp VERIFIED / REJECTED (ADMIN)
+      description: REJECTED đóng mọi tin OPEN của công ty trong cùng giao dịch. Duyệt lại không tự mở các tin đã đóng.
       security:
         - BearerAuth: []
       parameters:
@@ -723,7 +876,13 @@ paths:
   /jobs:
     get:
       tags: [Jobs]
-      summary: Danh sách tin tuyển dụng phân trang (Public)
+      summary: Danh sách tin tuyển dụng phân trang
+      description: >
+        Loại tin đã gỡ. Chỉ ADMIN hoặc HR cung cấp company_id của mình được xem nháp.
+        Yêu cầu DRAFT ngoài phạm vi đó nhận 403. Muốn tìm tin còn nhận đơn, dùng GET /jobs/search.
+      security:
+        - {}
+        - BearerAuth: []
       parameters:
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/LimitParam'
@@ -748,7 +907,13 @@ paths:
             type: string
       responses:
         '200':
-          description: Thành công
+          description: Danh sách tin và thông tin phân trang
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     post:
       tags: [Jobs]
       summary: Đăng tin tuyển dụng mới (HR của doanh nghiệp đã VERIFIED)
@@ -769,18 +934,33 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /jobs/search:
     get:
       tags: [Jobs]
-      summary: Tìm kiếm tiếng Việt & lọc đa tiêu chí Faceted Search ($facet 5 nhánh)
+      summary: Tìm việc và đếm kết quả theo nhóm trong một lượt truy vấn
+      description: >
+        OPEN chỉ gồm tin chưa gỡ, còn hạn và còn cả chỉ tiêu tuyển lẫn chỗ nhận hồ sơ.
+        Khoảng lương của tin phải giao khoảng tìm kiếm. Một tin có thể thuộc nhiều nhóm lương.
+        Các nhóm tiêu chuẩn tính theo triệu đồng là dưới 15, từ 15 đến dưới 30, từ 30 đến dưới 50 và từ 50 trở lên.
       parameters:
         - name: q
           in: query
           description: Từ khóa tiếng Việt có dấu hoặc không dấu (khớp search_normalized)
           schema:
             type: string
+            maxLength: 250
             example: lap trinh vien ha noi
+        - name: disjunctive
+          in: query
+          description: >
+            Bật để bộ đếm thành phố, hình thức làm việc và lương bỏ qua riêng bộ lọc cùng loại.
+            Kết quả và kỹ năng vẫn dùng toàn bộ bộ lọc. Có thêm nhóm lương từ 30 triệu trở lên.
+          schema:
+            type: boolean
+            default: false
         - name: city
           in: query
           schema:
@@ -793,7 +973,7 @@ paths:
             enum: [ONSITE, HYBRID, REMOTE]
         - name: skill
           in: query
-          description: Một kỹ năng hoặc danh sách phân cách bằng dấu phẩy (vd Node.js,MongoDB)
+          description: Tin phải có đủ mọi kỹ năng, phân cách bằng dấu phẩy, ví dụ Node.js,MongoDB.
           schema:
             type: string
             example: Node.js
@@ -813,30 +993,58 @@ paths:
           in: query
           schema:
             type: string
-            enum: [DRAFT, OPEN, CLOSED, EXPIRED]
+            enum: [OPEN, CLOSED, EXPIRED]
             default: OPEN
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Trả về đồng thời results (items + total), by_city, by_work_mode, by_salary_bucket và by_skills trong 1 truy vấn $facet
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  results:
+                    total: 1
+                    items:
+                      - { title: Backend Node.js, work_mode: HYBRID, skills: [Node.js] }
+                  by_city: [{ city: Hà Nội, count: 1 }]
+                  by_work_mode: [{ work_mode: HYBRID, count: 1 }]
+                  by_salary_bucket:
+                    - { bucket: 15000000, label: 15 - 30 triệu, count: 1 }
+                    - { bucket: 30000000, label: 30 - 50 triệu, count: 1 }
+                  by_skills: [{ skill: Node.js, count: 1 }]
+                pagination: { page: 1, limit: 10, total: 1, total_pages: 1 }
         '400':
           $ref: '#/components/responses/BadRequest'
 
   /jobs/{id}:
     get:
       tags: [Jobs]
-      summary: Chi tiết tin tuyển dụng (Public)
+      summary: Chi tiết tin tuyển dụng
+      description: Tin đã gỡ trả 404. Tin nháp trả 404 với mọi người ngoài ADMIN và HR của công ty.
+      security:
+        - {}
+        - BearerAuth: []
       parameters:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Thành công
+          description: Thông tin tin tuyển dụng
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
     patch:
       tags: [Jobs]
       summary: Cập nhật tin tuyển dụng (HR đúng công ty)
+      description: >
+        Không hạ giới hạn dưới số người đã tuyển hoặc số đơn đã nhận.
+        Mở lại tin cần doanh nghiệp đã duyệt, tin còn hạn và còn chỉ tiêu.
+        Vi phạm giới hạn trả 409 INVALID_JOB_LIMIT hoặc JOB_LIMIT_REACHED.
       security:
         - BearerAuth: []
       parameters:
@@ -846,19 +1054,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                title:
-                  type: string
-                  example: Lập trình viên Backend Node.js (Senior)
-                status:
-                  type: string
-                  enum: [DRAFT, OPEN, CLOSED, EXPIRED]
-                  example: OPEN
-                hiring_quota:
-                  type: integer
-                  minimum: 1
-                  example: 3
+              $ref: '#/components/schemas/UpdateJobRequest'
       responses:
         '200':
           description: Cập nhật thành công
@@ -870,9 +1066,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
     delete:
       tags: [Jobs]
-      summary: Xóa tin tuyển dụng (HR đúng công ty hoặc ADMIN)
+      summary: Gỡ tin tuyển dụng (HR đúng công ty hoặc ADMIN)
+      description: Ghi archived_at, đóng tin và tự động hủy các lịch phỏng vấn SCHEDULED thuộc tin trong cùng giao dịch. Đơn và tham chiếu cũ được giữ lại.
       security:
         - BearerAuth: []
       parameters:
@@ -891,6 +1090,7 @@ paths:
     post:
       tags: [Resumes]
       summary: Tạo phiên bản CV mới (CANDIDATE)
+      description: Mỗi ứng viên có tối đa một CV mặc định. Chọn is_default=true để chuyển cờ từ CV cũ trong cùng giao dịch.
       security:
         - BearerAuth: []
       requestBody:
@@ -912,7 +1112,7 @@ paths:
   /resumes/me:
     get:
       tags: [Resumes]
-      summary: Danh sách tất cả phiên bản CV của chính ứng viên (CANDIDATE)
+      summary: Các CV chưa ẩn của chính ứng viên (CANDIDATE)
       security:
         - BearerAuth: []
       parameters:
@@ -946,6 +1146,7 @@ paths:
     patch:
       tags: [Resumes]
       summary: Cập nhật CV (CANDIDATE chính chủ)
+      description: Các đơn đã nộp giữ nguyên bản chụp. Với đơn cũ chưa có bản chụp, lưu phiên bản hiện có trước lần sửa đầu tiên.
       security:
         - BearerAuth: []
       parameters:
@@ -955,7 +1156,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateResumeRequest'
+              $ref: '#/components/schemas/UpdateResumeRequest'
       responses:
         '200':
           description: Cập nhật thành công
@@ -969,7 +1170,8 @@ paths:
           $ref: '#/components/responses/NotFound'
     delete:
       tags: [Resumes]
-      summary: Xóa CV (CANDIDATE chính chủ)
+      summary: Ẩn CV (CANDIDATE chính chủ)
+      description: Ngừng dùng CV này để ứng tuyển. Giữ bản đã gửi cho các đơn cũ. Nếu đây là CV mặc định, chỉ định CV còn lại được cập nhật gần nhất.
       security:
         - BearerAuth: []
       parameters:
@@ -1003,6 +1205,7 @@ paths:
     post:
       tags: [Saved Jobs]
       summary: Lưu tin tuyển dụng quan tâm (CANDIDATE)
+      description: Tin đã gỡ hoặc tin nháp trả 404. Lưu trùng trả 409.
       security:
         - BearerAuth: []
       requestBody:
@@ -1037,7 +1240,7 @@ paths:
           required: true
           schema:
             type: string
-            example: 665200000000000000000001
+            example: '665200000000000000000001'
       responses:
         '200':
           description: Bỏ lưu thành công
@@ -1082,6 +1285,11 @@ paths:
       parameters:
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/LimitParam'
+        - name: company_id
+          in: query
+          description: Lọc theo doanh nghiệp (ADMIN)
+          schema:
+            type: string
         - name: job_id
           in: query
           schema:
@@ -1094,6 +1302,8 @@ paths:
       responses:
         '200':
           description: Thành công
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1102,6 +1312,7 @@ paths:
   /applications/{id}:
     get:
       tags: [Applications]
+      description: Đơn mới giữ resume_snapshot và job_snapshot tại thời điểm nộp. Đơn cũ có thể thiếu bản chụp. Giá trị BEFORE_EDIT của resume_snapshot_source chỉ bản CV lưu trước lần chỉnh sửa hoặc ẩn.
       summary: Chi tiết đơn ứng tuyển (cô lập nghiêm ngặt — HR công ty khác / ứng viên khác trả 403)
       security:
         - BearerAuth: []
@@ -1116,6 +1327,35 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /applications/{id}/status:
+    patch:
+      tags: [Applications]
+      summary: Cập nhật trạng thái của đơn đang xử lý
+      description: HR cùng công ty chọn SCREENING, OFFER hay REJECTED. Chỉ ứng viên sở hữu đơn được WITHDRAWN. Đơn đã kết thúc trả 409. Dùng thao tác hire để chốt tuyển.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateApplicationStatusRequest'
+      responses:
+        '200':
+          description: Đã cập nhật đơn và lịch sử
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /applications/{id}/hire:
     patch:
@@ -1154,7 +1394,7 @@ paths:
     post:
       tags: [Interviews]
       summary: Đặt lịch phỏng vấn chống trùng ca (ACID Transaction — Luồng 2)
-      description: Chèn lịch SCHEDULED (2 Partial Unique Index chặn trùng HR & ứng viên) và chuyển applications.status = INTERVIEW + status_history[] trong 1 transaction; trùng ca (E11000) rollback sạch và trả 409.
+      description: Ca phải bắt đầu trong tương lai theo giờ Việt Nam. Giữ từng phút từ đầu đến trước cuối ca cho cả HR và ứng viên. Khi đổi lịch, giao dịch hủy lịch chờ cũ và chuyển đơn sang INTERVIEW. Nếu giao nhau, trả 409 và giữ lịch cũ.
       security:
         - BearerAuth: []
       requestBody:
@@ -1213,7 +1453,7 @@ paths:
     patch:
       tags: [Interviews]
       summary: Chuyển trạng thái lịch phỏng vấn sang COMPLETED hoặc CANCELLED (HR công ty / ADMIN)
-      description: Khi hủy sang CANCELLED, 2 Partial Unique Index (status = SCHEDULED) tự động giải phóng khung giờ cho phép đặt lại.
+      description: COMPLETED cần PASS hoặc FAIL. FAIL chuyển đơn sang REJECTED. Hủy lịch sẽ giải phóng ca. Chỉ có thể cập nhật lịch SCHEDULED.
       security:
         - BearerAuth: []
       parameters:
@@ -1235,12 +1475,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /analytics/recruitment-funnel:
     get:
       tags: [Analytics]
       summary: Báo cáo phễu tuyển dụng đọc từ View v_recruitment_funnel (jobutt_report_ro)
-      description: HR chỉ xem thống kê công ty mình; ADMIN xem toàn hệ thống và lọc thêm theo company_id.
+      description: HR chỉ xem công ty mình. ADMIN lọc theo company_id. reached_interview_count đếm đơn có lịch COMPLETED, mỗi đơn một lần. interview_rate_pct chia số này cho tổng số đơn. scheduled_interviews đếm lịch đang chờ.
       security:
         - BearerAuth: []
       parameters:
@@ -1257,10 +1499,14 @@ paths:
       responses:
         '200':
           description: Thành công — tổng đơn, phân bố theo trạng thái, số lịch phỏng vấn & tỷ lệ chuyển đổi (%)
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /analytics/hot-skills:
     get:
@@ -1276,6 +1522,8 @@ paths:
             default: 20
       responses:
         '200':
-          description: Thành công — danh sách kỹ năng đã chuẩn hóa, số lượng tin OPEN & lương trung bình
+          description: Thành công — danh sách kỹ năng đã chuẩn hóa, số tin còn nhận đơn và lương trung bình
         '400':
           $ref: '#/components/responses/BadRequest'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'

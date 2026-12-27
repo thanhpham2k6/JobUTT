@@ -1,4 +1,5 @@
 import mongoose, { Connection } from 'mongoose';
+import { AppError } from '../utils/app-error';
 import { env } from './env';
 
 mongoose.set('autoCreate', false);
@@ -47,7 +48,11 @@ export async function connectDatabase(): Promise<void> {
 
 export function getReportConnection(): Connection {
   if (!reportConnection || reportConnection.readyState !== 1) {
-    throw new Error('Read-only report MongoDB connection (jobutt_report_ro) is not ready');
+    throw new AppError(
+      'Kết nối báo cáo chỉ đọc chưa sẵn sàng',
+      503,
+      'REPORT_DB_UNAVAILABLE'
+    );
   }
   return reportConnection;
 }

@@ -1,7 +1,8 @@
 import { FilterQuery, Types } from 'mongoose';
 import { assertCompanyOwnership } from '../../middlewares/auth.middleware';
-import { ApplicationModel, IApplicationDocument } from '../../models/application.model';
-import { JobModel } from '../../models/job.model';
+import { ApplicationModel, captureResume, IApplicationDocument } from '../../models/application.model';
+import { CompanyModel } from '../../models/company.model';
+import { captureJob, JobModel } from '../../models/job.model';
 import { ResumeModel } from '../../models/resume.model';
 import { AuthUser } from '../../types/express';
 import { AppError } from '../../utils/app-error';
@@ -11,7 +12,9 @@ import {
   ApplyJobInput,
   HireApplicationInput,
   ListApplicationsQuery,
+  UpdateApplicationStatusInput,
 } from './application.schema';
+import { transitionApplication } from './workflow';
 
 interface MongoDupError {
   code?: number;
@@ -22,11 +25,6 @@ const JOB_STATUS_LABELS: Record<string, string> = {
   DRAFT: 'Bản nháp',
   CLOSED: 'Đã đóng',
   EXPIRED: 'Hết hạn',
-};
-
-const APP_STATUS_LABELS: Record<string, string> = {
-  REJECTED: 'Từ chối',
-  WITHDRAWN: 'Đã rút hồ sơ',
 };
 
 /**
@@ -40,7 +38,8 @@ export async function applyToJob(input: ApplyJobInput, requester: AuthUser) {
   return runInTransaction(async (session) => {
     const candidateObjectId = new Types.ObjectId(requester.id);
 
-    const resume = await ResumeModel.findById(input.resume_id).session(session).lean();
+    const resume = await ResumeModel.findOne({ _id: input.resume_id, archived_at: null })
+      .session(session).lean();
     if (!resume) {
       throw new AppError('Không tìm thấy hồ sơ CV', 404, 'RESUME_NOT_FOUND');
     }
@@ -52,7 +51,7 @@ export async function applyToJob(input: ApplyJobInput, requester: AuthUser) {
       );
     }
 
-    const job = await JobModel.findById(input.job_id).session(session).lean();
+    const job = await JobModel.findOne({ _id: input.job_id, archived_at: null }).session(session).lean();
     if (!job) {
       throw new AppError('Không tìm thấy tin tuyển dụng', 404, 'JOB_NOT_FOUND');
     }
@@ -63,7 +62,7 @@ export async function applyToJob(input: ApplyJobInput, requester: AuthUser) {
         'JOB_NOT_OPEN'
       );
     }
-    if (job.deadline && new Date(job.deadline).getTime() < Date.now()) {
+    if (job.deadline.getTime() <= Date.now()) {
       throw new AppError(
         'Tin tuyển dụng đã quá hạn nộp hồ sơ',
         400,
@@ -71,17 +70,37 @@ export async function applyToJob(input: ApplyJobInput, requester: AuthUser) {
       );
     }
 
+    if (job.hired_count >= job.hiring_quota) {
+      throw new AppError('Tin tuyển dụng đã tuyển đủ chỉ tiêu', 409, 'HIRING_QUOTA_REACHED');
+    }
+    const verified = await CompanyModel.exists({
+      _id: job.company_snapshot.company_id, verified_status: 'VERIFIED',
+    }).session(session);
+    if (!verified) {
+      throw new AppError('Doanh nghiệp chưa được duyệt', 403, 'COMPANY_NOT_VERIFIED');
+    }
+
     const updatedJob = await JobModel.findOneAndUpdate(
       {
         _id: job._id,
+        archived_at: null,
         status: 'OPEN',
-        $expr: { $lt: ['$applied_count', '$max_applications'] },
+        deadline: { $gt: new Date() },
+        $expr: {
+          $and: [
+            { $lt: ['$applied_count', '$max_applications'] },
+            { $lt: ['$hired_count', '$hiring_quota'] },
+          ],
+        },
       },
       { $inc: { applied_count: 1 } },
       { new: true, session }
     );
 
     if (!updatedJob) {
+      if (job.deadline.getTime() <= Date.now()) {
+        throw new AppError('Tin tuyển dụng đã quá hạn nộp hồ sơ', 400, 'JOB_EXPIRED');
+      }
       throw new AppError(
         'Tin tuyển dụng đã nhận đủ số lượng hồ sơ tối đa',
         409,
@@ -95,7 +114,9 @@ export async function applyToJob(input: ApplyJobInput, requester: AuthUser) {
           {
             candidate_id: candidateObjectId,
             job_id: job._id,
+            job_snapshot: captureJob(job),
             resume_id: resume._id,
+            resume_snapshot: captureResume(resume),
             company_id: job.company_snapshot.company_id,
             cover_letter: input.cover_letter,
             status: 'APPLIED',
@@ -131,6 +152,42 @@ export async function applyToJob(input: ApplyJobInput, requester: AuthUser) {
   });
 }
 
+export async function updateApplicationStatus(
+  applicationId: string,
+  input: UpdateApplicationStatusInput,
+  requester: AuthUser
+) {
+  return runInTransaction(async (session) => {
+    const application = await ApplicationModel.findById(applicationId).session(session);
+    if (!application) {
+      throw new AppError('Không tìm thấy đơn ứng tuyển', 404, 'APPLICATION_NOT_FOUND');
+    }
+    if (input.status === 'WITHDRAWN') {
+      if (requester.role !== 'CANDIDATE' || application.candidate_id.toString() !== requester.id) {
+        throw new AppError('Chỉ ứng viên có thể rút đơn của mình', 403, 'FORBIDDEN');
+      }
+    } else {
+      assertCompanyOwnership(requester, application.company_id);
+      const activeJob = await JobModel.exists({
+        _id: application.job_id,
+        'company_snapshot.company_id': application.company_id,
+        archived_at: null,
+      }).session(session);
+      if (!activeJob) {
+        throw new AppError('Tin tuyển dụng đã bị gỡ', 404, 'JOB_NOT_FOUND');
+      }
+      const verifiedCompany = await CompanyModel.exists({
+        _id: application.company_id,
+        verified_status: 'VERIFIED',
+      }).session(session);
+      if (!verifiedCompany) {
+        throw new AppError('Doanh nghiệp chưa được duyệt hoặc đã bị từ chối', 403, 'COMPANY_NOT_VERIFIED');
+      }
+    }
+    return transitionApplication(application, input.status, requester, input.note ?? '', session);
+  });
+}
+
 /**
  * ACID Transaction — Luồng 3: Chốt trúng tuyển HIRED & tự đóng tin khi đủ hiring_quota
  *  1. Kiểm tra đơn tồn tại, thuộc đúng company_id của HR, chưa REJECTED/WITHDRAWN/HIRED.
@@ -152,6 +209,14 @@ export async function hireApplication(
 
     assertCompanyOwnership(requester, application.company_id);
 
+    const verifiedCompany = await CompanyModel.exists({
+      _id: application.company_id,
+      verified_status: 'VERIFIED',
+    }).session(session);
+    if (!verifiedCompany) {
+      throw new AppError('Doanh nghiệp chưa được duyệt hoặc đã bị từ chối', 403, 'COMPANY_NOT_VERIFIED');
+    }
+
     if (application.status === 'HIRED') {
       throw new AppError(
         'Đơn ứng tuyển này đã được xác nhận trúng tuyển trước đó',
@@ -160,33 +225,15 @@ export async function hireApplication(
       );
     }
 
-    if (application.status === 'REJECTED' || application.status === 'WITHDRAWN') {
-      throw new AppError(
-        `Không thể xác nhận trúng tuyển cho đơn đang ở trạng thái ${APP_STATUS_LABELS[application.status] ?? application.status}`,
-        400,
-        'INVALID_APPLICATION_STATUS'
-      );
-    }
-
-    const updatedApplication = await ApplicationModel.findByIdAndUpdate(
-      application._id,
-      {
-        $set: { status: 'HIRED' },
-        $push: {
-          status_history: {
-            status: 'HIRED',
-            changed_by: new Types.ObjectId(requester.id),
-            note: input.note?.trim() || 'Xác nhận ứng viên trúng tuyển',
-            changed_at: new Date(),
-          },
-        },
-      },
-      { new: true, session }
+    const updatedApplication = await transitionApplication(
+      application, 'HIRED', requester, input.note?.trim() || 'Xác nhận ứng viên trúng tuyển', session
     );
 
     const incrementedJob = await JobModel.findOneAndUpdate(
       {
         _id: application.job_id,
+        archived_at: null,
+        'company_snapshot.company_id': application.company_id,
         $expr: { $lt: ['$hired_count', '$hiring_quota'] },
       },
       { $inc: { hired_count: 1 } },
@@ -194,6 +241,10 @@ export async function hireApplication(
     );
 
     if (!incrementedJob) {
+      const available = await JobModel.exists({
+        _id: application.job_id, archived_at: null, 'company_snapshot.company_id': application.company_id,
+      }).session(session);
+      if (!available) throw new AppError('Tin tuyển dụng đã bị gỡ', 404, 'JOB_NOT_FOUND');
       throw new AppError(
         'Tin tuyển dụng đã tuyển đủ chỉ tiêu',
         409,
@@ -261,18 +312,26 @@ export async function listApplications(
 
   const [items, total] = await Promise.all([
     ApplicationModel.find(filter)
+      .select('-job_snapshot -resume_snapshot.experiences -resume_snapshot.educations -resume_snapshot.summary')
       .populate('candidate_id', 'email full_name role status')
-      .populate('job_id', 'title work_mode location salary_range status company_snapshot')
-      .populate('resume_id', 'title skills is_default')
-      .sort({ created_at: -1 })
+      .populate('job_id', 'title work_mode location salary_range status archived_at company_snapshot')
+      .sort({ created_at: -1, _id: -1 })
       .skip(skip)
       .limit(query.limit)
       .lean(),
     ApplicationModel.countDocuments(filter),
   ]);
 
+  // Chỉ đọc CV hiện tại cho các đơn cũ chưa có bản chụp, không tiết lộ nội
+  // dung ứng viên sửa sau ngày nộp của các đơn mới.
+  await ApplicationModel.populate(items.filter((item) => !item.resume_snapshot), {
+    path: 'resume_id', select: 'title skills is_default', options: { lean: true },
+  });
   return {
-    items,
+    items: items.map(({ resume_snapshot, ...item }) => resume_snapshot
+      ? { ...item, resume_id: { _id: item.resume_id, ...resume_snapshot } }
+      : item
+    ),
     pagination: buildPaginationMeta(total, query.page, query.limit),
   };
 }
@@ -281,7 +340,6 @@ export async function getApplicationById(applicationId: string, requester: AuthU
   const application = await ApplicationModel.findById(applicationId)
     .populate('candidate_id', 'email full_name role status')
     .populate('job_id', 'title work_mode location salary_range status company_snapshot')
-    .populate('resume_id', 'title summary skills experiences educations is_default')
     .lean();
 
   if (!application) {
@@ -307,5 +365,15 @@ export async function getApplicationById(applicationId: string, requester: AuthU
     assertCompanyOwnership(requester, application.company_id);
   }
 
-  return application;
+  if (application.resume_snapshot) {
+    return {
+      ...application,
+      resume_id: { _id: application.resume_id, ...application.resume_snapshot },
+    };
+  }
+  return ApplicationModel.populate(application, {
+    path: 'resume_id',
+    select: 'title summary skills experiences educations is_default',
+    options: { lean: true },
+  });
 }

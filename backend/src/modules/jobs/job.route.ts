@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { RequestHandler, Router } from 'express';
 import { authenticate, authorizeRoles } from '../../middlewares/auth.middleware';
 import { validate } from '../../middlewares/validate.middleware';
 import { idParamSchema } from '../../utils/pagination';
@@ -12,12 +12,15 @@ import {
 
 const router = Router();
 
-router.get('/', validate({ query: listJobsQuerySchema }), jobController.listJobs);
+const optionalAuth: RequestHandler = (req, res, next) =>
+  req.headers.authorization ? authenticate(req, res, next) : next();
+
+router.get('/', optionalAuth, validate({ query: listJobsQuerySchema }), jobController.listJobs);
 
 // BẮT BUỘC đặt /search trước /:id để tránh Express khớp "search" vào param :id
 router.get('/search', validate({ query: searchJobsQuerySchema }), jobController.searchJobs);
 
-router.get('/:id', validate({ params: idParamSchema }), jobController.getJobById);
+router.get('/:id', optionalAuth, validate({ params: idParamSchema }), jobController.getJobById);
 
 router.post(
   '/',

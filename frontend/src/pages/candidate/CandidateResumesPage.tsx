@@ -8,7 +8,7 @@ import {
 } from '../../api/services';
 import { useToast } from '../../context/ToastContext';
 import { Resume, ResumeEducation, ResumeExperience } from '../../types/api';
-import { formatDateVi } from '../../utils/format';
+import { formatDateVi, vietnamDateInput } from '../../utils/format';
 
 interface ResumeFormState {
   title: string;
@@ -34,31 +34,15 @@ interface ResumeFormState {
 const EMPTY_FORM: ResumeFormState = {
   title: '',
   summary: '',
-  skillsText: 'Node.js, TypeScript, MongoDB',
+  skillsText: '',
   is_default: true,
-  experiences: [
-    {
-      company: 'Công ty Công nghệ UTT',
-      position: 'Thực tập sinh Backend',
-      from: '2025-06-01',
-      to: '',
-      description: 'Xây dựng REST API và thiết kế cơ sở dữ liệu MongoDB.',
-    },
-  ],
-  educations: [
-    {
-      school: 'Trường Đại học Công nghệ Giao thông Vận tải (UTT)',
-      major: 'Hệ thống Thông tin',
-      from: '2022-09-01',
-      to: '2026-06-30',
-      gpa: '3.4',
-    },
-  ],
+  experiences: [],
+  educations: [],
 };
 
 function toDateInput(iso?: string | null): string {
   if (!iso) return '';
-  return iso.slice(0, 10);
+  return vietnamDateInput(iso);
 }
 
 export const CandidateResumesPage: React.FC = () => {
@@ -69,6 +53,7 @@ export const CandidateResumesPage: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<ResumeFormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [busyIds, setBusyIds] = useState<Record<string, boolean>>({});
 
   const loadResumes = useCallback(async () => {
     setLoading(true);
@@ -88,7 +73,7 @@ export const CandidateResumesPage: React.FC = () => {
 
   const openCreate = () => {
     setEditingId(null);
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, is_default: resumes.length === 0 });
     setShowForm(true);
   };
 
@@ -126,25 +111,21 @@ export const CandidateResumesPage: React.FC = () => {
         .map((s) => s.trim())
         .filter(Boolean);
 
-      const experiences: ResumeExperience[] = form.experiences
-        .filter((x) => x.company.trim() && x.position.trim() && x.from)
-        .map((x) => ({
-          company: x.company.trim(),
-          position: x.position.trim(),
-          from: new Date(x.from).toISOString(),
-          to: x.to ? new Date(x.to).toISOString() : null,
-          description: x.description.trim(),
-        }));
+      const experiences: ResumeExperience[] = form.experiences.map((x) => ({
+        company: x.company.trim(),
+        position: x.position.trim(),
+        from: new Date(x.from).toISOString(),
+        to: x.to ? new Date(x.to).toISOString() : null,
+        description: x.description.trim(),
+      }));
 
-      const educations: ResumeEducation[] = form.educations
-        .filter((x) => x.school.trim() && x.major.trim() && x.from)
-        .map((x) => ({
-          school: x.school.trim(),
-          major: x.major.trim(),
-          from: new Date(x.from).toISOString(),
-          to: x.to ? new Date(x.to).toISOString() : null,
-          gpa: x.gpa !== '' ? Number(x.gpa) : null,
-        }));
+      const educations: ResumeEducation[] = form.educations.map((x) => ({
+        school: x.school.trim(),
+        major: x.major.trim(),
+        from: new Date(x.from).toISOString(),
+        to: x.to ? new Date(x.to).toISOString() : null,
+        gpa: x.gpa !== '' ? Number(x.gpa) : null,
+      }));
 
       const payload = {
         title: form.title.trim(),
@@ -172,13 +153,21 @@ export const CandidateResumesPage: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Bạn có chắc muốn xóa phiên bản CV này?')) return;
+    if (busyIds[id]) return;
+    if (!window.confirm('Xóa CV khỏi danh sách? Các đơn đã nộp vẫn giữ bản CV đã gửi.')) return;
+    setBusyIds((prev) => ({ ...prev, [id]: true }));
     try {
       await deleteResumeApi(id);
       showSuccess('Đã xóa hồ sơ CV');
+      if (editingId === id) {
+        setShowForm(false);
+        setEditingId(null);
+      }
       await loadResumes();
     } catch (err) {
       showError(err);
+    } finally {
+      setBusyIds((prev) => ({ ...prev, [id]: false }));
     }
   };
 
@@ -221,6 +210,7 @@ export const CandidateResumesPage: React.FC = () => {
                 type="text"
                 required
                 minLength={2}
+                maxLength={200}
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
                 placeholder="VD: CV Fresher Backend Node.js & MongoDB"
@@ -238,6 +228,7 @@ export const CandidateResumesPage: React.FC = () => {
               <textarea
                 id="resume-summary"
                 rows={2}
+                maxLength={2000}
                 value={form.summary}
                 onChange={(e) => setForm({ ...form, summary: e.target.value })}
                 className="input-base"
@@ -289,7 +280,7 @@ export const CandidateResumesPage: React.FC = () => {
                     ...form,
                     experiences: [
                       ...form.experiences,
-                      { company: '', position: '', from: '2025-01-01', to: '', description: '' },
+                      { company: '', position: '', from: '', to: '', description: '' },
                     ],
                   })
                 }
@@ -302,12 +293,14 @@ export const CandidateResumesPage: React.FC = () => {
               {form.experiences.map((exp, idx) => (
                 <div
                   key={idx}
-                  className="grid gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-4"
+                  className="grid items-end gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-4"
                 >
                   <input
                     type="text"
                     aria-label={`Tên công ty kinh nghiệm thứ ${idx + 1}`}
                     placeholder="Công ty *"
+                    required
+                    maxLength={200}
                     value={exp.company}
                     onChange={(e) => {
                       const next = [...form.experiences];
@@ -320,6 +313,8 @@ export const CandidateResumesPage: React.FC = () => {
                     type="text"
                     aria-label={`Vị trí kinh nghiệm thứ ${idx + 1}`}
                     placeholder="Vị trí *"
+                    required
+                    maxLength={200}
                     value={exp.position}
                     onChange={(e) => {
                       const next = [...form.experiences];
@@ -328,29 +323,37 @@ export const CandidateResumesPage: React.FC = () => {
                     }}
                     className="input-base"
                   />
-                  <input
-                    type="date"
-                    aria-label={`Ngày bắt đầu kinh nghiệm thứ ${idx + 1}`}
-                    value={exp.from}
-                    onChange={(e) => {
-                      const next = [...form.experiences];
-                      next[idx] = { ...exp, from: e.target.value };
-                      setForm({ ...form, experiences: next });
-                    }}
-                    className="input-base"
-                  />
-                  <div className="flex gap-2">
+                  <label className="text-xs text-slate-600">
+                    Từ ngày *
                     <input
                       type="date"
-                      aria-label={`Ngày kết thúc kinh nghiệm thứ ${idx + 1}`}
-                      value={exp.to}
+                      required
+                      aria-label={`Ngày bắt đầu kinh nghiệm thứ ${idx + 1}`}
+                      value={exp.from}
                       onChange={(e) => {
                         const next = [...form.experiences];
-                        next[idx] = { ...exp, to: e.target.value };
+                        next[idx] = { ...exp, from: e.target.value };
                         setForm({ ...form, experiences: next });
                       }}
                       className="input-base"
                     />
+                  </label>
+                  <div className="flex items-end gap-2">
+                    <label className="min-w-0 flex-1 text-xs text-slate-600">
+                      Đến ngày
+                      <input
+                        type="date"
+                        min={exp.from}
+                        aria-label={`Ngày kết thúc kinh nghiệm thứ ${idx + 1}`}
+                        value={exp.to}
+                        onChange={(e) => {
+                          const next = [...form.experiences];
+                          next[idx] = { ...exp, to: e.target.value };
+                          setForm({ ...form, experiences: next });
+                        }}
+                        className="input-base"
+                      />
+                    </label>
                     <button
                       type="button"
                       onClick={() =>
@@ -359,13 +362,26 @@ export const CandidateResumesPage: React.FC = () => {
                           experiences: form.experiences.filter((_, i) => i !== idx),
                         })
                       }
-                      className="rounded-lg border border-rose-200 px-2 text-rose-600 hover:bg-rose-50"
+                      className="h-10 rounded-lg border border-rose-200 px-2 text-rose-600 hover:bg-rose-50"
                       title="Xóa kinh nghiệm này"
                       aria-label={`Xóa kinh nghiệm thứ ${idx + 1}`}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
+                  <textarea
+                    rows={2}
+                    maxLength={2000}
+                    aria-label={`Mô tả kinh nghiệm thứ ${idx + 1}`}
+                    placeholder="Mô tả công việc và thành tích"
+                    value={exp.description}
+                    onChange={(e) => {
+                      const next = [...form.experiences];
+                      next[idx] = { ...exp, description: e.target.value };
+                      setForm({ ...form, experiences: next });
+                    }}
+                    className="input-base sm:col-span-4"
+                  />
                 </div>
               ))}
             </div>
@@ -384,7 +400,7 @@ export const CandidateResumesPage: React.FC = () => {
                     ...form,
                     educations: [
                       ...form.educations,
-                      { school: '', major: '', from: '2022-09-01', to: '', gpa: '3.2' },
+                      { school: '', major: '', from: '', to: '', gpa: '' },
                     ],
                   })
                 }
@@ -397,12 +413,14 @@ export const CandidateResumesPage: React.FC = () => {
               {form.educations.map((edu, idx) => (
                 <div
                   key={idx}
-                  className="grid gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-5"
+                  className="grid items-end gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-3 lg:grid-cols-6"
                 >
                   <input
                     type="text"
                     aria-label={`Trường học thứ ${idx + 1}`}
                     placeholder="Trường *"
+                    required
+                    maxLength={200}
                     value={edu.school}
                     onChange={(e) => {
                       const next = [...form.educations];
@@ -415,6 +433,8 @@ export const CandidateResumesPage: React.FC = () => {
                     type="text"
                     aria-label={`Chuyên ngành học vấn thứ ${idx + 1}`}
                     placeholder="Chuyên ngành *"
+                    required
+                    maxLength={200}
                     value={edu.major}
                     onChange={(e) => {
                       const next = [...form.educations];
@@ -423,17 +443,36 @@ export const CandidateResumesPage: React.FC = () => {
                     }}
                     className="input-base"
                   />
-                  <input
-                    type="date"
-                    aria-label={`Ngày bắt đầu học vấn thứ ${idx + 1}`}
-                    value={edu.from}
-                    onChange={(e) => {
-                      const next = [...form.educations];
-                      next[idx] = { ...edu, from: e.target.value };
-                      setForm({ ...form, educations: next });
-                    }}
-                    className="input-base"
-                  />
+                  <label className="text-xs text-slate-600">
+                    Từ ngày *
+                    <input
+                      type="date"
+                      required
+                      aria-label={`Ngày bắt đầu học vấn thứ ${idx + 1}`}
+                      value={edu.from}
+                      onChange={(e) => {
+                        const next = [...form.educations];
+                        next[idx] = { ...edu, from: e.target.value };
+                        setForm({ ...form, educations: next });
+                      }}
+                      className="input-base"
+                    />
+                  </label>
+                  <label className="text-xs text-slate-600">
+                    Đến ngày
+                    <input
+                      type="date"
+                      min={edu.from}
+                      aria-label={`Ngày kết thúc học vấn thứ ${idx + 1}`}
+                      value={edu.to}
+                      onChange={(e) => {
+                        const next = [...form.educations];
+                        next[idx] = { ...edu, to: e.target.value };
+                        setForm({ ...form, educations: next });
+                      }}
+                      className="input-base"
+                    />
+                  </label>
                   <input
                     type="number"
                     step="0.01"
@@ -530,7 +569,7 @@ export const CandidateResumesPage: React.FC = () => {
                   <div className="mt-1.5 text-xs text-slate-600">
                     <span className="font-semibold text-slate-800">Học vấn:</span>{' '}
                     {r.educations
-                      .map((ed) => `${ed.school} (${ed.major}${ed.gpa ? `, GPA ${ed.gpa}` : ''})`)
+                      .map((ed) => `${ed.school} (${ed.major}${ed.gpa != null ? `, GPA ${ed.gpa}` : ''})`)
                       .join(' · ')}
                   </div>
                 )}
@@ -551,6 +590,7 @@ export const CandidateResumesPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    disabled={Boolean(busyIds[r._id])}
                     onClick={() => handleDelete(r._id)}
                     className="btn-secondary !border-rose-200 !px-3 !py-1.5 text-xs !text-rose-600 hover:!bg-rose-50"
                   >

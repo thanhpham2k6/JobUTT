@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { KeyRound, LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { extractErrorInfo } from '../api/axiosClient';
+import { useResendVerification } from '../hooks/useResendVerification';
 import { useToast } from '../context/ToastContext';
 
 export const LoginPage: React.FC = () => {
@@ -13,6 +15,8 @@ export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const { resend, resending, verification, reset } = useResendVerification();
 
   const from = (location.state as { from?: string } | null)?.from;
 
@@ -32,6 +36,7 @@ export const LoginPage: React.FC = () => {
         navigate('/', { replace: true });
       }
     } catch (err) {
+      setNeedsVerification(extractErrorInfo(err).code === 'EMAIL_NOT_VERIFIED');
       showError(err);
     } finally {
       setSubmitting(false);
@@ -63,7 +68,11 @@ export const LoginPage: React.FC = () => {
               type="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setNeedsVerification(false);
+                reset();
+              }}
               placeholder="name@example.com"
               className="input-base"
             />
@@ -92,6 +101,22 @@ export const LoginPage: React.FC = () => {
             {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
           </button>
         </form>
+
+        {needsVerification && (
+          <div className="mt-4 space-y-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+            <p>Xác nhận địa chỉ email trước khi đăng nhập.</p>
+            <button type="button" disabled={resending} className="btn-secondary"
+              onClick={() => resend(email)}>
+              {resending ? 'Đang gửi...' : 'Gửi lại email xác nhận'}
+            </button>
+            {verification?.preview_url && (
+              <a href={verification.preview_url} target="_blank" rel="noreferrer"
+                className="block font-semibold text-utt-700 underline">
+                Mở thư xác nhận mẫu
+              </a>
+            )}
+          </div>
+        )}
 
         <p className="mt-5 text-center text-sm text-slate-600">
           Chưa có tài khoản?{' '}

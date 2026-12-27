@@ -1,4 +1,6 @@
-import mongoose, { Document, Model, Schema, Types, UpdateQuery, model } from 'mongoose';
+import { ClientSession, Document, Model, Schema, Types, UpdateQuery, model } from 'mongoose';
+
+import { JobModel, buildJobSearchNormalized } from './job.model';
 
 export const COMPANY_VERIFIED_STATUSES = ['PENDING', 'VERIFIED', 'REJECTED'] as const;
 export type CompanyVerifiedStatus = (typeof COMPANY_VERIFIED_STATUSES)[number];
@@ -23,20 +25,28 @@ async function syncCompanySnapshotToJobs(company: {
   name: string;
   logo_url?: string;
   city?: string;
-}): Promise<void> {
-  const JobModelRef =
-    mongoose.models.Job ?? (await import('./job.model')).JobModel;
-
-  await JobModelRef.updateMany(
-    { 'company_snapshot.company_id': company._id },
-    {
-      $set: {
-        'company_snapshot.name': company.name,
-        'company_snapshot.logo_url': company.logo_url ?? '',
-        'company_snapshot.city': company.city ?? '',
+}, session?: ClientSession | null): Promise<void> {
+  const snapshot = {
+    company_id: company._id,
+    name: company.name,
+    logo_url: company.logo_url ?? '',
+    city: company.city ?? '',
+  };
+  // updateMany không chạy hook save của Job. Cập nhật cả chỉ mục tìm kiếm theo lô.
+  const query = JobModel.find({ 'company_snapshot.company_id': company._id })
+    .select('title description skills location')
+    .session(session ?? null).lean();
+  await query.cursor().eachAsync(async (jobs) => {
+    await JobModel.bulkWrite(jobs.map((job) => ({
+      updateOne: {
+        filter: { _id: job._id },
+        update: { $set: {
+          company_snapshot: snapshot,
+          search_normalized: buildJobSearchNormalized({ ...job, company_snapshot: snapshot }),
+        } },
       },
-    }
-  );
+    })), { session: session ?? undefined });
+  }, { batchSize: 250 });
 }
 
 const companySchema = new Schema<ICompanyDocument>(
@@ -100,7 +110,7 @@ companySchema.post('save', async function (doc) {
       name: doc.name,
       logo_url: doc.logo_url,
       city: doc.city,
-    });
+    }, doc.$session());
   }
 });
 
@@ -117,7 +127,10 @@ companySchema.post('findOneAndUpdate', async function (doc) {
   const latest =
     doc && (this.getOptions().new === true || this.getOptions().returnDocument === 'after')
       ? (doc as ICompany & { _id: Types.ObjectId })
-      : await this.model.findOne(this.getQuery()).lean<ICompany & { _id: Types.ObjectId } | null>();
+      : await this.model
+          .findOne(this.getQuery())
+          .session(this.getOptions().session ?? null)
+          .lean<ICompany & { _id: Types.ObjectId } | null>();
 
   if (!latest) return;
 
@@ -126,7 +139,7 @@ companySchema.post('findOneAndUpdate', async function (doc) {
     name: latest.name,
     logo_url: latest.logo_url,
     city: latest.city,
-  });
+  }, this.getOptions().session);
 });
 
 export const CompanyModel: Model<ICompanyDocument> = model<ICompanyDocument>(

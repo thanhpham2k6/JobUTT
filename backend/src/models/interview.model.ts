@@ -17,6 +17,8 @@ export interface IInterview {
   candidate_id: Types.ObjectId;
   interview_date: Date;
   time_slot: string;
+  slot_minutes?: number[];
+  legacy_slot?: { interview_date: Date; time_slot: string };
   mode: InterviewMode;
   location_or_link: string;
   result: InterviewResult;
@@ -63,6 +65,15 @@ const interviewSchema = new Schema<IInterviewDocument>(
       type: String,
       required: true,
       trim: true,
+    },
+    slot_minutes: {
+      type: [Number],
+      default: undefined,
+      select: false,
+    },
+    legacy_slot: {
+      type: new Schema({ interview_date: Date, time_slot: String }, { _id: false }),
+      select: false,
     },
     mode: {
       type: String,

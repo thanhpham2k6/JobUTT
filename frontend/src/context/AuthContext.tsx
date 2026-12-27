@@ -1,6 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   axiosClient,
+  NormalizedApiError,
+  setAuthInvalidHandler,
   TOKEN_STORAGE_KEY,
   USER_STORAGE_KEY,
 } from '../api/axiosClient';
@@ -28,6 +30,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.getItem(TOKEN_STORAGE_KEY)
   );
   const [user, setUser] = useState<SafeUser | null>(() => {
+    if (!token) return null;
     const raw = localStorage.getItem(USER_STORAGE_KEY);
     if (!raw) return null;
     try {
@@ -37,12 +40,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   });
   const [loading, setLoading] = useState<boolean>(Boolean(token));
+  const initializedRef = useRef(false);
 
   const persistAuth = useCallback((nextToken: string, nextUser: SafeUser) => {
     localStorage.setItem(TOKEN_STORAGE_KEY, nextToken);
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
     setToken(nextToken);
     setUser(nextUser);
+    setLoading(false);
   }, []);
 
   const logout = useCallback(() => {
@@ -60,12 +65,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     try {
       const res = await axiosClient.get<ApiSuccessResponse<SafeUser>>('/auth/me');
+      if (localStorage.getItem(TOKEN_STORAGE_KEY) !== savedToken) return null;
       const freshUser = res.data.data;
       localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(freshUser));
       setUser(freshUser);
       return freshUser;
-    } catch {
-      logout();
+    } catch (err) {
+      const shouldLogout =
+        err instanceof NormalizedApiError &&
+        (err.status === 401 ||
+          (err.status === 403 &&
+            (err.code === 'ACCOUNT_LOCKED' || err.code === 'EMAIL_NOT_VERIFIED')));
+      if (shouldLogout && localStorage.getItem(TOKEN_STORAGE_KEY) === savedToken) {
+        logout();
+      }
       return null;
     } finally {
       setLoading(false);
@@ -73,6 +86,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [logout]);
 
   useEffect(() => {
+    setAuthInvalidHandler(() => {
+      logout();
+    });
+    return () => setAuthInvalidHandler(null);
+  }, [logout]);
+
+  useEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
     if (token) {
       void refreshUser();
     } else {
@@ -82,7 +104,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = useCallback(
     async (email: string, password: string): Promise<SafeUser> => {
-      const res = await axiosClient.post<ApiSuccessResponse<AuthPayload>>('/auth/login', {
+      const res = await axiosClient.post<ApiSuccessResponse<AuthPayload & { access_token: string }>>('/auth/login', {
         email,
         password,
       });
@@ -103,10 +125,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         '/auth/register',
         payload
       );
-      persistAuth(res.data.data.access_token, res.data.data.user);
-      return res.data.data;
+      const auth = res.data.data;
+      if (auth.access_token) persistAuth(auth.access_token, auth.user);
+      else logout();
+      return auth;
     },
-    [persistAuth]
+    [persistAuth, logout]
   );
 
   return (

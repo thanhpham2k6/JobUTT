@@ -1,4 +1,6 @@
 import { Document, Model, Schema, Types, model } from 'mongoose';
+import { educationSchema, experienceSchema, IResume } from './resume.model';
+import { JobSnapshot, jobSnapshotSchema } from './job.model';
 
 export const APPLICATION_STATUSES = [
   'APPLIED',
@@ -11,6 +13,15 @@ export const APPLICATION_STATUSES = [
 ] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
+export type ResumeSnapshot = Pick<IResume,
+  'title' | 'summary' | 'skills' | 'experiences' | 'educations' | 'is_default'
+>;
+
+export function captureResume(resume: ResumeSnapshot): ResumeSnapshot {
+  const { title, summary, skills, experiences, educations, is_default } = resume;
+  return { title, summary, skills, experiences, educations, is_default };
+}
+
 export interface IApplicationStatusHistory {
   status: ApplicationStatus;
   changed_by: Types.ObjectId;
@@ -21,7 +32,10 @@ export interface IApplicationStatusHistory {
 export interface IApplication {
   candidate_id: Types.ObjectId;
   job_id: Types.ObjectId;
+  job_snapshot?: JobSnapshot;
   resume_id: Types.ObjectId;
+  resume_snapshot?: ResumeSnapshot;
+  resume_snapshot_source?: 'BEFORE_EDIT';
   company_id: Types.ObjectId;
   cover_letter: string;
   status: ApplicationStatus;
@@ -57,6 +71,15 @@ const statusHistorySchema = new Schema<IApplicationStatusHistory>(
   { _id: false }
 );
 
+const resumeSnapshotSchema = new Schema<ResumeSnapshot>({
+  title: { type: String, required: true },
+  summary: String,
+  skills: [String],
+  experiences: [experienceSchema],
+  educations: [educationSchema],
+  is_default: Boolean,
+}, { _id: false });
+
 const applicationSchema = new Schema<IApplicationDocument>(
   {
     candidate_id: {
@@ -74,6 +97,12 @@ const applicationSchema = new Schema<IApplicationDocument>(
       ref: 'Resume',
       required: true,
     },
+    job_snapshot: { type: jobSnapshotSchema, immutable: true },
+    resume_snapshot: {
+      type: resumeSnapshotSchema,
+      immutable: true,
+    },
+    resume_snapshot_source: { type: String, enum: ['BEFORE_EDIT'], immutable: true },
     company_id: {
       type: Schema.Types.ObjectId,
       ref: 'Company',
