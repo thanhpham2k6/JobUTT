@@ -21,7 +21,7 @@ backend/
 │                                  #   v1: 7 Collection + $jsonSchema (strict) + 6 Unique/PUQ Index
 │                                  #   v2: 2 Read-only Views đầu tiên (v_recruitment_funnel, v_hot_skills_stats)
 │                                  #   v3: 12 Performance Indexes (Compound ESR, Multikey skills[], Text)
-│                                  #   v4: Toàn vẹn dữ liệu (4 PUQ chống trùng ca từng phút, soft-delete, snapshot CV)
+│                                  #   v4: Toàn vẹn dữ liệu (2 chỉ mục duy nhất theo phút, 1 theo CV mặc định và 1 tra lịch theo đơn)
 │                                  #   v5: 2 View bổ trợ báo cáo (v_report_jobs, v_report_interviews) & đồng bộ RBAC RO (4 views)
 ├── src/
 │   ├── config/
@@ -41,23 +41,25 @@ backend/
 │   │   ├── jobs/                  # /api/jobs (CRUD + GET /search chạy $facet & Text/Compound/Multikey Index)
 │   │   ├── resumes/               # /api/resumes (CV đa phiên bản của CANDIDATE)
 │   │   ├── saved-jobs/            # /api/saved-jobs (lưu/bỏ lưu tin)
-│   │   ├── applications/          # /api/applications (ACID #1 nộp CV, ACID #3 chốt HIRED tự đóng tin, danh sách cô lập)
-│   │   ├── interviews/            # /api/interviews (ACID #2 đặt lịch chống trùng ca 4 PUQ, cập nhật COMPLETED/CANCELLED)
+│   │   ├── applications/          # /api/applications (workflow.ts quản lý chuyển trạng thái đơn)
+│   │   ├── interviews/            # /api/interviews (slot.ts chuẩn hóa ca và tính các phút giữ chỗ)
 │   │   └── analytics/             # /api/analytics (đọc 4 Read-only Views qua reportConnection jobutt_report_ro)
 │   ├── routes/                    # Gắn toàn bộ 9 module router + /health dưới /api
 │   ├── scripts/
-│   │   ├── run-isolated.cjs       # Điều phối kiểm thử cô lập trên container MongoDB tạm (không chạm jobutt_db gốc)
+│   │   ├── database-target.ts     # Kiểm tra đích MongoDB trước khi seed và kiểm thử
 │   │   ├── seed-admin.ts          # Khởi tạo tài khoản ADMIN mặc định
 │   │   ├── seed-scale.ts          # Seeding quy mô lớn (~191,001 docs, @faker-js/faker Batch Insert) & --clear
 │   │   ├── verify-db-integrity.ts # Kiểm định toàn vẹn 7 bảng, $jsonSchema, 23 Indexes, 4 Views, RBAC & IXSCAN
-│   │   ├── benchmark-explain.ts   # Đo .explain("executionStats") Trước/Sau đánh Index -> docs/benchmarks/
+│   │   ├── benchmark-explain.ts   # Đo .explain("executionStats") trên bản sao, mặc định lưu ở backups/
 │   │   └── stress-test.ts         # Stress Test đồng thời Promise.all() (3 luồng ACID + $facet trên 40K jobs)
 │   ├── services/                  # Health service
 │   ├── types/                     # Express Request.user typing
-│   ├── utils/                     # AppError, database-target.ts, mailer.ts, normalize.ts, pagination.ts, slot.ts, transaction.ts, workflow.ts
+│   ├── utils/                     # Lỗi API, email, chuẩn hóa, phân trang và giao dịch
 │   ├── app.ts                     # Express app + Swagger UI (/api/docs)
 │   └── server.ts                  # Entrypoint khởi động server & graceful shutdown
-├── tests/                         # 7 bộ kiểm thử tích hợp Jest + Supertest (41 test cases):
+├── tests/                         # Jest và Supertest
+│   ├── run-isolated.cjs           # Điều phối MongoDB tạm và Playwright tích hợp
+│   ├── helpers/isolated-env.ts    # Giới hạn Jest vào CSDL kiểm thử cục bộ
 │   ├── helpers/test-context.ts    # Helper theo dõi _id & dọn sạch dữ liệu test (bảo toàn 191,001 docs)
 │   ├── auth-rbac.test.ts          # Auth/JWT, Admin duyệt/khóa, cô lập company_id (403) & RBAC Lớp 2 (code 13)
 │   ├── schema-validation.test.ts  # Validation 3 tầng: Zod (400), $jsonSchema strict (121) & Unique (E11000)
@@ -65,7 +67,7 @@ backend/
 │   ├── acid-transactions.test.ts  # 3 luồng ACID đồng thời Promise.all(), Rollback & giải phóng ca CANCELLED
 │   ├── jobs-analytics.test.ts     # Tìm kiếm disjunctive, lọc kỹ năng IXSCAN, thống kê phễu & báo cáo
 │   ├── workflow-integrity.test.ts # Toàn vẹn vòng đời đơn/lịch/tin/doanh nghiệp & các ca hồi quy
-│   └── mailer.test.ts             # Kiểm thử chiến lược gửi email xác nhận (SMTP / Ethereal / dev_preview)
+│   └── migration-integrity.test.ts # Kiểm tra chuyển đổi dữ liệu lịch cũ và xung đột
 ├── .env.example                   # Mẫu biến môi trường (MONGO_APP_URI, MONGO_REPORT_URI, MONGO_ADMIN_URI, CORS_ORIGIN)
 ├── .vercelignore                  # Chặn .env, tests, coverage khi deploy trực tiếp từ backend/
 ├── jest.config.ts                 # Cấu hình Jest + ts-jest & coverage
