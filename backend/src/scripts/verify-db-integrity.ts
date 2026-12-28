@@ -16,37 +16,108 @@ const VIEWS = {
 
 type CollectionName = typeof COLLECTIONS[number];
 
-// Additional local indexes are fine. Check required names and constraints,
-// rather than relying on a fixed global count.
-const INDEXES: Record<CollectionName, string[]> = {
-  companies: ['uq_companies_tax_code'],
-  users: ['uq_users_email'],
-  resumes: ['idx_resumes_candidate_default', 'idx_resumes_skills_created', 'puq_resumes_candidate_default'],
+// Kiểm tra đầy đủ tên, key pattern (trường + thứ tự), unique và partialFilterExpression.
+interface IndexSpec {
+  name: string;
+  key?: Record<string, number>;
+  isText?: boolean;
+  textWeights?: Record<string, number>;
+  unique?: boolean;
+  partialFilterExpression?: Record<string, unknown>;
+}
+
+const INDEX_SPECS: Record<CollectionName, IndexSpec[]> = {
+  companies: [{ name: 'uq_companies_tax_code', key: { tax_code: 1 }, unique: true }],
+  users: [{ name: 'uq_users_email', key: { email: 1 }, unique: true }],
+  resumes: [
+    { name: 'idx_resumes_candidate_default', key: { candidate_id: 1, is_default: -1, created_at: -1 } },
+    { name: 'idx_resumes_skills_created', key: { skills: 1, created_at: -1 } },
+    {
+      name: 'puq_resumes_candidate_default',
+      key: { candidate_id: 1 },
+      unique: true,
+      partialFilterExpression: { is_default: true },
+    },
+  ],
   jobs: [
-    'idx_jobs_status_snapshot_city_mode_created', 'idx_jobs_status_location_city_mode_created',
-    'idx_jobs_company_status_created', 'idx_jobs_skills_status_created', 'idx_jobs_text_search',
+    {
+      name: 'idx_jobs_status_snapshot_city_mode_created',
+      key: { status: 1, 'company_snapshot.city': 1, work_mode: 1, created_at: -1 },
+    },
+    {
+      name: 'idx_jobs_status_location_city_mode_created',
+      key: { status: 1, 'location.city': 1, work_mode: 1, created_at: -1 },
+    },
+    {
+      name: 'idx_jobs_company_status_created',
+      key: { 'company_snapshot.company_id': 1, status: 1, created_at: -1 },
+    },
+    { name: 'idx_jobs_skills_status_created', key: { skills: 1, status: 1, created_at: -1 } },
+    { name: 'idx_jobs_skills_norm_status_created', key: { skills_normalized: 1, status: 1, created_at: -1 } },
+    { name: 'idx_jobs_text_search', isText: true, textWeights: { search_normalized: 5, title: 10 } },
   ],
   applications: [
-    'uq_applications_candidate_job', 'idx_applications_company_status_created',
-    'idx_applications_candidate_created', 'idx_applications_job_status',
+    { name: 'uq_applications_candidate_job', key: { candidate_id: 1, job_id: 1 }, unique: true },
+    { name: 'idx_applications_company_status_created', key: { company_id: 1, status: 1, created_at: -1 } },
+    { name: 'idx_applications_candidate_created', key: { candidate_id: 1, created_at: -1 } },
+    { name: 'idx_applications_job_status', key: { job_id: 1, status: 1 } },
   ],
-  saved_jobs: ['uq_saved_jobs_candidate_job'],
+  saved_jobs: [{ name: 'uq_saved_jobs_candidate_job', key: { candidate_id: 1, job_id: 1 }, unique: true }],
   interviews: [
-    'puq_interviews_interviewer_slot', 'puq_interviews_candidate_slot',
-    'puq_interviews_interviewer_minutes', 'puq_interviews_candidate_minutes',
-    'idx_interviews_application_status', 'idx_interviews_company_status_date',
-    'idx_interviews_candidate_date', 'idx_interviews_job_company_status',
+    {
+      name: 'puq_interviews_interviewer_slot',
+      key: { interviewer_id: 1, interview_date: 1, time_slot: 1 },
+      unique: true,
+      partialFilterExpression: { status: 'SCHEDULED' },
+    },
+    {
+      name: 'puq_interviews_candidate_slot',
+      key: { candidate_id: 1, interview_date: 1, time_slot: 1 },
+      unique: true,
+      partialFilterExpression: { status: 'SCHEDULED' },
+    },
+    {
+      name: 'puq_interviews_interviewer_minutes',
+      key: { interviewer_id: 1, interview_date: 1, slot_minutes: 1 },
+      unique: true,
+      partialFilterExpression: { status: 'SCHEDULED' },
+    },
+    {
+      name: 'puq_interviews_candidate_minutes',
+      key: { candidate_id: 1, interview_date: 1, slot_minutes: 1 },
+      unique: true,
+      partialFilterExpression: { status: 'SCHEDULED' },
+    },
+    { name: 'idx_interviews_application_status', key: { application_id: 1, status: 1 } },
+    { name: 'idx_interviews_company_status_date', key: { company_id: 1, status: 1, interview_date: 1, time_slot: 1 } },
+    { name: 'idx_interviews_candidate_date', key: { candidate_id: 1, interview_date: 1, time_slot: 1 } },
+    { name: 'idx_interviews_job_company_status', key: { job_id: 1, company_id: 1, status: 1 } },
   ],
 };
 
-function indexValid(name: string, indexes: mongo.Document[]) {
-  const index = indexes.find((i) => i.name === name);
+function sameOrderedKey(actual: Record<string, unknown> | undefined, expected: Record<string, number>): boolean {
+  if (!actual) return false;
+  const aEntries = Object.entries(actual);
+  const eEntries = Object.entries(expected);
+  if (aEntries.length !== eEntries.length) return false;
+  return eEntries.every(([k, v], idx) => aEntries[idx][0] === k && aEntries[idx][1] === v);
+}
+
+function indexValid(spec: IndexSpec, indexes: mongo.Document[]) {
+  const index = indexes.find((i) => i.name === spec.name);
   if (!index) return false;
-  if (name.startsWith('puq_')) {
-    const filter = name.startsWith('puq_resumes') ? { is_default: true } : { status: 'SCHEDULED' };
-    return index.unique === true && isDeepStrictEqual(index.partialFilterExpression, filter);
+  if (spec.isText) {
+    if (!index.weights || !isDeepStrictEqual(index.weights, spec.textWeights)) return false;
+  } else if (spec.key && !sameOrderedKey(index.key as Record<string, unknown>, spec.key)) {
+    return false;
   }
-  return !name.startsWith('uq_') || (index.unique === true && !index.partialFilterExpression);
+  if (spec.partialFilterExpression) {
+    return index.unique === true && isDeepStrictEqual(index.partialFilterExpression, spec.partialFilterExpression);
+  }
+  if (spec.unique) {
+    return index.unique === true && !index.partialFilterExpression;
+  }
+  return true;
 }
 
 // Stream projections only. Lookups below are linear in the number of documents
@@ -59,8 +130,10 @@ export async function verifyRelationships(db: mongo.Db) {
   const rows = (name: CollectionName, projection: mongo.Document) =>
     db.collection(name).find({}, { projection });
 
-  const companies = new Set<string>();
-  for await (const row of rows('companies', { _id: 1 })) companies.add(String(row._id));
+  const companies = new Map<string, string>();
+  for await (const row of rows('companies', { _id: 1, verified_status: 1 })) {
+    companies.set(String(row._id), String(row.verified_status ?? ''));
+  }
   const users = new Map<string, { role: string; company: string }>();
   for await (const row of rows('users', { role: 1, company_id: 1 })) {
     const company = String(row.company_id);
@@ -75,19 +148,36 @@ export async function verifyRelationships(db: mongo.Db) {
   }
 
   const jobs = new Map<string, {
-    company: string; appliedCount: number; hiredCount: number; applied: number; hired: number;
+    company: string; archived: boolean; appliedCount: number; hiredCount: number; applied: number; hired: number;
   }>();
   for await (const row of rows('jobs', {
     'company_snapshot.company_id': 1, created_by: 1, applied_count: 1,
-    hired_count: 1, max_applications: 1, hiring_quota: 1,
+    hired_count: 1, max_applications: 1, hiring_quota: 1, salary_range: 1, archived_at: 1,
   })) {
     const company = String(row.company_snapshot?.company_id);
     check(companies.has(company), 'jobs.company_snapshot.company_id');
     const hr = users.get(String(row.created_by));
     check(hr?.role === 'HR' && hr.company === company, 'jobs.created_by');
-    check(row.applied_count <= row.max_applications && row.hired_count <= row.hiring_quota, 'jobs.quota');
+    check(
+      row.hired_count >= 0 &&
+      row.applied_count >= 0 &&
+      row.hired_count <= row.applied_count &&
+      row.applied_count <= row.max_applications &&
+      row.hired_count <= row.hiring_quota &&
+      row.hiring_quota <= row.max_applications,
+      'jobs.quota'
+    );
+    check(
+      row.salary_range &&
+      typeof row.salary_range.min === 'number' &&
+      typeof row.salary_range.max === 'number' &&
+      row.salary_range.min >= 0 &&
+      row.salary_range.min <= row.salary_range.max,
+      'jobs.salary_range'
+    );
     jobs.set(String(row._id), {
-      company, appliedCount: row.applied_count, hiredCount: row.hired_count, applied: 0, hired: 0,
+      company, archived: row.archived_at != null,
+      appliedCount: row.applied_count, hiredCount: row.hired_count, applied: 0, hired: 0,
     });
   }
   const apps = new Map<string, { job: string; candidate: string; company: string }>();
@@ -133,9 +223,18 @@ export async function verifyRelationships(db: mongo.Db) {
     const hr = users.get(String(row.interviewer_id));
     check(hr?.role === 'HR' && hr.company === String(row.company_id), 'interviews.interviewer_id');
     if (row.status === 'SCHEDULED') {
+      const parentJob = jobs.get(String(row.job_id));
+      check(!parentJob?.archived, 'interviews.scheduled_on_archived_job');
+      check(companies.get(String(row.company_id)) !== 'REJECTED', 'interviews.scheduled_on_rejected_company');
       try {
-        check(row.interview_date.getTime() % 86_400_000 === 0 &&
-          isDeepStrictEqual(row.slot_minutes, slotMinutes(row.time_slot)), 'interviews.slot_minutes');
+        check(
+          row.interview_date instanceof Date &&
+          row.interview_date.getTime() % 86_400_000 === 0 &&
+          Array.isArray(row.slot_minutes) &&
+          row.slot_minutes.length > 0 &&
+          isDeepStrictEqual(row.slot_minutes, slotMinutes(row.time_slot)),
+          'interviews.slot_minutes'
+        );
       } catch {
         check(false, 'interviews.slot_minutes');
       }
@@ -187,9 +286,15 @@ async function main() {
       const indexes = meta ? await db.collection(name).indexes() : [];
       const count = meta ? await db.collection(name).countDocuments() : 0;
       const customIndexes = indexes.map((i) => i.name).filter((n) => n && n !== '_id_').sort();
-      const invalidIndexes = INDEXES[name].filter((n) => !indexValid(n, indexes));
-      const strict = !!options?.validator?.$jsonSchema && options.validationLevel === 'strict' &&
-        options.validationAction === 'error';
+      const invalidIndexes = INDEX_SPECS[name].filter((spec) => !indexValid(spec, indexes)).map((spec) => spec.name);
+      const validatorObj = options?.validator as Record<string, unknown> | undefined;
+      const hasJsonSchema = Boolean(
+        validatorObj?.$jsonSchema ||
+        (Array.isArray(validatorObj?.$and) &&
+          validatorObj.$and.some((clause) => typeof clause === 'object' && clause !== null && '$jsonSchema' in clause))
+      );
+      const strict = hasJsonSchema && options?.validationLevel === 'strict' &&
+        options?.validationAction === 'error';
       collections.push({ name, exists: !!meta, count, strict, customIndexes, invalidIndexes });
       if (meta && (save || compare)) {
         const schema = JSON.stringify([options, indexes.sort((a, b) => String(a.name).localeCompare(String(b.name)))]);

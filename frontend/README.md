@@ -14,7 +14,7 @@
 
 ```text
 frontend/
-├── e2e/                            # Kịch bản Playwright E2E với API mô phỏng (recruitment.spec.ts — 14 tests)
+├── e2e/                            # Kịch bản Playwright E2E với API mô phỏng (recruitment.spec.ts — 16 tests)
 ├── e2e-isolated/                   # Kịch bản Playwright E2E toàn ngăn xếp trên MongoDB tạm cô lập (1 fullstack test)
 ├── public/
 │   ├── jobutt-logo.png             # Logo độc bản JobUTT cách điệu từ 3 chữ UTT (256x256 PNG)

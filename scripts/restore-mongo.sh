@@ -8,13 +8,23 @@
 # ==============================================================================
 set -euo pipefail
 
-if [[ $# -lt 1 || $# -gt 2 ]]; then
-  echo "Usage: bash scripts/restore-mongo.sh <path-to-archive.gz> [namespace]" >&2
+ALLOW_MISSING_CHECKSUM=0
+POSITIONAL=()
+for arg in "$@"; do
+  if [[ "$arg" == "--allow-missing-checksum" ]]; then
+    ALLOW_MISSING_CHECKSUM=1
+  else
+    POSITIONAL+=("$arg")
+  fi
+done
+
+if [[ ${#POSITIONAL[@]} -lt 1 || ${#POSITIONAL[@]} -gt 2 ]]; then
+  echo "Usage: bash scripts/restore-mongo.sh [--allow-missing-checksum] <path-to-archive.gz> [namespace]" >&2
   exit 1
 fi
 
-ARCHIVE_PATH="$1"
-NAMESPACE="${2:-}"
+ARCHIVE_PATH="${POSITIONAL[0]}"
+NAMESPACE="${POSITIONAL[1]:-}"
 CONTAINER_NAME="${MONGO_CONTAINER_NAME:-jobutt-mongo-rs0}"
 ADMIN_USER="${MONGO_ADMIN_USER:-admin}"
 if [[ "${CONFIRM_RESTORE_CONTAINER:-}" != "${CONTAINER_NAME}" ]]; then
@@ -29,10 +39,10 @@ if [[ ! -f "${ARCHIVE_PATH}" || ! -s "${ARCHIVE_PATH}" ]]; then
 fi
 
 now_ms() {
-  if command -v python3 >/dev/null 2>&1; then
-    python3 -c 'import time; print(int(time.time() * 1000))'
-  elif command -v node >/dev/null 2>&1; then
+  if command -v node >/dev/null 2>&1; then
     node -e 'console.log(Date.now())'
+  elif command -v python3 >/dev/null 2>&1 && python3 -c 'import time; print(int(time.time() * 1000))' 2>/dev/null; then
+    return 0
   else
     echo "$(( $(date +%s) * 1000 ))"
   fi
@@ -56,8 +66,11 @@ if [[ -f "${ARCHIVE_PATH}.sha256" ]]; then
     echo "SHA-256 khong khop. Dung truoc khi ghi du lieu." >&2
     exit 1
   fi
+elif [[ "${ALLOW_MISSING_CHECKSUM}" -ne 1 ]]; then
+  echo "Thieu tep checksum .sha256. Chi bo qua cho ban sao cu khi truyen --allow-missing-checksum." >&2
+  exit 1
 else
-  echo "Ban sao luu cu thieu tep .sha256. Khong the doi chieu checksum." >&2
+  echo "Bo qua kiem tra SHA-256 theo co --allow-missing-checksum." >&2
 fi
 
 TEMP_NAME="restore_$(date +%Y%m%d_%H%M%S).archive.gz"
@@ -86,23 +99,24 @@ echo ""
 echo "[1/3] Dang sao chep file archive vao container (${CONTAINER_ARCHIVE})..."
 docker cp "${ARCHIVE_PATH}" "${CONTAINER_NAME}:${CONTAINER_ARCHIVE}"
 
+ESCAPED_PW="${ADMIN_PASSWORD//\\/\\\\}"
+ESCAPED_PW="${ESCAPED_PW//\"/\\\"}"
+
 if [[ -z "${NAMESPACE}" ]]; then
   echo ""
   echo "[2/3] Dang chay mongorestore --oplogReplay --drop --gzip..."
-  docker exec \
+  printf 'password: "%s"\n' "${ESCAPED_PW}" | docker exec -i \
     -e "MONGO_ADMIN_USER=${ADMIN_USER}" \
-    -e "MONGO_ADMIN_PASSWORD=${ADMIN_PASSWORD}" \
     -e "CONTAINER_ARCHIVE=${CONTAINER_ARCHIVE}" \
-    "${CONTAINER_NAME}" bash -ec 'exec mongorestore --username="$MONGO_ADMIN_USER" --password="$MONGO_ADMIN_PASSWORD" --authenticationDatabase=admin --oplogReplay --drop --gzip --archive="$CONTAINER_ARCHIVE"'
+    "${CONTAINER_NAME}" bash -ec 'umask 077; CFG=$(mktemp /tmp/jobutt_auth.XXXXXX.yaml); trap "rm -f \"$CFG\"" EXIT; cat > "$CFG"; mongorestore --username="$MONGO_ADMIN_USER" --config="$CFG" --authenticationDatabase=admin --oplogReplay --drop --gzip --archive="$CONTAINER_ARCHIVE"'
 else
   echo ""
   echo "[2/3] Dang chay mongorestore --drop --nsInclude=${NAMESPACE} --gzip..."
-  docker exec \
+  printf 'password: "%s"\n' "${ESCAPED_PW}" | docker exec -i \
     -e "MONGO_ADMIN_USER=${ADMIN_USER}" \
-    -e "MONGO_ADMIN_PASSWORD=${ADMIN_PASSWORD}" \
     -e "CONTAINER_ARCHIVE=${CONTAINER_ARCHIVE}" \
     -e "RESTORE_NAMESPACE=${NAMESPACE}" \
-    "${CONTAINER_NAME}" bash -ec 'exec mongorestore --username="$MONGO_ADMIN_USER" --password="$MONGO_ADMIN_PASSWORD" --authenticationDatabase=admin --drop --nsInclude="$RESTORE_NAMESPACE" --gzip --archive="$CONTAINER_ARCHIVE"'
+    "${CONTAINER_NAME}" bash -ec 'umask 077; CFG=$(mktemp /tmp/jobutt_auth.XXXXXX.yaml); trap "rm -f \"$CFG\"" EXIT; cat > "$CFG"; mongorestore --username="$MONGO_ADMIN_USER" --config="$CFG" --authenticationDatabase=admin --drop --nsInclude="$RESTORE_NAMESPACE" --gzip --archive="$CONTAINER_ARCHIVE"'
 fi
 
 END_MS="$(now_ms)"

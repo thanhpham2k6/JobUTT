@@ -4,7 +4,7 @@
 
 > Đầu ra Tuần 1–10 · **Node.js + Express + TypeScript + Mongoose + Zod + JWT/RBAC + Nodemailer + Swagger + `migrate-mongo` + Jest/Supertest**
 > Lớp `75DCHT21` · Nhóm 1 · **GVHD: ThS. Trần Đức Thắng** · Trường Đại học Công nghệ Giao thông Vận tải (UTT)
-> 28 đường dẫn, 39 thao tác HTTP, 5 migration, 23 chỉ mục, 4 view.
+> 28 đường dẫn, 39 thao tác HTTP, 6 migration (`v1–v6`), 24 chỉ mục tự tạo, 4 view.
 
 ## 1. Yêu cầu môi trường
 
@@ -17,12 +17,13 @@
 backend/
 ├── docs/
 │   └── openapi.yaml               # Đặc tả OpenAPI 3.0.3 cho Swagger UI (28 paths / 39 operations)
-├── migrations/                    # 5 bản migration migrate-mongo (v1–v5, 23 custom indexes, 4 views):
+├── migrations/                    # 6 bản migration migrate-mongo (v1–v6, 24 custom indexes, 4 views):
 │                                  #   v1: 7 Collection + $jsonSchema (strict) + 6 Unique/PUQ Index
 │                                  #   v2: 2 Read-only Views đầu tiên (v_recruitment_funnel, v_hot_skills_stats)
 │                                  #   v3: 12 Performance Indexes (Compound ESR, Multikey skills[], Text)
 │                                  #   v4: Toàn vẹn dữ liệu (2 chỉ mục duy nhất theo phút, 1 theo CV mặc định và 1 tra lịch theo đơn)
 │                                  #   v5: 2 View bổ trợ báo cáo (v_report_jobs, v_report_interviews) & đồng bộ RBAC RO (4 views)
+│                                  #   v6: Validator $expr cho interviews (slot_minutes) & jobs (số học liên trường), backfill skills_normalized + index #24
 ├── src/
 │   ├── config/
 │   │   ├── env.ts                 # Validate biến môi trường bằng Zod (MONGO_APP_URI, MONGO_REPORT_URI, MONGO_ADMIN_URI)
@@ -49,7 +50,8 @@ backend/
 │   │   ├── database-target.ts     # Kiểm tra đích MongoDB trước khi seed và kiểm thử
 │   │   ├── seed-admin.ts          # Khởi tạo tài khoản ADMIN mặc định
 │   │   ├── seed-scale.ts          # Seeding quy mô lớn (~191,001 docs, @faker-js/faker Batch Insert) & --clear
-│   │   ├── verify-db-integrity.ts # Kiểm định toàn vẹn 7 bảng, $jsonSchema, 23 Indexes, 4 Views, RBAC & IXSCAN
+│   │   ├── preflight-v6.ts        # Kiểm tra dữ liệu lịch sử chỉ đọc trước khi áp dụng migration v6
+│   │   ├── verify-db-integrity.ts # Kiểm định toàn vẹn 7 bảng, $jsonSchema/$expr, 24 Indexes, 4 Views, RBAC & IXSCAN
 │   │   ├── benchmark-explain.ts   # Đo .explain("executionStats") trên bản sao, mặc định lưu ở backups/
 │   │   └── stress-test.ts         # Stress Test đồng thời Promise.all() (3 luồng ACID + $facet trên 40K jobs)
 │   ├── services/                  # Health service

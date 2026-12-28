@@ -264,4 +264,73 @@ describe('Suite 2 — Validation 3 Tầng (Zod 400, MongoDB $jsonSchema 121 & Un
       .set('Authorization', `Bearer ${cand1.token}`);
     expect(unsave.status).toBe(200);
   });
+
+  it('Migration v6 (P2-C & P2-D): chặn trực tiếp native insert/update lịch SCHEDULED thiếu/sai slot_minutes và jobs lệch số học (code 121)', async () => {
+    const db = mongoose.connection.db!;
+    const validJobBase = {
+      title: 'Job v6 validator test',
+      company_snapshot: { company_id: new Types.ObjectId(), name: 'Test Co' },
+      skills: ['SQL'],
+      skills_normalized: ['sql'],
+      salary_range: { min: 10_000_000, max: 20_000_000, currency: 'VND' },
+      location: { city: 'Hà Nội' },
+      work_mode: 'HYBRID',
+      hiring_quota: 1,
+      max_applications: 2,
+      applied_count: 0,
+      hired_count: 0,
+      deadline: new Date('2032-01-01T00:00:00.000Z'),
+      status: 'OPEN',
+      created_by: new Types.ObjectId(),
+    };
+
+    // P2-D: Các ca vi phạm số học liên trường trên jobs đều phải trả code 121
+    const badJobs = [
+      { ...validJobBase, hired_count: 2, applied_count: 2 }, // hired_count > hiring_quota
+      { ...validJobBase, hired_count: 1, applied_count: 0 }, // hired_count > applied_count
+      { ...validJobBase, applied_count: 3 }, // applied_count > max_applications
+      { ...validJobBase, hiring_quota: 3, max_applications: 2 }, // hiring_quota > max_applications
+      { ...validJobBase, salary_range: { min: 30_000_000, max: 10_000_000, currency: 'VND' } }, // min > max
+    ];
+    for (const payload of badJobs) {
+      await expect(db.collection('jobs').insertOne(payload)).rejects.toMatchObject({ code: 121 });
+    }
+
+    // P2-C: Lịch SCHEDULED thiếu slot_minutes, mảng giả/thiếu phút, ngày không chuẩn UTC+7, giờ ngược -> code 121
+    const validIvBase = {
+      application_id: new Types.ObjectId(),
+      job_id: new Types.ObjectId(),
+      company_id: new Types.ObjectId(),
+      interviewer_id: new Types.ObjectId(),
+      candidate_id: new Types.ObjectId(),
+      interview_date: new Date('2033-05-01T00:00:00.000Z'),
+      time_slot: '09:00-10:00',
+      mode: 'ONLINE',
+      status: 'SCHEDULED',
+    };
+    const badInterviews = [
+      { ...validIvBase }, // thiếu slot_minutes
+      { ...validIvBase, slot_minutes: [] }, // mảng rỗng
+      { ...validIvBase, slot_minutes: [540, 541] }, // thiếu phút
+      { ...validIvBase, slot_minutes: Array.from({ length: 60 }, (_, i) => 570 + i) }, // lệch khoảng [540, 600)
+      { ...validIvBase, interview_date: new Date('2033-05-01T09:00:00.000Z'), slot_minutes: Array.from({ length: 60 }, (_, i) => 540 + i) }, // ngày không chuẩn 00:00Z
+      { ...validIvBase, time_slot: '10:00-09:00', slot_minutes: [540] }, // start >= end
+    ];
+    for (const payload of badInterviews) {
+      await expect(db.collection('interviews').insertOne(payload)).rejects.toMatchObject({ code: 121 });
+    }
+
+    // Lịch lịch sử COMPLETED hoặc CANCELLED không có slot_minutes vẫn hợp lệ (tương thích dữ liệu cũ)
+    const legacyId = new Types.ObjectId();
+    try {
+      const inserted = await db.collection('interviews').insertOne({
+        ...validIvBase,
+        _id: legacyId,
+        status: 'CANCELLED',
+      });
+      expect(inserted.acknowledged).toBe(true);
+    } finally {
+      await db.collection('interviews').deleteOne({ _id: legacyId });
+    }
+  });
 });

@@ -911,6 +911,7 @@ export async function insertScaleData(
       search_normalized,
       company_snapshot,
       skills,
+      skills_normalized: Array.from(new Set(skills.map((s) => s.trim().toLowerCase()).filter(Boolean))),
       salary_range,
       location,
       work_mode,

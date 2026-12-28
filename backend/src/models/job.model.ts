@@ -31,6 +31,7 @@ export interface IJob {
   search_normalized: string;
   company_snapshot: ICompanySnapshot;
   skills: string[];
+  skills_normalized: string[];
   salary_range: ISalaryRange;
   location: IJobLocation;
   work_mode: JobWorkMode;
@@ -170,6 +171,11 @@ const jobSchema = new Schema<IJobDocument>(
       required: true,
       default: [],
     },
+    skills_normalized: {
+      type: [String],
+      required: false,
+      default: [],
+    },
     salary_range: {
       type: salaryRangeSchema,
       required: true,
@@ -228,16 +234,17 @@ const jobSchema = new Schema<IJobDocument>(
   }
 );
 
-// Mongoose Hook 1: Tự chuẩn hóa skills[] và sinh search_normalized trước khi lưu (.save / .create)
+// Mongoose Hook 1: Tự chuẩn hóa skills[], sinh skills_normalized và search_normalized trước khi lưu
 jobSchema.pre('save', function (next) {
   if (Array.isArray(this.skills)) {
     this.skills = normalizeSkills(this.skills);
+    this.skills_normalized = this.skills.map((s) => s.toLowerCase());
   }
   this.search_normalized = buildJobSearchNormalized(this);
   next();
 });
 
-// Mongoose Hook 2: Tự chuẩn hóa skills[] và cập nhật search_normalized khi dùng findOneAndUpdate / findByIdAndUpdate
+// Mongoose Hook 2: Tự chuẩn hóa skills[], skills_normalized và search_normalized khi dùng findOneAndUpdate
 jobSchema.pre('findOneAndUpdate', async function (next) {
   const update = this.getUpdate() as UpdateQuery<IJobDocument> | null;
   if (!update || Array.isArray(update)) {
@@ -249,10 +256,14 @@ jobSchema.pre('findOneAndUpdate', async function (next) {
   const rawSkills = setObj.skills ?? update.skills;
   if (Array.isArray(rawSkills)) {
     const cleaned = normalizeSkills(rawSkills as string[]);
+    const cleanedNorm = cleaned.map((s) => s.toLowerCase());
     if (update.$set && 'skills' in update.$set) {
       setObj.skills = cleaned;
+      setObj.skills_normalized = cleanedNorm;
     } else {
       update.skills = cleaned;
+      setObj.skills_normalized = cleanedNorm;
+      update.$set = setObj;
     }
   }
 

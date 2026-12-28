@@ -34,8 +34,8 @@ MongoDB 7.0 chạy trên Docker, replica set `rs0`, container `jobutt-mongo-rs0`
 | Chỉ tiêu | Trước | Sau |
 |---|---:|---:|
 | Collection nghiệp vụ | 7 | 7 |
-| Migration đã áp dụng | 3 | 5 |
-| Chỉ mục tự tạo | 18 | 23 |
+| Migration đã áp dụng | 3 | 6 (`v1–v6`) |
+| Chỉ mục tự tạo | 18 | 24 |
 | View | 2 | 4 |
 | Bản ghi nghiệp vụ | 191.001 | 191.001 |
 
@@ -56,12 +56,13 @@ Các tệp sau nằm trên máy bàn giao trong `backups/`. Giữ archive và th
 | Phạm vi | Kết quả đã ghi nhận |
 |---|---|
 | 28/12 · `c933193` · local | Node.js 26.13.0, Chrome, Docker MongoDB 7.0. Build hai ứng dụng và kiểm tra kiểu cho cả test backend và E2E đạt. CI chọn Node.js 22. |
-| MongoDB tạm, 191.001 bản ghi | 7 bộ Jest, 41/41 ca đạt. Hai cấu hình tải đạt 8/8 tình huống. Kiểm định sau thử tải khớp mốc trước khi chạy. Độ phủ dòng 86,09%. |
-| Trình duyệt | 14/14 ca dùng API mô phỏng. 1/1 ca tích hợp tạo CV, nộp, sửa CV rồi HR xem bản nộp và tin gốc. |
+| MongoDB tạm, 191.001 bản ghi | 8 bộ Jest, 47/47 ca đạt (84,92% Stmts · 66,01% Branches · 95,33% Funcs · 86,02% Lines). Hai cấu hình tải đạt 8/8 tình huống. Kiểm định sau thử tải khớp mốc (`24` chỉ mục, `4` view, `baselineMatches: true`). |
+| Trình duyệt | 16/16 ca dùng API mô phỏng (gồm 401 logout & smoke 5 phân khu). 1/1 ca tích hợp tạo CV, nộp, sửa CV rồi HR xem bản nộp và tin gốc. |
+| Postman & Newman | 57/57 request, 114/114 assertions PASS (0 lỗi) qua `npm --prefix backend run test:postman`. |
 | Theo đề cương | Nộp 5/100 thành công, đặt lịch 1/20, chốt 1/20. Số còn lại trả 409. Tìm kiếm 30/30 HTTP 200, p95 147,44 ms trên máy thử. |
 | 27/12 · lần đo trước PR #13 | 34 ca backend ở từng quy mô 191.001 và 500.000 bản ghi, 11 ca trình duyệt mô phỏng, 1 ca tích hợp. Số đo 500.000 và benchmark explain thuộc lần này. |
 
-[Nhật ký rút gọn ngày 28/12](benchmarks/c933193-tests.txt) · [Biên bản ngày 27/12](reports/JobUTT_KiemThu_Va_NangCap.md). Bộ Postman hiện có 49 yêu cầu. Việc đếm yêu cầu và chạy toàn bộ collection là hai phép kiểm tra riêng. Chưa có kết quả mới cho môi trường cloud, SMTP thật, Newman và CI từ xa trong lần kiểm tra local này.
+[Nhật ký rút gọn ngày 28/12](benchmarks/c933193-tests.txt) · [Biên bản nâng cấp & nghiệm thu v6](reports/JobUTT_KhacPhuc_P1_P2_Va_NghiemThu.md) · [Biên bản ngày 27/12](reports/JobUTT_KiemThu_Va_NangCap.md). Bộ Postman hiện có **57 yêu cầu / 114 assertions** chạy tự động qua `npm --prefix backend run test:postman`. Mốc baseline v6 trên CSDL local lưu tại `backups/rehearsal_20261228_v6.json`.
 
 ## 4. Cách kiểm tra lại
 

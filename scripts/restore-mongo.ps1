@@ -17,7 +17,8 @@ param(
   [string]$ContainerName = "jobutt-mongo-rs0",
   [string]$AdminUser = $(if ($env:MONGO_ADMIN_USER) { $env:MONGO_ADMIN_USER } else { "admin" }),
   [string]$AdminPassword = $env:MONGO_ADMIN_PASSWORD,
-  [string]$ConfirmContainer = ""
+  [string]$ConfirmContainer = "",
+  [switch]$AllowMissingChecksum
 )
 
 $ErrorActionPreference = "Stop"
@@ -38,8 +39,10 @@ if (Test-Path -LiteralPath "$ResolvedArchive.sha256" -PathType Leaf) {
   if ((Get-FileHash -LiteralPath $ResolvedArchive -Algorithm SHA256).Hash -ne $Expected) {
     throw "SHA-256 khong khop. Dung truoc khi ghi du lieu."
   }
+} elseif (-not $AllowMissingChecksum) {
+  throw "Thieu tep checksum .sha256. Chi bo qua cho ban sao cu khi truyen -AllowMissingChecksum."
 } else {
-  Write-Warning "Ban sao luu cu thieu tep .sha256. Khong the doi chieu checksum."
+  Write-Warning "Bo qua kiem tra SHA-256 theo co -AllowMissingChecksum."
 }
 $SizeMB = [Math]::Round($FileInfo.Length / 1MB, 2)
 $TempName = "restore_$(Get-Date -Format 'yyyyMMdd_HHmmss').archive.gz"
@@ -66,22 +69,25 @@ try {
     throw "docker cp vao container that bai voi ma loi $LASTEXITCODE"
   }
 
+  $EscapedPw = $AdminPassword.Replace('\', '\\').Replace('"', '\"')
+  $AuthYaml = "password: `"$EscapedPw`"`n"
+
   if ([string]::IsNullOrWhiteSpace($Namespace)) {
     Write-Host "`n[2/3] Dang chay mongorestore --oplogReplay --drop --gzip..." -ForegroundColor Yellow
-    & docker exec `
+    $RestoreCmd = "umask 077; CFG=`$(mktemp /tmp/jobutt_auth.XXXXXX.yaml); trap 'rm -f `$CFG' EXIT INT TERM; cat > `$CFG; mongorestore --username=`$MONGO_ADMIN_USER --config=`$CFG --authenticationDatabase=admin --oplogReplay --drop --gzip --archive=`$CONTAINER_ARCHIVE"
+    $AuthYaml | & docker exec -i `
       -e "MONGO_ADMIN_USER=$AdminUser" `
-      -e "MONGO_ADMIN_PASSWORD=$AdminPassword" `
       -e "CONTAINER_ARCHIVE=$ContainerArchive" `
-      $ContainerName bash -ec 'exec mongorestore --username="$MONGO_ADMIN_USER" --password="$MONGO_ADMIN_PASSWORD" --authenticationDatabase=admin --oplogReplay --drop --gzip --archive="$CONTAINER_ARCHIVE"'
+      $ContainerName bash -ec $RestoreCmd
   }
   else {
     Write-Host "`n[2/3] Dang chay mongorestore --drop --nsInclude=$Namespace --gzip..." -ForegroundColor Yellow
-    & docker exec `
+    $RestoreCmd = "umask 077; CFG=`$(mktemp /tmp/jobutt_auth.XXXXXX.yaml); trap 'rm -f `$CFG' EXIT INT TERM; cat > `$CFG; mongorestore --username=`$MONGO_ADMIN_USER --config=`$CFG --authenticationDatabase=admin --drop --nsInclude=`$RESTORE_NAMESPACE --gzip --archive=`$CONTAINER_ARCHIVE"
+    $AuthYaml | & docker exec -i `
       -e "MONGO_ADMIN_USER=$AdminUser" `
-      -e "MONGO_ADMIN_PASSWORD=$AdminPassword" `
       -e "CONTAINER_ARCHIVE=$ContainerArchive" `
       -e "RESTORE_NAMESPACE=$Namespace" `
-      $ContainerName bash -ec 'exec mongorestore --username="$MONGO_ADMIN_USER" --password="$MONGO_ADMIN_PASSWORD" --authenticationDatabase=admin --drop --nsInclude="$RESTORE_NAMESPACE" --gzip --archive="$CONTAINER_ARCHIVE"'
+      $ContainerName bash -ec $RestoreCmd
   }
 
   if ($LASTEXITCODE -ne 0) {

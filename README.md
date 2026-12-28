@@ -130,7 +130,7 @@ Chi tiết phân công theo tuần: xem [`docs/PHAN_CONG.md`](docs/PHAN_CONG.md)
 Xem [hướng dẫn](docs/DEPLOY_GUIDE.md) trước khi nâng cấp DB hiện có. Sau khi cài thư viện hai thư mục, chạy `npm --prefix backend run test:isolated` trên Docker hoặc `npm --prefix backend run test:fullstack` với trình duyệt. Cả hai tạo DB tạm riêng.
 
 - Web `http://localhost:5173` · Swagger `http://localhost:5000/api/docs` · Health `http://localhost:5000/api/health`.
-- Phiên bản hiện tại dùng 5 migration, 7 collection, 23 chỉ mục tự tạo và 4 view. Các mốc dưới đây là số liệu từng tuần.
+- Phiên bản hiện tại dùng **6 migration (`v1–v6`)**, 7 collection, **24 chỉ mục tự tạo** và **4 view**. Các mốc dưới đây là số liệu từng tuần.
 
 ## 7. Lộ trình 10 tuần
 

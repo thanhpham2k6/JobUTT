@@ -242,29 +242,18 @@ export function buildSearchJobsPipeline(
   }
 
   if (query.skill) {
-    const skillTokens = query.skill
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (useTextIndex && options.resolvedSkillGroups && options.resolvedSkillGroups.length > 0) {
-      const groups = options.resolvedSkillGroups;
-      if (groups.some((g) => g.length === 0)) {
-        matchStage._id = { $in: [] };
-      } else if (groups.length === 1) {
-        matchStage.skills = groups[0].length === 1 ? groups[0][0] : { $in: groups[0] };
-      } else {
-        for (const group of groups) {
-          extraAnd.push({ skills: group.length === 1 ? group[0] : { $in: group } });
-        }
-      }
-    } else if (skillTokens.length === 1) {
-      matchStage.skills = useTextIndex
-        ? skillTokens[0]
-        : { $regex: `^${escapeRegex(skillTokens[0])}$`, $options: 'i' };
+    const skillTokens = Array.from(
+      new Set(
+        query.skill
+          .split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean)
+      )
+    );
+    if (skillTokens.length === 1) {
+      matchStage.skills_normalized = skillTokens[0];
     } else if (skillTokens.length > 1) {
-      matchStage.skills = useTextIndex
-        ? { $all: skillTokens }
-        : { $all: skillTokens.map((s) => new RegExp(`^${escapeRegex(s)}$`, 'i')) };
+      matchStage.skills_normalized = { $all: skillTokens };
     }
   }
 
@@ -343,7 +332,8 @@ export function buildSearchJobsPipeline(
         by_skills: [
           ...matchExcept(),
           { $unwind: '$skills' },
-          { $sortByCount: '$skills' },
+          { $group: { _id: '$skills', count: { $sum: 1 } } },
+          { $sort: { count: -1, _id: 1 } },
           { $limit: 15 },
           { $project: { _id: 0, skill: '$_id', count: 1 } },
         ],
@@ -352,36 +342,8 @@ export function buildSearchJobsPipeline(
   ];
 }
 
-async function resolveCaseInsensitiveSkills(
-  skillParam: string,
-  status: SearchJobsQuery['status']
-): Promise<string[][]> {
-  const requested = skillParam
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (requested.length === 0) return [];
-  // DISTINCT_SCAN trực tiếp trên khóa đầu idx_jobs_skills_status_created (~30-100 giá trị)
-  const distinctSkills = (await JobModel.distinct('skills', {
-    status,
-    archived_at: null,
-  })) as string[];
-  const byLower = new Map<string, string[]>();
-  for (const s of distinctSkills) {
-    if (typeof s !== 'string') continue;
-    const key = s.toLowerCase();
-    const list = byLower.get(key) ?? [];
-    list.push(s);
-    byLower.set(key, list);
-  }
-  return requested.map((token) => byLower.get(token.toLowerCase()) ?? []);
-}
-
 export async function searchJobs(query: SearchJobsQuery) {
-  const resolvedSkillGroups = query.skill
-    ? await resolveCaseInsensitiveSkills(query.skill, query.status)
-    : undefined;
-  const pipeline = buildSearchJobsPipeline(query, { resolvedSkillGroups });
+  const pipeline = buildSearchJobsPipeline(query);
 
   const [facetDoc] = await JobModel.aggregate<JobSearchFacetResult>(pipeline);
   const total = facetDoc?.total_count?.[0]?.total ?? 0;
@@ -456,10 +418,11 @@ export async function deleteJob(jobId: string, requester: AuthUser) {
     if (!job) throw new AppError('Không tìm thấy tin tuyển dụng', 404, 'JOB_NOT_FOUND');
     assertCompanyOwnership(requester, job.company_snapshot.company_id);
 
-    // Giữ liên kết của đơn, phỏng vấn và tin đã lưu; đồng thời giải phóng các ca phỏng vấn đang chờ.
+    // Giữ liên kết của đơn, phỏng vấn và tin đã lưu; đồng thời tạo write-conflict với
+    // scheduleInterview qua $inc: { __v: 1 } và giải phóng mọi ca phỏng vấn đang chờ.
     await JobModel.updateOne(
-      { _id: job._id },
-      { $set: { archived_at: new Date(), status: 'CLOSED' } },
+      { _id: job._id, archived_at: null },
+      { $set: { archived_at: new Date(), status: 'CLOSED' }, $inc: { __v: 1 } },
       { session }
     );
     await InterviewModel.updateMany(

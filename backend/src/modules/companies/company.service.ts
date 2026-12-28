@@ -94,19 +94,25 @@ export async function verifyCompany(companyId: string, input: VerifyCompanyInput
   return runInTransaction(async (session) => {
     const updated = await CompanyModel.findByIdAndUpdate(
       companyId,
-      { verified_status: input.verified_status },
+      { $set: { verified_status: input.verified_status }, $inc: { __v: 1 } },
       { new: true, runValidators: true, session }
     ).lean();
     if (!updated) {
       throw new AppError('Không tìm thấy doanh nghiệp', 404, 'COMPANY_NOT_FOUND');
     }
     if (updated.verified_status === 'REJECTED') {
-      // Cùng ghi vào jobs với giao dịch nộp đơn. Nếu hai thao tác đồng thời,
-      // một bên phải đọc lại trạng thái mới nhất sau khi thử lại.
+      // Cùng ghi vào jobs với giao dịch nộp đơn và đặt lịch phỏng vấn.
+      // Đóng các tin OPEN chưa gỡ và chạm __v trên tin CLOSED chưa gỡ (không đổi updated_at,
+      // giữ nguyên DRAFT) để bắt buộc tạo WriteConflict với mọi scheduleInterview đồng thời.
       await JobModel.updateMany(
-        { 'company_snapshot.company_id': updated._id, status: 'OPEN' },
-        { $set: { status: 'CLOSED' } },
+        { 'company_snapshot.company_id': updated._id, status: 'OPEN', archived_at: null },
+        { $set: { status: 'CLOSED' }, $inc: { __v: 1 } },
         { session }
+      );
+      await JobModel.updateMany(
+        { 'company_snapshot.company_id': updated._id, status: 'CLOSED', archived_at: null },
+        { $inc: { __v: 1 } },
+        { session, timestamps: false }
       );
       await InterviewModel.updateMany(
         { company_id: updated._id, status: 'SCHEDULED' },

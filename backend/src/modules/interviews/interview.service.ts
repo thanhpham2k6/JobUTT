@@ -47,16 +47,27 @@ export async function scheduleInterview(
     if (!Number.isFinite(start) || start <= Date.now()) {
       throw new AppError('Vui lòng chọn ca trong tương lai', 400, 'INVALID_INTERVIEW_DATE');
     }
-    const activeJob = await JobModel.exists({
-      _id: application.job_id,
-      'company_snapshot.company_id': application.company_id,
-      archived_at: null,
-    }).session(session);
+    // Điểm ghi chung trên jobs (không đổi updated_at hiển thị) để tạo WriteConflict thực sự
+    // với deleteJob và verifyCompany('REJECTED') khi chạy đồng thời.
+    const activeJob = await JobModel.findOneAndUpdate(
+      {
+        _id: application.job_id,
+        'company_snapshot.company_id': application.company_id,
+        archived_at: null,
+      },
+      { $inc: { __v: 1 } },
+      { session, new: true, timestamps: false }
+    )
+      .select('_id')
+      .lean();
     if (!activeJob) throw new AppError('Tin tuyển dụng đã bị gỡ', 404, 'JOB_NOT_FOUND');
-    const verifiedCompany = await CompanyModel.exists({
+    const verifiedCompany = await CompanyModel.findOne({
       _id: application.company_id,
       verified_status: 'VERIFIED',
-    }).session(session);
+    })
+      .select('_id')
+      .session(session)
+      .lean();
     if (!verifiedCompany) {
       throw new AppError('Doanh nghiệp chưa được duyệt hoặc đã bị từ chối', 403, 'COMPANY_NOT_VERIFIED');
     }
@@ -224,18 +235,27 @@ export async function updateInterviewStatus(
     await interview.save({ session });
 
     if (input.status === 'COMPLETED') {
-      const activeJob = await JobModel.exists({
-        _id: interview.job_id,
-        'company_snapshot.company_id': interview.company_id,
-        archived_at: null,
-      }).session(session);
+      const activeJob = await JobModel.findOneAndUpdate(
+        {
+          _id: interview.job_id,
+          'company_snapshot.company_id': interview.company_id,
+          archived_at: null,
+        },
+        { $inc: { __v: 1 } },
+        { session, new: true, timestamps: false }
+      )
+        .select('_id')
+        .lean();
       if (!activeJob) {
         throw new AppError('Tin tuyển dụng đã bị gỡ', 404, 'JOB_NOT_FOUND');
       }
-      const verifiedCompany = await CompanyModel.exists({
+      const verifiedCompany = await CompanyModel.findOne({
         _id: interview.company_id,
         verified_status: 'VERIFIED',
-      }).session(session);
+      })
+        .select('_id')
+        .session(session)
+        .lean();
       if (!verifiedCompany) {
         throw new AppError('Doanh nghiệp chưa được duyệt hoặc đã bị từ chối', 403, 'COMPANY_NOT_VERIFIED');
       }

@@ -38,6 +38,52 @@ jobs:
       - name: Run frontend mocked E2E
         working-directory: frontend
         run: npm run test:e2e
+      - name: Run Postman / Newman contract suite (isolated)
+        working-directory: backend
+        run: npm run test:postman
       - name: Run isolated fullstack verification (Jest + Stress + Browser E2E)
         working-directory: backend
         run: npm run test:fullstack
+      - name: Verify backup-mongo.sh & restore-mongo.sh on native Ubuntu Linux
+        run: |
+          set -euo pipefail
+          FAKE_PW="FAKE_CI_SECRET_999"
+          CNAME="jobutt-ci-backup-$$"
+          TMPDIR="$(mktemp -d)"
+          cleanup() {
+            docker stop "$CNAME" >/dev/null 2>&1 || true
+            rm -rf "$TMPDIR"
+          }
+          trap cleanup EXIT
+          docker run --rm -d --name "$CNAME" -p 127.0.0.1::27017 \
+            -e MONGO_INITDB_ROOT_USERNAME=admin -e "MONGO_INITDB_ROOT_PASSWORD=$FAKE_PW" \
+            --entrypoint bash mongo:7.0 -ec \
+            'openssl rand -base64 64 > /tmp/rs-key && chmod 400 /tmp/rs-key && chown 999:999 /tmp/rs-key && exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /tmp/rs-key --bind_ip_all --oplogSize 64' >/dev/null
+          for i in $(seq 1 30); do
+            sleep 1
+            if echo "const h=db.hello(); if(h.setName==='rs0'&&h.isWritablePrimary)print('PRIMARY'); else if(h.isreplicaset)rs.initiate({_id:'rs0',members:[{_id:0,host:'localhost:27017'}]});" \
+              | docker exec -i "$CNAME" bash -ec 'exec mongosh --quiet -u admin -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --file /dev/stdin' 2>/dev/null | grep -q PRIMARY; then
+              break
+            fi
+          done
+          echo "db.getSiblingDB('jobutt_test').items.insertOne({ ok: true });" \
+            | docker exec -i "$CNAME" bash -ec 'exec mongosh --quiet -u admin -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --file /dev/stdin' >/dev/null
+          export MONGO_CONTAINER_NAME="$CNAME"
+          export CONFIRM_RESTORE_CONTAINER="$CNAME"
+          export MONGO_ADMIN_PASSWORD="$FAKE_PW"
+          OUT_B="$(bash scripts/backup-mongo.sh "$TMPDIR" 2>&1)"
+          ! echo "$OUT_B" | grep -q "$FAKE_PW"
+          ARC="$(ls "$TMPDIR"/*.archive.gz | head -n 1)"
+          SHA="${ARC}.sha256"
+          ORIG_SHA="$(cat "$SHA")"
+          # 1. Missing .sha256 must fail
+          rm -f "$SHA"
+          if bash scripts/restore-mongo.sh "$ARC" "jobutt_test.*" >/dev/null 2>&1; then exit 1; fi
+          # 2. Bad .sha256 must fail
+          echo "0000000000000000000000000000000000000000000000000000000000000000  $(basename "$ARC")" > "$SHA"
+          if bash scripts/restore-mongo.sh "$ARC" "jobutt_test.*" >/dev/null 2>&1; then exit 1; fi
+          # 3. Valid .sha256 must succeed without leaking secret
+          printf '%s\n' "$ORIG_SHA" > "$SHA"
+          OUT_R="$(bash scripts/restore-mongo.sh "$ARC" "jobutt_test.*" 2>&1)"
+          ! echo "$OUT_R" | grep -q "$FAKE_PW"
+          echo "Ubuntu native backup/restore .sh verification PASSED"
