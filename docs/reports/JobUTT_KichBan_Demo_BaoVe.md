@@ -30,7 +30,7 @@ HR và ứng viên dùng `SEED_DEMO_PASSWORD` đã cấu hình lúc tạo bộ d
 | 4–6 phút | Ứng viên tạo CV có kinh nghiệm, học vấn, nộp cùng thư vào tin trống, sau đó sửa CV. HR mở “Xem CV và thư giới thiệu”. | HR thấy CV, thư và tin lúc nộp. Gửi lại cùng cặp ứng viên và tin qua API trả 409. |
 | 6–7,5 phút | HR đặt lịch tương lai. Với đơn khác, thử đặt ca giao nhau rồi đặt ca sát giờ. Hoàn tất một lịch với FAIL. | Ca giao nhau trả 409 và đơn không đổi. FAIL từ chối đơn, chặn chốt tuyển. |
 | 7,5–9 phút | Với tin còn đủ hai đơn, HR chốt một đơn. Thử chốt đơn thứ hai qua API. So sánh báo cáo HR và ADMIN. | Tin tự đóng ở 1/1. Chốt thêm trả 409. Tỷ lệ phỏng vấn chỉ tính đơn đã có lịch COMPLETED. |
-| 9–11 phút | Mở [số đo explain](../benchmarks/regression-explain.json) và biên bản phục hồi. | Q1 đọc 20 tài liệu thay cho 40.000. Trình bày đối chiếu dữ liệu sau phục hồi. Không thao tác xóa khi trình diễn. |
+| 9–11 phút | Mở [số đo explain 191K v6](../benchmarks/v6-explain-191k-20261228.json) (mục `medianSummary`) và biên bản phục hồi. | Q1 đọc 20 tài liệu thay cho 40.000 (`-99.95%` docs, `-91.64%` thời gian). Trình bày đối chiếu dữ liệu sau phục hồi. Không thao tác xóa khi trình diễn. |
 
 Khi thử phỏng vấn, dùng đơn ở tin trống để minh họa FAIL và hủy lịch thử ở tin hai đơn trước bước chốt. Nếu hết thời gian, dùng bằng chứng kiểm thử tải để minh họa xung đột. Các yêu cầu chuyển trạng thái trong [Postman](../postman/JobUTT.postman_collection.json) là các nhánh riêng. Chọn đúng token và đơn còn hiệu lực cho từng nhánh.
 

@@ -382,30 +382,56 @@ test('Lỗi 401 UNAUTHORIZED tự thu hồi phiên và điều hướng về /lo
   expect(token).toBeNull();
 });
 
-test('Smoke 5 phân khu giao diện Web không lỗi console, pageerror hay CORS', async ({ page }) => {
+test('Smoke đủ 8 tuyến đại diện cả 5 phân khu theo đúng vai trò không lỗi console, pageerror hay HTTP >= 400', async ({ page }) => {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
+  const httpErrors: string[] = [];
   page.on('console', (msg) => {
     if (msg.type() === 'error') consoleErrors.push(msg.text());
   });
   page.on('pageerror', (err) => pageErrors.push(err.message));
+  page.on('response', (res) => {
+    if (res.status() >= 400) httpErrors.push(`${res.status()} ${res.url()}`);
+  });
 
-  await mockApi(page, 'ADMIN', {
+  const sharedMocks = {
     'GET /companies': () => [{ _id: 'c1', name: 'Công ty A', tax_code: '0101234567', verified_status: 'VERIFIED', city: 'Hà Nội' }],
     'GET /users': () => [{ _id: 'u1', full_name: 'Admin UTT', email: 'admin@jobutt.edu.vn', role: 'ADMIN', status: 'ACTIVE' }],
     'GET /jobs': () => [job],
+    'GET /resumes/me': () => [{ _id: 'r1', title: 'CV Frontend', summary: 'React', skills: ['React'], is_default: true, experiences: [], educations: [] }],
     'GET /analytics/hot-skills': () => [{ skill: 'typescript', display_name: 'TypeScript', job_count: 10, avg_salary: 25_000_000 }],
     'GET /analytics/recruitment-funnel': () => [{
       company_id: 'c1', job_id: 'job1', job_title: job.title, hiring_quota: 2,
       total_applications: 4, scheduled_interviews: 1, reached_interview_count: 2,
       by_status: { APPLIED: 1, INTERVIEW: 1, HIRED: 1, REJECTED: 1 }, interview_rate_pct: 50, hire_rate_pct: 25,
     }],
-  });
+  };
 
-  for (const pathUrl of ['/', '/jobs/job1', '/analytics', '/admin']) {
+  // Phân khu Public & Auth (/, /jobs/job1, /login, /register)
+  await mockApi(page, null, sharedMocks);
+  for (const pathUrl of ['/', '/jobs/job1', '/login', '/register']) {
     await page.goto(pathUrl);
-    await expect(page.locator('main, nav').first()).toBeVisible();
+    await expect(page.locator('main, form, nav').first()).toBeVisible();
   }
+
+  // Phân khu Candidate (/candidate/resumes)
+  await mockApi(page, 'CANDIDATE', sharedMocks);
+  await page.goto('/candidate/resumes');
+  await expect(page.locator('main').first()).toBeVisible();
+
+  // Phân khu HR (/hr/jobs)
+  await mockApi(page, 'HR', sharedMocks);
+  await page.goto('/hr/jobs');
+  await expect(page.locator('main').first()).toBeVisible();
+
+  // Phân khu Analytics & Admin (/analytics, /admin)
+  await mockApi(page, 'ADMIN', sharedMocks);
+  for (const pathUrl of ['/analytics', '/admin']) {
+    await page.goto(pathUrl);
+    await expect(page.locator('main').first()).toBeVisible();
+  }
+
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
+  expect(httpErrors).toEqual([]);
 });
