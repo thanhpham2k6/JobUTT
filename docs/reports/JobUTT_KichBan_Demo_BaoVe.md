@@ -24,7 +24,7 @@ HR và ứng viên dùng `SEED_DEMO_PASSWORD` đã cấu hình lúc tạo bộ d
 
 | Thời gian | Thao tác | Điều cần chứng minh |
 |---|---|---|
-| 0–1 phút | Xem Docker healthy, `GET /api/health` và kết quả `db:verify` đã chạy trước. | Replica set hoạt động, 7 collection strict, 23 chỉ mục tự tạo và 4 view. |
+| 0–1 phút | Xem Docker healthy, `GET /api/health` và kết quả `db:verify` đã chạy trước. | Replica set hoạt động, 7 collection strict (`$jsonSchema` + `$expr` v6), 24 chỉ mục tự tạo và 4 view. |
 | 1–2,5 phút | Tìm “kỹ sư devops” và “ky su devops” tại Đà Nẵng, HYBRID. Đổi khoảng lương. | Hai cách gõ trả cùng tổng tại cùng thời điểm. Một tin 12–20 triệu có thể thuộc hai nhóm lương. |
 | 2,5–4 phút | HR đổi tên doanh nghiệp thử thành tên duy nhất. Tìm tên mới rồi khôi phục tên ban đầu. | Cả `company_snapshot` và văn bản tìm kiếm thay đổi. Tên cũ có thể vẫn có trong mô tả tin. |
 | 4–6 phút | Ứng viên tạo CV có kinh nghiệm, học vấn, nộp cùng thư vào tin trống, sau đó sửa CV. HR mở “Xem CV và thư giới thiệu”. | HR thấy CV, thư và tin lúc nộp. Gửi lại cùng cặp ứng viên và tin qua API trả 409. |

@@ -367,3 +367,45 @@ test('Xóa mục cuối cùng ở trang 2 trên Việc làm đã lưu tự lùi 
   await page.getByRole('button', { name: 'Bỏ lưu' }).click();
   await expect(page.getByText('Việc trang 1')).toBeVisible();
 });
+
+test('Lỗi 401 UNAUTHORIZED tự thu hồi phiên và điều hướng về /login', async ({ page }) => {
+  await mockApi(page, 'CANDIDATE', {
+    'GET /auth/me': () => ({
+      __raw: true,
+      status: 401,
+      body: { success: false, code: 'UNAUTHORIZED', message: 'Phiên đăng nhập đã hết hạn' },
+    }),
+  });
+  await page.goto('/candidate/resumes');
+  await expect(page).toHaveURL(/\/login/);
+  const token = await page.evaluate(() => localStorage.getItem('jobutt_access_token'));
+  expect(token).toBeNull();
+});
+
+test('Smoke 5 phân khu giao diện Web không lỗi console, pageerror hay CORS', async ({ page }) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await mockApi(page, 'ADMIN', {
+    'GET /companies': () => [{ _id: 'c1', name: 'Công ty A', tax_code: '0101234567', verified_status: 'VERIFIED', city: 'Hà Nội' }],
+    'GET /users': () => [{ _id: 'u1', full_name: 'Admin UTT', email: 'admin@jobutt.edu.vn', role: 'ADMIN', status: 'ACTIVE' }],
+    'GET /jobs': () => [job],
+    'GET /analytics/hot-skills': () => [{ skill: 'typescript', display_name: 'TypeScript', job_count: 10, avg_salary: 25_000_000 }],
+    'GET /analytics/recruitment-funnel': () => [{
+      company_id: 'c1', job_id: 'job1', job_title: job.title, hiring_quota: 2,
+      total_applications: 4, scheduled_interviews: 1, reached_interview_count: 2,
+      by_status: { APPLIED: 1, INTERVIEW: 1, HIRED: 1, REJECTED: 1 }, interview_rate_pct: 50, hire_rate_pct: 25,
+    }],
+  });
+
+  for (const pathUrl of ['/', '/jobs/job1', '/analytics', '/admin']) {
+    await page.goto(pathUrl);
+    await expect(page.locator('main, nav').first()).toBeVisible();
+  }
+  expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});

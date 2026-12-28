@@ -37,10 +37,10 @@ if [[ "$(docker inspect -f '{{.State.Running}}' "${CONTAINER_NAME}" 2>/dev/null 
 fi
 
 now_ms() {
-  if command -v python3 >/dev/null 2>&1; then
-    python3 -c 'import time; print(int(time.time() * 1000))'
-  elif command -v node >/dev/null 2>&1; then
+  if command -v node >/dev/null 2>&1; then
     node -e 'console.log(Date.now())'
+  elif command -v python3 >/dev/null 2>&1 && python3 -c 'import time; print(int(time.time() * 1000))' 2>/dev/null; then
+    return 0
   else
     echo "$(( $(date +%s) * 1000 ))"
   fi
@@ -70,13 +70,15 @@ cleanup() {
 trap cleanup EXIT
 
 # Không truyền --db khi dùng --oplog để đảm bảo tương thích local.oplog.rs
+# Đẩy mật khẩu qua stdin vào tệp YAML 0600 (--config), không lộ trên argv/env của tiến trình.
 echo ""
 echo "[1/3] Dang chay mongodump --oplog --gzip trong container..."
-docker exec \
+ESCAPED_PW="${ADMIN_PASSWORD//\\/\\\\}"
+ESCAPED_PW="${ESCAPED_PW//\"/\\\"}"
+printf 'password: "%s"\n' "${ESCAPED_PW}" | docker exec -i \
   -e "MONGO_ADMIN_USER=${ADMIN_USER}" \
-  -e "MONGO_ADMIN_PASSWORD=${ADMIN_PASSWORD}" \
   -e "CONTAINER_ARCHIVE=${CONTAINER_ARCHIVE}" \
-  "${CONTAINER_NAME}" bash -ec 'exec mongodump --username="$MONGO_ADMIN_USER" --password="$MONGO_ADMIN_PASSWORD" --authenticationDatabase=admin --oplog --gzip --archive="$CONTAINER_ARCHIVE"'
+  "${CONTAINER_NAME}" bash -ec 'umask 077; CFG=$(mktemp /tmp/jobutt_auth.XXXXXX.yaml); trap "rm -f \"$CFG\"" EXIT; cat > "$CFG"; mongodump --username="$MONGO_ADMIN_USER" --config="$CFG" --authenticationDatabase=admin --oplog --gzip --archive="$CONTAINER_ARCHIVE"'
 
 echo ""
 echo "[2/3] Dang sao chep file archive ra thu muc backups/..."

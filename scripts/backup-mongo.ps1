@@ -55,12 +55,15 @@ $BackupSucceeded = $false
 
 try {
   # Lưu ý: KHÔNG truyền --db khi dùng --oplog (mongodump yêu cầu full dump để nhất quán với local.oplog.rs)
+  # Mật khẩu được đẩy qua stdin vào file YAML tạm (0600) và đọc bằng --config, tuyệt đối không xuất hiện trong argv/env.
   Write-Host "`n[1/3] Dang chay mongodump --oplog --gzip trong container..." -ForegroundColor Yellow
-  & docker exec `
+  $EscapedPw = $AdminPassword.Replace('\', '\\').Replace('"', '\"')
+  $AuthYaml = "password: `"$EscapedPw`"`n"
+  $DumpCmd = "umask 077; CFG=`$(mktemp /tmp/jobutt_auth.XXXXXX.yaml); trap 'rm -f `$CFG' EXIT INT TERM; cat > `$CFG; mongodump --username=`$MONGO_ADMIN_USER --config=`$CFG --authenticationDatabase=admin --oplog --gzip --archive=`$CONTAINER_ARCHIVE"
+  $AuthYaml | & docker exec -i `
     -e "MONGO_ADMIN_USER=$AdminUser" `
-    -e "MONGO_ADMIN_PASSWORD=$AdminPassword" `
     -e "CONTAINER_ARCHIVE=$ContainerArchive" `
-    $ContainerName bash -ec 'exec mongodump --username="$MONGO_ADMIN_USER" --password="$MONGO_ADMIN_PASSWORD" --authenticationDatabase=admin --oplog --gzip --archive="$CONTAINER_ARCHIVE"'
+    $ContainerName bash -ec $DumpCmd
 
   if ($LASTEXITCODE -ne 0) {
     throw "mongodump that bai voi ma loi $LASTEXITCODE"

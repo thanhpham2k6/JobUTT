@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-27T20:29:11.563Z",
+  "generatedAt": "2026-12-28T06:50:00.507Z",
   "datasetTotalDocs": 500000,
   "before": {
-    "capturedAt": "2026-12-27T20:29:14.331Z",
+    "capturedAt": "2026-12-28T06:50:04.294Z",
     "collectionCounts": {
       "companies": 2618,
       "users": 65446,
@@ -33,7 +33,8 @@
         "idx_jobs_status_location_city_mode_created",
         "idx_jobs_company_status_created",
         "idx_jobs_skills_status_created",
-        "idx_jobs_text_search"
+        "idx_jobs_text_search",
+        "idx_jobs_skills_norm_status_created"
       ],
       "applications": [
         "_id_",
@@ -71,11 +72,11 @@
         "isMultiKey": false,
         "inMemorySort": true,
         "nReturned": 20,
-        "resultDigest": "a932f990546f1a4274642bfdf13aa2c60e56f527f674d42c5866c4c22573e67d",
+        "resultDigest": "7cc3d49769a088a68e00e23bd9db760b5de14570aa38b96eb02278ad7bca32ee",
         "totalKeysExamined": 0,
         "totalDocsExamined": 104712,
-        "executionTimeMillis": 99,
-        "wallClockAvgMs": 42.82
+        "executionTimeMillis": 102,
+        "wallClockAvgMs": 65.75
       },
       {
         "id": "Q2",
@@ -89,11 +90,11 @@
         "isMultiKey": false,
         "inMemorySort": true,
         "nReturned": 5,
-        "resultDigest": "5b907dc2dd34916c689ec9d0e0a661943c537293dac5115fae8a0bc96e42106f",
+        "resultDigest": "604ab713fe6c7800fce8f12f02abf074d651b6d1fce5b80448ecdbecf4fdb1b1",
         "totalKeysExamined": 0,
         "totalDocsExamined": 157067,
-        "executionTimeMillis": 225,
-        "wallClockAvgMs": 108.42
+        "executionTimeMillis": 281,
+        "wallClockAvgMs": 148.37
       },
       {
         "id": "Q3a",
@@ -107,11 +108,11 @@
         "isMultiKey": false,
         "inMemorySort": true,
         "nReturned": 20,
-        "resultDigest": "132b1bfc90382b9c0b813198992842b98efb5baa717ea0166986bd798bbe46a3",
+        "resultDigest": "c8112f60ad5051f9d70f8c2cb3f4b44e6894a07a53c1dbcd83b1d3fb203d6be6",
         "totalKeysExamined": 0,
         "totalDocsExamined": 104712,
-        "executionTimeMillis": 123,
-        "wallClockAvgMs": 56.26
+        "executionTimeMillis": 159,
+        "wallClockAvgMs": 75.07
       },
       {
         "id": "Q3b",
@@ -125,11 +126,11 @@
         "isMultiKey": false,
         "inMemorySort": true,
         "nReturned": 20,
-        "resultDigest": "9ced847a0eeec4b69de2793ad0efcdfcc990399f5d2cf714f4bca7e2480f7400",
+        "resultDigest": "be4234cc86fd0fe43bd23e3a20a44f1f0c77d54b029e590a80a297175e1d38b1",
         "totalKeysExamined": 0,
         "totalDocsExamined": 78534,
-        "executionTimeMillis": 91,
-        "wallClockAvgMs": 38.25
+        "executionTimeMillis": 112,
+        "wallClockAvgMs": 55.02
       },
       {
         "id": "Q4",
@@ -146,15 +147,15 @@
         "resultDigest": "2658b82cb9dd3ccb58f17961498057d73625ed61a622cb8195017bf0668903bd",
         "totalKeysExamined": 0,
         "totalDocsExamined": 104712,
-        "executionTimeMillis": 85,
-        "wallClockAvgMs": 80.29
+        "executionTimeMillis": 113,
+        "wallClockAvgMs": 114.45
       },
       {
         "id": "Q5",
         "name": "Tìm kiếm đa tiêu chí và $facet",
         "collection": "jobs",
         "indexGroup": "Regex vs. Text",
-        "queryDescription": "{\"match\":{\"status\":\"OPEN\",\"archived_at\":null,\"deadline\":{\"$gt\":\"2026-12-27T20:29:11.562Z\"},\"$expr\":{\"$and\":[{\"$lt\":[\"$applied_count\",\"$max_applications\"]},{\"$lt\":[\"$hired_count\",\"$hiring_quota\"]}]},\"location.city\":\"Đà Nẵng\",\"work_mode\":\"HYBRID\",\"$and\":[{\"search_normalized\":{\"$regex\":\"(^|[^a-z0-9])ky([^a-z0-9]|$)\"}},{\"search_normalized\":{\"$regex\":\"(^|[^a-z0-9])su([^a-z0-9]|$)\"}}],\"search_normalized\":{\"$regex\":\"\\\\bdevops\\\\b\"}},\"page\":1,\"limit\":20,\"hint\":{\"$natural\":1}}",
+        "queryDescription": "{\"match\":{\"status\":\"OPEN\",\"archived_at\":null,\"deadline\":{\"$gt\":\"2026-12-28T06:50:00.506Z\"},\"$expr\":{\"$and\":[{\"$lt\":[\"$applied_count\",\"$max_applications\"]},{\"$lt\":[\"$hired_count\",\"$hiring_quota\"]}]},\"location.city\":\"Đà Nẵng\",\"work_mode\":\"HYBRID\",\"$and\":[{\"search_normalized\":{\"$regex\":\"(^|[^a-z0-9])ky([^a-z0-9]|$)\"}},{\"search_normalized\":{\"$regex\":\"(^|[^a-z0-9])su([^a-z0-9]|$)\"}}],\"search_normalized\":{\"$regex\":\"\\\\bdevops\\\\b\"}},\"page\":1,\"limit\":20,\"hint\":{\"$natural\":1}}",
         "stageChain": "COLLSCAN",
         "scanStage": "COLLSCAN",
         "indexName": null,
@@ -164,13 +165,13 @@
         "resultDigest": "6d662a7871a87edb5b6190b9b9b125bb4bb2305378dea48f8565c4d4ab4b29d7",
         "totalKeysExamined": 0,
         "totalDocsExamined": 104712,
-        "executionTimeMillis": 61,
-        "wallClockAvgMs": 63.36
+        "executionTimeMillis": 98,
+        "wallClockAvgMs": 100.62
       }
     ]
   },
   "after": {
-    "capturedAt": "2026-12-27T20:29:14.545Z",
+    "capturedAt": "2026-12-28T06:50:04.618Z",
     "collectionCounts": {
       "companies": 2618,
       "users": 65446,
@@ -201,7 +202,8 @@
         "idx_jobs_status_location_city_mode_created",
         "idx_jobs_company_status_created",
         "idx_jobs_skills_status_created",
-        "idx_jobs_text_search"
+        "idx_jobs_text_search",
+        "idx_jobs_skills_norm_status_created"
       ],
       "applications": [
         "_id_",
@@ -239,11 +241,11 @@
         "isMultiKey": false,
         "inMemorySort": false,
         "nReturned": 20,
-        "resultDigest": "a932f990546f1a4274642bfdf13aa2c60e56f527f674d42c5866c4c22573e67d",
+        "resultDigest": "7cc3d49769a088a68e00e23bd9db760b5de14570aa38b96eb02278ad7bca32ee",
         "totalKeysExamined": 20,
         "totalDocsExamined": 20,
         "executionTimeMillis": 0,
-        "wallClockAvgMs": 1.79
+        "wallClockAvgMs": 2.61
       },
       {
         "id": "Q2",
@@ -257,11 +259,11 @@
         "isMultiKey": false,
         "inMemorySort": false,
         "nReturned": 5,
-        "resultDigest": "5b907dc2dd34916c689ec9d0e0a661943c537293dac5115fae8a0bc96e42106f",
+        "resultDigest": "604ab713fe6c7800fce8f12f02abf074d651b6d1fce5b80448ecdbecf4fdb1b1",
         "totalKeysExamined": 5,
         "totalDocsExamined": 5,
         "executionTimeMillis": 0,
-        "wallClockAvgMs": 0.98
+        "wallClockAvgMs": 1.99
       },
       {
         "id": "Q3a",
@@ -275,11 +277,11 @@
         "isMultiKey": true,
         "inMemorySort": false,
         "nReturned": 20,
-        "resultDigest": "132b1bfc90382b9c0b813198992842b98efb5baa717ea0166986bd798bbe46a3",
+        "resultDigest": "c8112f60ad5051f9d70f8c2cb3f4b44e6894a07a53c1dbcd83b1d3fb203d6be6",
         "totalKeysExamined": 20,
         "totalDocsExamined": 20,
         "executionTimeMillis": 0,
-        "wallClockAvgMs": 1.18
+        "wallClockAvgMs": 1.98
       },
       {
         "id": "Q3b",
@@ -293,11 +295,11 @@
         "isMultiKey": true,
         "inMemorySort": false,
         "nReturned": 20,
-        "resultDigest": "9ced847a0eeec4b69de2793ad0efcdfcc990399f5d2cf714f4bca7e2480f7400",
+        "resultDigest": "be4234cc86fd0fe43bd23e3a20a44f1f0c77d54b029e590a80a297175e1d38b1",
         "totalKeysExamined": 20,
         "totalDocsExamined": 20,
         "executionTimeMillis": 0,
-        "wallClockAvgMs": 0.9
+        "wallClockAvgMs": 2.29
       },
       {
         "id": "Q4",
@@ -314,15 +316,15 @@
         "resultDigest": "2658b82cb9dd3ccb58f17961498057d73625ed61a622cb8195017bf0668903bd",
         "totalKeysExamined": 4188,
         "totalDocsExamined": 8376,
-        "executionTimeMillis": 12,
-        "wallClockAvgMs": 12.01
+        "executionTimeMillis": 18,
+        "wallClockAvgMs": 19.74
       },
       {
         "id": "Q5",
         "name": "Tìm kiếm đa tiêu chí và $facet",
         "collection": "jobs",
         "indexGroup": "Regex vs. Text",
-        "queryDescription": "{\"match\":{\"status\":\"OPEN\",\"archived_at\":null,\"deadline\":{\"$gt\":\"2026-12-27T20:29:11.562Z\"},\"$expr\":{\"$and\":[{\"$lt\":[\"$applied_count\",\"$max_applications\"]},{\"$lt\":[\"$hired_count\",\"$hiring_quota\"]}]},\"$text\":{\"$search\":\"\\\"devops\\\"\"},\"location.city\":\"Đà Nẵng\",\"work_mode\":\"HYBRID\",\"$and\":[{\"search_normalized\":{\"$regex\":\"(^|[^a-z0-9])ky([^a-z0-9]|$)\"}},{\"search_normalized\":{\"$regex\":\"(^|[^a-z0-9])su([^a-z0-9]|$)\"}}]},\"page\":1,\"limit\":20}",
+        "queryDescription": "{\"match\":{\"status\":\"OPEN\",\"archived_at\":null,\"deadline\":{\"$gt\":\"2026-12-28T06:50:00.506Z\"},\"$expr\":{\"$and\":[{\"$lt\":[\"$applied_count\",\"$max_applications\"]},{\"$lt\":[\"$hired_count\",\"$hiring_quota\"]}]},\"$text\":{\"$search\":\"\\\"devops\\\"\"},\"location.city\":\"Đà Nẵng\",\"work_mode\":\"HYBRID\",\"$and\":[{\"search_normalized\":{\"$regex\":\"(^|[^a-z0-9])ky([^a-z0-9]|$)\"}},{\"search_normalized\":{\"$regex\":\"(^|[^a-z0-9])su([^a-z0-9]|$)\"}}]},\"page\":1,\"limit\":20}",
         "stageChain": "FETCH -> TEXT_MATCH -> FETCH -> IXSCAN",
         "scanStage": "IXSCAN",
         "indexName": "idx_jobs_text_search",
@@ -332,8 +334,8 @@
         "resultDigest": "6d662a7871a87edb5b6190b9b9b125bb4bb2305378dea48f8565c4d4ab4b29d7",
         "totalKeysExamined": 4189,
         "totalDocsExamined": 8378,
-        "executionTimeMillis": 15,
-        "wallClockAvgMs": 16.73
+        "executionTimeMillis": 23,
+        "wallClockAvgMs": 24.02
       }
     ]
   },
@@ -351,12 +353,12 @@
       "docsReductionPct": 99.98,
       "beforeKeysExamined": 0,
       "afterKeysExamined": 20,
-      "beforeTimeMs": 99,
+      "beforeTimeMs": 102,
       "afterTimeMs": 0,
-      "beforeWallMs": 42.82,
-      "afterWallMs": 1.79,
+      "beforeWallMs": 65.75,
+      "afterWallMs": 2.61,
       "resultsMatch": true,
-      "speedupFactor": "23.92x"
+      "speedupFactor": "25.19x"
     },
     {
       "id": "Q2",
@@ -371,12 +373,12 @@
       "docsReductionPct": 100,
       "beforeKeysExamined": 0,
       "afterKeysExamined": 5,
-      "beforeTimeMs": 225,
+      "beforeTimeMs": 281,
       "afterTimeMs": 0,
-      "beforeWallMs": 108.42,
-      "afterWallMs": 0.98,
+      "beforeWallMs": 148.37,
+      "afterWallMs": 1.99,
       "resultsMatch": true,
-      "speedupFactor": "110.63x"
+      "speedupFactor": "74.56x"
     },
     {
       "id": "Q3a",
@@ -391,12 +393,12 @@
       "docsReductionPct": 99.98,
       "beforeKeysExamined": 0,
       "afterKeysExamined": 20,
-      "beforeTimeMs": 123,
+      "beforeTimeMs": 159,
       "afterTimeMs": 0,
-      "beforeWallMs": 56.26,
-      "afterWallMs": 1.18,
+      "beforeWallMs": 75.07,
+      "afterWallMs": 1.98,
       "resultsMatch": true,
-      "speedupFactor": "47.68x"
+      "speedupFactor": "37.91x"
     },
     {
       "id": "Q3b",
@@ -411,12 +413,12 @@
       "docsReductionPct": 99.97,
       "beforeKeysExamined": 0,
       "afterKeysExamined": 20,
-      "beforeTimeMs": 91,
+      "beforeTimeMs": 112,
       "afterTimeMs": 0,
-      "beforeWallMs": 38.25,
-      "afterWallMs": 0.9,
+      "beforeWallMs": 55.02,
+      "afterWallMs": 2.29,
       "resultsMatch": true,
-      "speedupFactor": "42.50x"
+      "speedupFactor": "24.03x"
     },
     {
       "id": "Q4",
@@ -431,12 +433,12 @@
       "docsReductionPct": 92,
       "beforeKeysExamined": 0,
       "afterKeysExamined": 4188,
-      "beforeTimeMs": 85,
-      "afterTimeMs": 12,
-      "beforeWallMs": 80.29,
-      "afterWallMs": 12.01,
+      "beforeTimeMs": 113,
+      "afterTimeMs": 18,
+      "beforeWallMs": 114.45,
+      "afterWallMs": 19.74,
       "resultsMatch": true,
-      "speedupFactor": "6.69x"
+      "speedupFactor": "5.80x"
     },
     {
       "id": "Q5",
@@ -451,12 +453,128 @@
       "docsReductionPct": 92,
       "beforeKeysExamined": 0,
       "afterKeysExamined": 4189,
-      "beforeTimeMs": 61,
-      "afterTimeMs": 15,
-      "beforeWallMs": 63.36,
-      "afterWallMs": 16.73,
+      "beforeTimeMs": 98,
+      "afterTimeMs": 23,
+      "beforeWallMs": 100.62,
+      "afterWallMs": 24.02,
       "resultsMatch": true,
-      "speedupFactor": "3.79x"
+      "speedupFactor": "4.19x"
+    }
+  ],
+  "medianSummary3Runs": [
+    {
+      "id": "Q1",
+      "name": "Lọc và sắp xếp tin tuyển dụng",
+      "collection": "jobs",
+      "beforeStage": "SORT -> COLLSCAN",
+      "afterStage": "LIMIT -> FETCH -> IXSCAN",
+      "afterIndexName": "idx_jobs_status_snapshot_city_mode_created",
+      "beforeDocsExamined": 104712,
+      "afterDocsExamined": 20,
+      "docsReductionPct": 99.98,
+      "afterKeysExamined": 20,
+      "beforeTimeMsMedian": 104,
+      "afterTimeMsMedian": 0,
+      "beforeWallMsMedian": 65.75,
+      "afterWallMsMedian": 2.61,
+      "wallReductionPct": 96.03,
+      "speedupMedian": "25.19x",
+      "allRunsMatch": true
+    },
+    {
+      "id": "Q2",
+      "name": "Đơn ứng tuyển theo công ty và trạng thái",
+      "collection": "applications",
+      "beforeStage": "SORT -> COLLSCAN",
+      "afterStage": "LIMIT -> FETCH -> IXSCAN",
+      "afterIndexName": "idx_applications_company_status_created",
+      "beforeDocsExamined": 157067,
+      "afterDocsExamined": 5,
+      "docsReductionPct": 100,
+      "afterKeysExamined": 5,
+      "beforeTimeMsMedian": 274,
+      "afterTimeMsMedian": 0,
+      "beforeWallMsMedian": 150.42,
+      "afterWallMsMedian": 2.44,
+      "wallReductionPct": 98.38,
+      "speedupMedian": "61.65x",
+      "allRunsMatch": true
+    },
+    {
+      "id": "Q3a",
+      "name": "Lọc tin tuyển dụng theo kỹ năng",
+      "collection": "jobs",
+      "beforeStage": "SORT -> COLLSCAN",
+      "afterStage": "LIMIT -> FETCH -> IXSCAN",
+      "afterIndexName": "idx_jobs_skills_status_created",
+      "beforeDocsExamined": 104712,
+      "afterDocsExamined": 20,
+      "docsReductionPct": 99.98,
+      "afterKeysExamined": 20,
+      "beforeTimeMsMedian": 173,
+      "afterTimeMsMedian": 0,
+      "beforeWallMsMedian": 82.74,
+      "afterWallMsMedian": 2.59,
+      "wallReductionPct": 96.87,
+      "speedupMedian": "31.95x",
+      "allRunsMatch": true
+    },
+    {
+      "id": "Q3b",
+      "name": "Lọc CV theo kỹ năng",
+      "collection": "resumes",
+      "beforeStage": "SORT -> COLLSCAN",
+      "afterStage": "LIMIT -> FETCH -> IXSCAN",
+      "afterIndexName": "idx_resumes_skills_created",
+      "beforeDocsExamined": 78534,
+      "afterDocsExamined": 20,
+      "docsReductionPct": 99.97,
+      "afterKeysExamined": 20,
+      "beforeTimeMsMedian": 118,
+      "afterTimeMsMedian": 0,
+      "beforeWallMsMedian": 54.61,
+      "afterWallMsMedian": 2.22,
+      "wallReductionPct": 95.93,
+      "speedupMedian": "24.60x",
+      "allRunsMatch": true
+    },
+    {
+      "id": "Q4",
+      "name": "So sánh tìm kiếm regex và text",
+      "collection": "jobs",
+      "beforeStage": "SORT -> COLLSCAN",
+      "afterStage": "SORT -> FETCH -> TEXT_MATCH -> FETCH -> IXSCAN",
+      "afterIndexName": "idx_jobs_text_search",
+      "beforeDocsExamined": 104712,
+      "afterDocsExamined": 8376,
+      "docsReductionPct": 92,
+      "afterKeysExamined": 4188,
+      "beforeTimeMsMedian": 120,
+      "afterTimeMsMedian": 18,
+      "beforeWallMsMedian": 115.88,
+      "afterWallMsMedian": 21.28,
+      "wallReductionPct": 81.64,
+      "speedupMedian": "5.45x",
+      "allRunsMatch": true
+    },
+    {
+      "id": "Q5",
+      "name": "Tìm kiếm đa tiêu chí và $facet",
+      "collection": "jobs",
+      "beforeStage": "COLLSCAN",
+      "afterStage": "FETCH -> TEXT_MATCH -> FETCH -> IXSCAN",
+      "afterIndexName": "idx_jobs_text_search",
+      "beforeDocsExamined": 104712,
+      "afterDocsExamined": 8378,
+      "docsReductionPct": 92,
+      "afterKeysExamined": 4189,
+      "beforeTimeMsMedian": 98,
+      "afterTimeMsMedian": 24,
+      "beforeWallMsMedian": 100.62,
+      "afterWallMsMedian": 27.81,
+      "wallReductionPct": 72.36,
+      "speedupMedian": "3.62x",
+      "allRunsMatch": true
     }
   ]
 }

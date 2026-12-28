@@ -1,27 +1,110 @@
 {
   "info": {
-    "_postman_id": "8f3c7e1a-4b2d-4c89-9a10-202604010001",
-    "name": "JobUTT REST API (Fullstack v1.2 — 49 Requests)",
-    "description": "Bộ Postman Collection v2.1 đầy đủ cho dự án JobUTT — Hệ thống Tuyển dụng và Tìm việc làm trực tuyến (Đề tài 3, Nhóm 1, Lớp 75DCHT21 — GVHD: ThS. Trần Đức Thắng — UTT). Bao gồm Auth JWT + Xác nhận Email, RBAC 2 lớp, Faceted Search ($facet), 3 luồng ACID Transaction, 4 Read-only Views và toàn bộ CRUD.",
+    "_postman_id": "8f3c7e1a-4b2d-4c89-9a10-202604010002",
+    "name": "JobUTT REST API (Fullstack v2.0 — 57 Requests, 100% Assertions)",
+    "description": "Bộ Postman Collection v2.1 chuẩn hóa chạy tuần tự sạch bằng Newman: tách fixture độc lập cho HIRED, REJECTED, WITHDRAWN, CANCELLED, đẩy cleanup xuống cuối và gắn pm.test() cho 100% requests (phủ đủ 28 paths / 39 operations).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "adminPassword", "value": "", "type": "string" },
-    { "key": "baseUrl", "value": "http://localhost:5000/api", "type": "string" },
-    { "key": "adminToken", "value": "", "type": "string" },
-    { "key": "hrAToken", "value": "", "type": "string" },
-    { "key": "hrBToken", "value": "", "type": "string" },
-    { "key": "candidateToken", "value": "", "type": "string" },
-    { "key": "companyAId", "value": "", "type": "string" },
-    { "key": "jobAId", "value": "", "type": "string" },
-    { "key": "resumeId", "value": "", "type": "string" },
-    { "key": "applicationId", "value": "", "type": "string" },
-    { "key": "interviewId", "value": "", "type": "string" },
-    { "key": "targetUserId", "value": "", "type": "string" }
+    {
+      "key": "adminPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "hrAToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "hrBToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "candidateToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "candidate2Token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "verifyToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "companyAId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jobAId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jobBId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "resumeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "resume2Id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "applicationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "applicationWithdrawId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "applicationRejectId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "interviewId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "interviewPassId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "targetUserId",
+      "value": "",
+      "type": "string"
+    }
   ],
   "item": [
     {
-      "name": "Auth",
+      "name": "01. Health & Auth",
       "item": [
         {
           "name": "Health Check",
@@ -29,274 +112,475 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/health"
-          }
-        },
-        {
-          "name": "Login ADMIN (Auto-save adminToken)",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const json = pm.response.json();",
-                  "if (pm.response.code === 200 && json.data && json.data.access_token) {",
-                  "  pm.collectionVariables.set('adminToken', json.data.access_token);",
-                  "}"
+                  "pm.test('DB & Report DB connected', () => { pm.expect(json.status).to.eql('ok'); pm.expect(json.database).to.eql('connected'); pm.expect(json.reportDatabase).to.eql('connected'); });"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "Login ADMIN",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"admin@jobutt.edu.vn\",\n  \"password\": \"{{adminPassword}}\"\n}"
-            },
-            "url": "{{baseUrl}}/auth/login"
-          }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Received admin access_token', () => { pm.expect(json.success).to.eql(true); pm.expect(json.data.access_token).to.be.a('string'); });",
+                  "pm.collectionVariables.set('adminToken', json.data.access_token);"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Register HR A",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"tuyendung@fintechviet.vn\",\n  \"password\": \"HrPass@123\",\n  \"full_name\": \"Trần Thị Mai\",\n  \"role\": \"HR\"\n}"
-            },
-            "url": "{{baseUrl}}/auth/register"
-          }
-        },
-        {
-          "name": "Login HR A (Auto-save hrAToken)",
+            }
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
                   "const json = pm.response.json();",
-                  "if (pm.response.code === 200 && json.data && json.data.access_token) {",
-                  "  pm.collectionVariables.set('hrAToken', json.data.access_token);",
-                  "}"
+                  "pm.test('HR A created', () => pm.expect(json.data.user.role).to.eql('HR'));"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "Login HR A",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"tuyendung@fintechviet.vn\",\n  \"password\": \"HrPass@123\"\n}"
-            },
-            "url": "{{baseUrl}}/auth/login"
-          }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('HR A token issued', () => pm.expect(json.data.access_token).to.be.a('string'));",
+                  "pm.collectionVariables.set('hrAToken', json.data.access_token);"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Register HR B",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"hr@hpxanh.vn\",\n  \"password\": \"HrPass@123\",\n  \"full_name\": \"Lê Minh Tuấn\",\n  \"role\": \"HR\"\n}"
-            },
-            "url": "{{baseUrl}}/auth/register"
-          }
-        },
-        {
-          "name": "Login HR B (Auto-save hrBToken)",
+            }
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
                   "const json = pm.response.json();",
-                  "if (pm.response.code === 200 && json.data && json.data.access_token) {",
-                  "  pm.collectionVariables.set('hrBToken', json.data.access_token);",
-                  "}"
+                  "pm.test('HR B created', () => pm.expect(json.data.user.role).to.eql('HR'));"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "Login HR B",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"hr@hpxanh.vn\",\n  \"password\": \"HrPass@123\"\n}"
-            },
-            "url": "{{baseUrl}}/auth/login"
-          }
-        },
-        {
-          "name": "Register CANDIDATE",
+            }
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const json = pm.response.json();",
-                  "if (pm.response.code === 201 && json.data && json.data.user) {",
-                  "  pm.collectionVariables.set('targetUserId', json.data.user._id);",
-                  "}"
+                  "pm.test('HR B token issued', () => pm.expect(json.data.access_token).to.be.a('string'));",
+                  "pm.collectionVariables.set('hrBToken', json.data.access_token);"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "Register CANDIDATE 1",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"nguyenvanan.utt@gmail.com\",\n  \"password\": \"CandPass@123\",\n  \"full_name\": \"Nguyễn Văn An\",\n  \"role\": \"CANDIDATE\"\n}"
-            },
-            "url": "{{baseUrl}}/auth/register"
-          }
-        },
-        {
-          "name": "Login CANDIDATE (Auto-save candidateToken)",
+            }
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
                   "const json = pm.response.json();",
-                  "if (pm.response.code === 200 && json.data && json.data.access_token) {",
-                  "  pm.collectionVariables.set('candidateToken', json.data.access_token);",
-                  "}"
+                  "pm.test('Candidate 1 created', () => pm.expect(json.data.user.role).to.eql('CANDIDATE'));",
+                  "pm.collectionVariables.set('targetUserId', json.data.user._id);",
+                  "if (json.data.email_verification && json.data.email_verification.preview_url) { const m = /[?&]token=([^&]+)/.exec(json.data.email_verification.preview_url); if (m) pm.collectionVariables.set('verifyToken', decodeURIComponent(m[1])); }"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "Login CANDIDATE 1",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"nguyenvanan.utt@gmail.com\",\n  \"password\": \"CandPass@123\"\n}"
-            },
-            "url": "{{baseUrl}}/auth/login"
-          }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Candidate 1 token issued', () => pm.expect(json.data.access_token).to.be.a('string'));",
+                  "pm.collectionVariables.set('candidateToken', json.data.access_token);"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Get Current User (Me)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/auth/me"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Profile returned without password_hash', () => { pm.expect(json.data.email).to.eql('nguyenvanan.utt@gmail.com'); pm.expect(json.data).to.not.have.property('password_hash'); });"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Resend Email Verification",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{candidateToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
+            "url": "{{baseUrl}}/auth/resend-verification",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"nguyenvanan.utt@gmail.com\"\n}"
-            },
-            "url": "{{baseUrl}}/auth/resend-verification"
-          }
-        },
-        {
-          "name": "Verify Email Token (POST)",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"token\": \"paste_64_hex_verification_token_here\"\n}"
-            },
-            "url": "{{baseUrl}}/auth/verify-email"
-          }
-        },
-        {
-          "name": "Verify Email Token (GET)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/auth/verify-email?token=paste_64_hex_verification_token_here"
-          }
-        }
-      ]
-    },
-    {
-      "name": "Users",
-      "item": [
-        {
-          "name": "List Users (ADMIN)",
-          "request": {
-            "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
-            "url": "{{baseUrl}}/users?page=1&limit=10"
-          }
-        },
-        {
-          "name": "Get User By ID (ADMIN or Self)",
-          "request": {
-            "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
-            "url": "{{baseUrl}}/users/{{targetUserId}}"
-          }
-        },
-        {
-          "name": "Update User Status — LOCKED / ACTIVE (ADMIN)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
-            },
-            "url": "{{baseUrl}}/users/{{targetUserId}}/status"
-          }
-        }
-      ]
-    },
-    {
-      "name": "Companies",
-      "item": [
-        {
-          "name": "Create Company A (HR A)",
+            }
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const json = pm.response.json();",
-                  "if (pm.response.code === 201 && json.data && json.data._id) {",
-                  "  pm.collectionVariables.set('companyAId', json.data._id);",
-                  "}"
+                  "pm.test('Verification resent', () => pm.expect(json.data.email_verification.sent).to.eql(true));",
+                  "if (json.data.email_verification && json.data.email_verification.preview_url) { const m = /[?&]token=([^&]+)/.exec(json.data.email_verification.preview_url); if (m) pm.collectionVariables.set('verifyToken', decodeURIComponent(m[1])); }"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "Verify Email Token (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/verify-email?token={{verifyToken}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Email verified via GET', () => pm.expect(json.data.email_verified).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Email Token Reuse (POST -> Expect 400)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
+            "url": "{{baseUrl}}/auth/verify-email",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{verifyToken}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test('One-time token rejected on reuse', () => pm.expect(json.success).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02. Users (ADMIN)",
+      "item": [
+        {
+          "name": "List Users (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users?page=1&limit=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Users list returned', () => pm.expect(json.data).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get User By ID (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{targetUserId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('User detail matches targetUserId', () => pm.expect(json.data._id).to.eql(pm.collectionVariables.get('targetUserId')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update User Status -> ACTIVE (ADMIN)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{targetUserId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('User status ACTIVE', () => pm.expect(json.data.status).to.eql('ACTIVE'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03. Companies",
+      "item": [
+        {
+          "name": "Create Company A (HR A)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/companies",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tax_code\": \"0109876543\",\n  \"name\": \"Công ty Cổ phần Công nghệ FinTech Việt\",\n  \"logo_url\": \"https://cdn.jobutt.vn/logos/fintechviet.png\",\n  \"size\": \"100-499\",\n  \"address\": \"Tầng 12, 57 Láng Hạ, Đống Đa\",\n  \"city\": \"Hà Nội\",\n  \"description\": \"Doanh nghiệp phát triển nền tảng thanh toán điện tử.\"\n}"
-            },
-            "url": "{{baseUrl}}/companies"
-          }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Company A created as PENDING', () => pm.expect(json.data.verified_status).to.eql('PENDING'));",
+                  "pm.collectionVariables.set('companyAId', json.data._id);"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "List Companies (Public)",
@@ -304,7 +588,20 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/companies?page=1&limit=10"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Companies list returned', () => pm.expect(json.data.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Get Company Detail (Public)",
@@ -312,71 +609,163 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/companies/{{companyAId}}"
-          }
-        },
-        {
-          "name": "Update Company A (HR A)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"size\": \"200-500\"\n}"
-            },
-            "url": "{{baseUrl}}/companies/{{companyAId}}"
-          }
-        },
-        {
-          "name": "Verify Company A (ADMIN)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"verified_status\": \"VERIFIED\"\n}"
-            },
-            "url": "{{baseUrl}}/companies/{{companyAId}}/verify"
-          }
-        }
-      ]
-    },
-    {
-      "name": "Jobs",
-      "item": [
-        {
-          "name": "Create Job A (HR A — VERIFIED Company)",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const json = pm.response.json();",
-                  "if (pm.response.code === 201 && json.data && json.data._id) {",
-                  "  pm.collectionVariables.set('jobAId', json.data._id);",
-                  "}"
+                  "pm.test('Company detail matches ID', () => pm.expect(json.data._id).to.eql(pm.collectionVariables.get('companyAId')));"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "Update Company A (HR A)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/companies/{{companyAId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"size\": \"200-500\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Company size updated', () => pm.expect(json.data.size).to.eql('200-500'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Company A (ADMIN)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/companies/{{companyAId}}/verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"verified_status\": \"VERIFIED\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Company verified', () => pm.expect(json.data.verified_status).to.eql('VERIFIED'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04. Jobs",
+      "item": [
+        {
+          "name": "Create Job A (HR A — VERIFIED)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
+            "url": "{{baseUrl}}/jobs",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Lập trình viên Backend Node.js (Middle)\",\n  \"description\": \"Phát triển RESTful API bằng Node.js, Express, TypeScript và MongoDB.\",\n  \"skills\": [\"Node.js\", \"Express\", \"TypeScript\", \"MongoDB\", \"Docker\"],\n  \"salary_range\": {\n    \"min\": 20000000,\n    \"max\": 35000000,\n    \"currency\": \"VND\"\n  },\n  \"location\": {\n    \"city\": \"Hà Nội\",\n    \"address\": \"57 Láng Hạ, Đống Đa\"\n  },\n  \"work_mode\": \"HYBRID\",\n  \"hiring_quota\": 2,\n  \"max_applications\": 200,\n  \"deadline\": \"2029-12-31T16:59:59.000Z\",\n  \"status\": \"OPEN\"\n}"
-            },
-            "url": "{{baseUrl}}/jobs"
-          }
+              "raw": "{\n  \"title\": \"Lập trình viên Backend Node.js (Middle)\",\n  \"description\": \"Phát triển RESTful API bằng Node.js, Express, TypeScript và MongoDB.\",\n  \"skills\": [\n    \"Node.js\",\n    \"Express\",\n    \"TypeScript\",\n    \"MongoDB\",\n    \"Docker\"\n  ],\n  \"salary_range\": {\n    \"min\": 20000000,\n    \"max\": 35000000,\n    \"currency\": \"VND\"\n  },\n  \"location\": {\n    \"city\": \"Hà Nội\",\n    \"address\": \"57 Láng Hạ, Đống Đa\"\n  },\n  \"work_mode\": \"HYBRID\",\n  \"hiring_quota\": 2,\n  \"max_applications\": 200,\n  \"deadline\": \"2029-12-31T16:59:59.000Z\",\n  \"status\": \"OPEN\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Job A created OPEN', () => pm.expect(json.data.status).to.eql('OPEN'));",
+                  "pm.collectionVariables.set('jobAId', json.data._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Job B (Fixture nhánh REJECTED & WITHDRAWN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/jobs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Kỹ sư QA Automation TypeScript\",\n  \"description\": \"Kiểm thử API, ACID Transaction và E2E Playwright.\",\n  \"skills\": [\n    \"TypeScript\",\n    \"Playwright\",\n    \"MongoDB\"\n  ],\n  \"salary_range\": {\n    \"min\": 18000000,\n    \"max\": 30000000,\n    \"currency\": \"VND\"\n  },\n  \"location\": {\n    \"city\": \"Hà Nội\",\n    \"address\": \"57 Láng Hạ, Đống Đa\"\n  },\n  \"work_mode\": \"REMOTE\",\n  \"hiring_quota\": 2,\n  \"max_applications\": 50,\n  \"deadline\": \"2029-12-31T16:59:59.000Z\",\n  \"status\": \"OPEN\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Job B created OPEN', () => pm.expect(json.data.status).to.eql('OPEN'));",
+                  "pm.collectionVariables.set('jobBId', json.data._id);"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "List Jobs (Public)",
@@ -384,15 +773,41 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/jobs?page=1&limit=10&status=OPEN"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Jobs list returned', () => pm.expect(json.data.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Search Jobs — Faceted Search ($facet)",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/jobs/search?q=lap trinh vien&page=1&limit=10"
-          }
+            "url": "{{baseUrl}}/jobs/search?q=lap trinh vien&skill=mongodb&page=1&limit=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Facet search returns 5 groups', () => { pm.expect(json.data.results.total).to.be.above(0); pm.expect(json.data.by_city).to.be.an('array'); pm.expect(json.data.by_skills).to.be.an('array'); });"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Get Job Detail (Public)",
@@ -400,352 +815,924 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/jobs/{{jobAId}}"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Job detail matches jobAId', () => pm.expect(json.data._id).to.eql(pm.collectionVariables.get('jobAId')));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Update Job A (HR A)",
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
+            "url": "{{baseUrl}}/jobs/{{jobAId}}",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"hiring_quota\": 3\n}"
-            },
-            "url": "{{baseUrl}}/jobs/{{jobAId}}"
-          }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Job quota updated to 3', () => pm.expect(json.data.hiring_quota).to.eql(3));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Cross-Company Update Job A (HR B -> Expect 403)",
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrBToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrBToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
+            "url": "{{baseUrl}}/jobs/{{jobAId}}",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Sửa trái phép\"\n}"
-            },
-            "url": "{{baseUrl}}/jobs/{{jobAId}}"
-          }
-        },
-        {
-          "name": "Delete Job A (HR A or ADMIN)",
-          "request": {
-            "method": "DELETE",
-            "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
-            "url": "{{baseUrl}}/jobs/{{jobAId}}"
-          }
-        }
-      ]
-    },
-    {
-      "name": "Resumes",
-      "item": [
-        {
-          "name": "Create Resume (CANDIDATE)",
+            }
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
                   "const json = pm.response.json();",
-                  "if (pm.response.code === 201 && json.data && json.data._id) {",
-                  "  pm.collectionVariables.set('resumeId', json.data._id);",
-                  "}"
+                  "pm.test('Cross-company blocked 403', () => pm.expect(json.success).to.eql(false));"
                 ]
               }
             }
-          ],
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05. Resumes & Saved Jobs",
+      "item": [
+        {
+          "name": "Create Resume (CANDIDATE 1)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{candidateToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
+            "url": "{{baseUrl}}/resumes",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"CV Backend Developer - Nguyễn Văn An\",\n  \"summary\": \"Sinh viên năm cuối ngành Hệ thống thông tin, UTT.\",\n  \"skills\": [\"Node.js\", \"Express\", \"MongoDB\", \"TypeScript\"],\n  \"experiences\": [\n    {\n      \"company\": \"Công ty TNHH Phần mềm Sao Mai\",\n      \"position\": \"Thực tập sinh Backend\",\n      \"from\": \"2025-06-01T00:00:00.000Z\",\n      \"to\": \"2026-05-31T00:00:00.000Z\",\n      \"description\": \"Xây dựng API Express và Mongoose.\"\n    }\n  ],\n  \"educations\": [\n    {\n      \"school\": \"Trường Đại học Công nghệ Giao thông Vận tải\",\n      \"major\": \"Hệ thống thông tin\",\n      \"from\": \"2023-09-01T00:00:00.000Z\",\n      \"to\": \"2027-06-30T00:00:00.000Z\",\n      \"gpa\": 3.45\n    }\n  ],\n  \"is_default\": true\n}"
-            },
-            "url": "{{baseUrl}}/resumes"
-          }
+              "raw": "{\n  \"title\": \"CV Backend Developer - Nguyễn Văn An\",\n  \"summary\": \"Sinh viên năm cuối ngành Hệ thống thông tin, UTT.\",\n  \"skills\": [\n    \"Node.js\",\n    \"Express\",\n    \"MongoDB\",\n    \"TypeScript\"\n  ],\n  \"experiences\": [\n    {\n      \"company\": \"Công ty TNHH Phần mềm Sao Mai\",\n      \"position\": \"Thực tập sinh Backend\",\n      \"from\": \"2025-06-01T00:00:00.000Z\",\n      \"to\": \"2026-05-31T00:00:00.000Z\",\n      \"description\": \"Xây dựng API Express và Mongoose.\"\n    }\n  ],\n  \"educations\": [\n    {\n      \"school\": \"Trường Đại học Công nghệ Giao thông Vận tải\",\n      \"major\": \"Hệ thống thông tin\",\n      \"from\": \"2023-09-01T00:00:00.000Z\",\n      \"to\": \"2027-06-30T00:00:00.000Z\",\n      \"gpa\": 3.45\n    }\n  ],\n  \"is_default\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Resume created as default', () => pm.expect(json.data.is_default).to.eql(true));",
+                  "pm.collectionVariables.set('resumeId', json.data._id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "List My Resumes (CANDIDATE)",
+          "name": "List My Resumes (CANDIDATE 1)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/resumes/me"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('My resumes listed', () => pm.expect(json.data.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Get Resume By ID (Owner or ADMIN)",
+          "name": "Get Resume By ID (Owner)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/resumes/{{resumeId}}"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Resume detail matches ID', () => pm.expect(json.data._id).to.eql(pm.collectionVariables.get('resumeId')));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Update Resume (Owner)",
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{candidateToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
+            "url": "{{baseUrl}}/resumes/{{resumeId}}",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"CV Backend Node.js - Nguyễn Văn An (v2)\"\n}"
-            },
-            "url": "{{baseUrl}}/resumes/{{resumeId}}"
-          }
-        },
-        {
-          "name": "Delete Resume (Owner)",
-          "request": {
-            "method": "DELETE",
-            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
-            "url": "{{baseUrl}}/resumes/{{resumeId}}"
-          }
-        }
-      ]
-    },
-    {
-      "name": "Saved Jobs",
-      "item": [
-        {
-          "name": "Save Job (CANDIDATE)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{candidateToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"job_id\": \"{{jobAId}}\"\n}"
-            },
-            "url": "{{baseUrl}}/saved-jobs"
-          }
-        },
-        {
-          "name": "List Saved Jobs (CANDIDATE)",
-          "request": {
-            "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
-            "url": "{{baseUrl}}/saved-jobs?page=1&limit=10"
-          }
-        },
-        {
-          "name": "Unsave Job (CANDIDATE)",
-          "request": {
-            "method": "DELETE",
-            "header": [{ "key": "Authorization", "value": "Bearer {{candidateToken}}" }],
-            "url": "{{baseUrl}}/saved-jobs/{{jobAId}}"
-          }
-        }
-      ]
-    },
-    {
-      "name": "Applications",
-      "item": [
-        {
-          "name": "Apply Job — ACID Transaction (CANDIDATE)",
+            }
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const json = pm.response.json();",
-                  "if (pm.response.code === 201 && json.data && json.data.application) {",
-                  "  pm.collectionVariables.set('applicationId', json.data.application._id);",
-                  "}"
+                  "pm.test('Resume title updated', () => pm.expect(json.data.title).to.include('(v2)'));"
                 ]
               }
             }
-          ],
+          ]
+        },
+        {
+          "name": "Save Job A (CANDIDATE 1)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{candidateToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
+            "url": "{{baseUrl}}/saved-jobs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"{{jobAId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Job saved', () => pm.expect(json.success).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Saved Jobs (CANDIDATE 1)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/saved-jobs?page=1&limit=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Saved jobs listed', () => pm.expect(json.data.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unsave Job A (CANDIDATE 1)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/saved-jobs/{{jobAId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Job unsaved', () => pm.expect(json.success).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06. Applications & Interviews (Nhánh chính -> HIRED)",
+      "item": [
+        {
+          "name": "Apply Job A — ACID Transaction (CANDIDATE 1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/applications",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"job_id\": \"{{jobAId}}\",\n  \"resume_id\": \"{{resumeId}}\",\n  \"cover_letter\": \"Em xin ứng tuyển vị trí Backend Node.js.\"\n}"
-            },
-            "url": "{{baseUrl}}/applications"
-          }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Application created with snapshot', () => { pm.expect(json.data.application.status).to.eql('APPLIED'); pm.expect(json.data.application.resume_snapshot).to.be.an('object'); });",
+                  "pm.collectionVariables.set('applicationId', json.data.application._id);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "List Applications (Scoped by Role)",
+          "name": "List Applications (HR A)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/applications?page=1&limit=10"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Applications listed', () => pm.expect(json.data.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Get Application Detail (HR A -> 200 / HR B -> 403)",
+          "name": "Get Application Detail (HR A)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/applications/{{applicationId}}"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Application detail matches ID', () => pm.expect(json.data._id).to.eql(pm.collectionVariables.get('applicationId')));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Chuyển đơn sang SCREENING",
+          "name": "Transition Application -> SCREENING (HR A)",
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
-            "body": { "mode": "raw", "raw": "{\"status\":\"SCREENING\"}" },
-            "url": "{{baseUrl}}/applications/{{applicationId}}/status"
-          }
+            "url": "{{baseUrl}}/applications/{{applicationId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SCREENING\",\n  \"note\": \"Hồ sơ đạt vòng sàng lọc\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Application status SCREENING', () => pm.expect(json.data.status).to.eql('SCREENING'));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Chuyển đơn sang OFFER",
+          "name": "Schedule Interview #1 — ACID Transaction (HR A)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/interviews",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"application_id\": \"{{applicationId}}\",\n  \"interview_date\": \"2029-12-20\",\n  \"time_slot\": \"09:00-10:00\",\n  \"mode\": \"ONLINE\",\n  \"location_or_link\": \"https://meet.google.com/utt-w6\",\n  \"notes\": \"Phỏng vấn kỹ thuật vòng 1\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Interview scheduled', () => pm.expect(json.data.interview.status).to.eql('SCHEDULED'));",
+                  "pm.collectionVariables.set('interviewId', json.data.interview._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Interviews (HR A)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/interviews?page=1&limit=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Interviews listed', () => pm.expect(json.data.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Interviews Invalid Status (HR A -> Expect 400)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/interviews?status=INVALID"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test('Invalid interview status rejected 400', () => pm.expect(json.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Interview #1 -> CANCELLED (Giải phóng ca)",
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
-            "body": { "mode": "raw", "raw": "{\"status\":\"OFFER\"}" },
-            "url": "{{baseUrl}}/applications/{{applicationId}}/status"
-          }
+            "url": "{{baseUrl}}/interviews/{{interviewId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\",\n  \"notes\": \"Hủy ca để giải phóng khung giờ\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Interview cancelled', () => pm.expect(json.data.status).to.eql('CANCELLED'));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Chuyển đơn sang REJECTED",
+          "name": "Schedule Interview #2 vào đúng ca vừa giải phóng",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/interviews",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"application_id\": \"{{applicationId}}\",\n  \"interview_date\": \"2029-12-20\",\n  \"time_slot\": \"09:00-10:00\",\n  \"mode\": \"ONLINE\",\n  \"location_or_link\": \"https://meet.google.com/utt-v2\",\n  \"notes\": \"Đặt lại sau khi giải phóng ca\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Re-scheduled on released slot', () => pm.expect(json.data.interview.status).to.eql('SCHEDULED'));",
+                  "pm.collectionVariables.set('interviewPassId', json.data.interview._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Interview #2 -> COMPLETED (PASS)",
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
-            "body": { "mode": "raw", "raw": "{\"status\":\"REJECTED\"}" },
-            "url": "{{baseUrl}}/applications/{{applicationId}}/status"
-          }
+            "url": "{{baseUrl}}/interviews/{{interviewPassId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\",\n  \"result\": \"PASS\",\n  \"notes\": \"Ứng viên đạt yêu cầu kỹ thuật\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Interview completed PASS', () => { pm.expect(json.data.status).to.eql('COMPLETED'); pm.expect(json.data.result).to.eql('PASS'); });"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Chuyển đơn sang WITHDRAWN",
+          "name": "Transition Application -> OFFER (HR A)",
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{candidateToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
-            "body": { "mode": "raw", "raw": "{\"status\":\"WITHDRAWN\"}" },
-            "url": "{{baseUrl}}/applications/{{applicationId}}/status"
-          }
+            "url": "{{baseUrl}}/applications/{{applicationId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"OFFER\",\n  \"note\": \"Gửi thư mời nhận việc\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Application status OFFER', () => pm.expect(json.data.status).to.eql('OFFER'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Hire Application — ACID Transaction (HR A)",
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
+            "url": "{{baseUrl}}/applications/{{applicationId}}/hire",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"note\": \"Chốt trúng tuyển HIRED sau vòng phỏng vấn kỹ thuật\"\n}"
-            },
-            "url": "{{baseUrl}}/applications/{{applicationId}}/hire"
-          }
-        }
-      ]
-    },
-    {
-      "name": "Interviews",
-      "item": [
-        {
-          "name": "Schedule Interview — ACID Transaction (HR A)",
+              "raw": "{\n  \"note\": \"Chốt trúng tuyển HIRED sau vòng phỏng vấn\"\n}"
+            }
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const json = pm.response.json();",
-                  "if (pm.response.code === 201 && json.data && json.data.interview) {",
-                  "  pm.collectionVariables.set('interviewId', json.data.interview._id);",
-                  "}"
+                  "pm.test('Application HIRED', () => pm.expect(json.data.application.status).to.eql('HIRED'));"
                 ]
               }
             }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"application_id\": \"{{applicationId}}\",\n  \"interview_date\": \"2029-12-20T00:00:00.000Z\",\n  \"time_slot\": \"09:00-10:00\",\n  \"mode\": \"ONLINE\",\n  \"location_or_link\": \"https://meet.google.com/utt-w6\",\n  \"notes\": \"Phỏng vấn kỹ thuật vòng 1\"\n}"
-            },
-            "url": "{{baseUrl}}/interviews"
-          }
-        },
-        {
-          "name": "List Interviews (Scoped by Role)",
-          "request": {
-            "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
-            "url": "{{baseUrl}}/interviews?page=1&limit=10"
-          }
-        },
-        {
-          "name": "Update Interview Status — CANCELLED (HR A)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"CANCELLED\",\n  \"notes\": \"Hủy ca để giải phóng khung giờ\"\n}"
-            },
-            "url": "{{baseUrl}}/interviews/{{interviewId}}/status"
-          }
-        },
-        {
-          "name": "Update Interview Status — COMPLETED (PASS) (HR A)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{hrAToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"COMPLETED\",\n  \"result\": \"PASS\",\n  \"notes\": \"Ứng viên đạt yêu cầu kỹ thuật\"\n}"
-            },
-            "url": "{{baseUrl}}/interviews/{{interviewId}}/status"
-          }
+          ]
         }
       ]
     },
     {
-      "name": "Analytics",
+      "name": "07. Applications (Nhánh độc lập WITHDRAWN & REJECTED)",
       "item": [
         {
-          "name": "Recruitment Funnel (HR/ADMIN — v_recruitment_funnel)",
+          "name": "Apply Job B (CANDIDATE 1 — nhánh WITHDRAWN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/applications",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"{{jobBId}}\",\n  \"resume_id\": \"{{resumeId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Withdraw fixture created', () => pm.expect(json.data.application.status).to.eql('APPLIED'));",
+                  "pm.collectionVariables.set('applicationWithdrawId', json.data.application._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Withdraw Application (CANDIDATE 1)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/applications/{{applicationWithdrawId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"WITHDRAWN\",\n  \"note\": \"Ứng viên chủ động rút hồ sơ\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Application WITHDRAWN', () => pm.expect(json.data.status).to.eql('WITHDRAWN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register CANDIDATE 2 (nhánh REJECTED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"tranbinh.utt@gmail.com\",\n  \"password\": \"CandPass@123\",\n  \"full_name\": \"Trần Bình\",\n  \"role\": \"CANDIDATE\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Candidate 2 registered', () => pm.expect(json.data.access_token).to.be.a('string'));",
+                  "pm.collectionVariables.set('candidate2Token', json.data.access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Resume 2 (CANDIDATE 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidate2Token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/resumes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"CV QA - Trần Bình\",\n  \"skills\": [\n    \"Playwright\",\n    \"TypeScript\"\n  ],\n  \"is_default\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Resume 2 created', () => pm.expect(json.data._id).to.be.a('string'));",
+                  "pm.collectionVariables.set('resume2Id', json.data._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Apply Job B (CANDIDATE 2 — nhánh REJECTED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidate2Token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/applications",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"{{jobBId}}\",\n  \"resume_id\": \"{{resume2Id}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Reject fixture created', () => pm.expect(json.data.application.status).to.eql('APPLIED'));",
+                  "pm.collectionVariables.set('applicationRejectId', json.data.application._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject Application (HR A)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/applications/{{applicationRejectId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"REJECTED\",\n  \"note\": \"Chưa phù hợp kinh nghiệm\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Application REJECTED', () => pm.expect(json.data.status).to.eql('REJECTED'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08. Analytics (4 Read-only Views)",
+      "item": [
+        {
+          "name": "Recruitment Funnel (HR A — v_recruitment_funnel)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{hrAToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              }
+            ],
             "url": "{{baseUrl}}/analytics/recruitment-funnel?page=1&limit=10"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Recruitment funnel returned via jobutt_report_ro', () => pm.expect(json.data.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Hot Skills Stats (Public — v_hot_skills_stats)",
@@ -753,7 +1740,103 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/analytics/hot-skills?limit=15"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Hot skills returned via jobutt_report_ro', () => pm.expect(json.data).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09. Cleanup (Soft-delete cuối luồng)",
+      "item": [
+        {
+          "name": "Delete Resume 1 (Owner)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{candidateToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/resumes/{{resumeId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Resume 1 soft-deleted', () => pm.expect(json.success).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Job A (HR A)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/jobs/{{jobAId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Job A archived', () => pm.expect(json.success).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Job B (HR A)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hrAToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/jobs/{{jobBId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Job B archived', () => pm.expect(json.success).to.eql(true));"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

@@ -8,19 +8,19 @@ Ngày kiểm thử **27–28/12/2026** trên Windows, Node.js 26.13.0, MongoDB 7
 
 - Đã sao lưu nóng với oplog vào `backups/jobutt_backup_20261227_222919.archive.gz` (17.894.360 byte) và tạo tệp SHA-256 đi kèm. Lần phục hồi đầu trên container mới gặp lỗi xác thực lúc tạo chỉ mục sau khi phục hồi tài khoản. Lần phục hồi lại hoàn tất trong 6,8 giây. Hash và số bản ghi trước migration khớp nguồn ở 7 collection nghiệp vụ và changelog.
 - Trên bản sao, v4 và v5 chạy thành công. Đã đối chiếu toàn bộ dữ liệu nghiệp vụ với nguồn, kể cả nội dung gốc của lịch trước khi bổ sung khóa phút và chuẩn hóa ca. Đã lưu mốc sau nâng cấp vào `backups/rehearsal_20261227_222919_v5.json`.
-- Trên nguồn, cả hai migration hoàn tất. Kiểm định 191.001 bản ghi, 23 chỉ mục và 4 view đạt, mốc sau nâng cấp khớp bản sao. Tài khoản báo cáo bị chặn khi đọc 7 collection gốc. Các API health, tìm tin và thống kê kỹ năng trả HTTP 200. Container gốc healthy sau khi dừng bản sao.
+- Trên nguồn (nâng cấp v6 ngày 28/12/2026 sau diễn tập trên `jobutt-rehearsal-v6`), cả 6 migration (`v1–v6`) hoàn tất. Kiểm định `191.001` bản ghi, `24` chỉ mục và `4` view đạt (`issues: {}`, `usesIxscan: true`), lưu mốc `backups/rehearsal_20261228_v6.json` và sao lưu nóng hậu v6 `backups/jobutt_backup_20261228_135252.archive.gz`. Tài khoản báo cáo bị chặn khi đọc 7 collection gốc. Container gốc `jobutt-mongo-rs0` healthy sau khi dừng bản sao.
 
 ## 1. Kiểm thử lại
 
 | Nhóm | Kết quả |
 |---|---|
 | Biên dịch | TypeScript backend + `tsconfig.tests.json` và TypeScript + Vite frontend + `tsconfig.e2e.json` đều đạt (exit 0) |
-| 191.001 bản ghi | Nạp trong 17,99 giây. 7 bộ Jest, **41/41 ca đạt**. Hai cấu hình tải đều đạt 4/4 (8/8). Đối chiếu mốc sau thử tải khớp (`baselineMatches: true`) |
-| 500.000 bản ghi | Nạp trong 85,01–86,43 giây, gồm 104.712 tin và 157.067 đơn. Cùng **41/41 ca đạt**, 8/8 tình huống tải đạt và 6/6 truy vấn `benchmark:explain` 500K khớp kết quả (`Match: true`, exit 0). Đối chiếu mốc khớp |
-| Độ phủ Jest | Câu lệnh **84,96%** (1.407/1.656), nhánh **65,25%** (584/895), hàm **95,40%** (187/196), dòng **86,09%** (1.381/1.604). Phạm vi loại trừ scripts, server và khai báo kiểu |
-| Trình duyệt | **14/14 ca** dùng API mô phỏng. Thêm **1/1 ca** tích hợp Chrome → Vite → Express → MongoDB trên bộ 191.001 bản ghi |
-| Toàn vẹn | 7 collection strict, 23 chỉ mục tự tạo, 4 view đọc được. Tài khoản báo cáo bị từ chối đọc trực tiếp cả 7 collection (`code 13` local / `code 8000` Atlas M0). Không thấy sai lệch liên kết hoặc bộ đếm trong các phép kiểm tra |
-| API | [OpenAPI](../../backend/docs/openapi.yaml) có 28 đường dẫn và 39 thao tác. [Postman](../postman/JobUTT.postman_collection.json) có **49 yêu cầu** gồm các nhánh thay thế. Đã kiểm tra cú pháp, tham chiếu và nội dung JSON, chưa chạy collection bằng Newman |
+| 191.001 bản ghi | Nạp trong 35,92 giây (có `skills_normalized`). **8 bộ Jest, 47/47 ca đạt**. Hai cấu hình tải đều đạt 4/4 (8/8). Đối chiếu mốc sau thử tải khớp (`baselineMatches: true`) |
+| 500.000 bản ghi | Nạp trong 144,10 giây, gồm 104.712 tin và 157.067 đơn. Cùng **8 bộ Jest / 47/47 ca đạt**, 8/8 tình huống tải đạt (`p95 = 381,2 ms` cho 30 `$facet`) và **3 lượt đo median `benchmark:explain` 500K** khớp 6/6 (`Match: true`, exit 0). Đối chiếu mốc khớp |
+| Độ phủ Jest | Câu lệnh **84,92%** (1.391/1.638), nhánh **66,01%** (573/868), hàm **95,33%** (184/193), dòng **86,02%** (1.366/1.588). Phạm vi loại trừ scripts, server và khai báo kiểu |
+| Trình duyệt | **16/16 ca** dùng API mô phỏng (gồm 401 logout & smoke 5 phân khu 0 lỗi console/CORS). Thêm **1/1 ca** tích hợp Chrome → Vite → Express → MongoDB trên bộ 191.001 bản ghi |
+| Toàn vẹn | 7 collection strict (`$jsonSchema` + `$expr` v6), **24 chỉ mục tự tạo**, 4 view đọc được. Tài khoản báo cáo bị từ chối đọc trực tiếp cả 7 collection (`code 13` local / `code 8000` Atlas M0). **100× P1-A & 100× P1-B** đồng thời ghi nhận **0 lịch mồ côi**. |
+| API | [OpenAPI](../../backend/docs/openapi.yaml) có 28 đường dẫn và 39 thao tác (đã bổ sung `400 VALIDATION_ERROR` cho `GET /interviews`). [Postman](../postman/JobUTT.postman_collection.json) có **57 yêu cầu / 114 assertions** chạy **100% PASS (0 lỗi)** qua Newman (`npm --prefix backend run test:postman`). |
 | CI & Cloud | GitHub Actions `.github/workflows/checks.yml` (Node 22, run `#52155934934` trên PR #13) **PASS 100%** (2m23s). Bản phát hành Cloud `main @ abf5a40` (Atlas M0 `47.751` docs v5 + `https://jobutt.vercel.app` & `jobutt-api`) đã kiểm chứng live 200 OK |
 
 Ca tích hợp tạo CV có kinh nghiệm và học vấn, nộp kèm thư, sửa CV, tải lại để xác minh bản sửa rồi đăng nhập HR. HR vẫn xem được kinh nghiệm ban đầu, điểm, ngày học, thư và tin lúc nộp. Ca này chạy sau khi đối chiếu mốc vì có chủ đích thêm dữ liệu. Runner dừng và giải phóng container sau đó.

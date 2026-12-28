@@ -275,8 +275,8 @@ async function run(): Promise<void> {
       `Stress 1 kỳ vọng 5x201 & ${candidateCount - 5}x409, thực tế: 201=${s1Created}, 409=${s1Conflict}, other=${JSON.stringify(s1Other.map((o) => ({ status: o.status, body: o.body })))}`
     );
     assertCondition(
-      job1Db?.applied_count === 5 && app1DbCount === 5,
-      `Stress 1 DB lệch: job.applied_count=${job1Db?.applied_count}, applications=${app1DbCount}`
+      job1Db?.applied_count === 5 && app1DbCount === 5 && job1Db?.status === 'OPEN',
+      `Stress 1 DB lệch: job.applied_count=${job1Db?.applied_count}, applications=${app1DbCount}, status=${job1Db?.status}`
     );
 
     // =========================================================
@@ -485,7 +485,7 @@ async function run(): Promise<void> {
         ParallelReqs: candidateCount,
         Success: `${s1Created} x 201`,
         Conflict409: `${s1Conflict} x 409`,
-        DBVerify: `applied_count=${job1Db?.applied_count}, apps=${app1DbCount}`,
+        DBVerify: `applied_count=${job1Db?.applied_count}, apps=${app1DbCount}, status=${job1Db?.status}`,
         TotalMs: s1Elapsed,
         Status: 'PASS',
       },

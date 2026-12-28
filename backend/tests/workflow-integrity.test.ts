@@ -2,6 +2,7 @@ import request from 'supertest';
 import { Types } from 'mongoose';
 import app from '../src/app';
 import { connectDatabase, disconnectDatabase } from '../src/config/db';
+import { verifyRelationships } from '../src/scripts/verify-db-integrity';
 import { runInTransaction } from '../src/utils/transaction';
 import { ApplicationModel } from '../src/models/application.model';
 import { CompanyModel } from '../src/models/company.model';
@@ -347,5 +348,101 @@ describe('Tính toàn vẹn hồ sơ và quy trình tuyển dụng', () => {
       );
       expect(updatedCompany?.size).toBe('100-499');
     });
+  });
+
+  it('P1-A: Đặt lịch và gỡ tin đồng thời (OPEN, CLOSED, đổi lịch) không bao giờ để lại lịch SCHEDULED', async () => {
+    // 1. 20 vòng tranh chấp Promise.all trên tin OPEN + giải phóng ca cho tin khác cùng HR
+    for (let i = 0; i < 20; i += 1) {
+      const { id, jobId } = await apply(hr, candidate);
+      const date = day(30 + i);
+      const [bookRes, delRes] = await Promise.all([
+        schedule(id, '09:00-10:00', date),
+        request(app).delete('/api/jobs/' + jobId).set(auth(hr)),
+      ]);
+      expect(delRes.status).toBe(200);
+      expect([201, 404]).toContain(bookRes.status);
+      expect(await InterviewModel.countDocuments({ job_id: jobId, status: 'SCHEDULED' })).toBe(0);
+      if (bookRes.status === 404) {
+        const appDoc = await ApplicationModel.findById(id).lean();
+        expect(appDoc?.status).toBe('APPLIED');
+        expect(appDoc?.status_history).toHaveLength(1);
+      }
+      // Ca 09:00-10:00 phải khả dụng cho tin hợp lệ khác của cùng HR và cùng ứng viên
+      const follow = await apply(hr, candidate);
+      const followIv = await schedule(follow.id, '09:00-10:00', date).expect(201);
+      await request(app)
+        .patch('/api/interviews/' + followIv.body.data.interview._id + '/status')
+        .set(auth(hr))
+        .send({ status: 'CANCELLED' })
+        .expect(200);
+    }
+
+    // 2. Tin CLOSED chưa gỡ + đổi lịch đang chờ khi tin bị gỡ đồng thời
+    const closedCase = await apply(hr, otherCandidate);
+    await request(app).patch('/api/jobs/' + closedCase.jobId).set(auth(hr)).send({ status: 'CLOSED' }).expect(200);
+    const firstDate = day(60);
+    await schedule(closedCase.id, '10:00-11:00', firstDate).expect(201);
+    const [reschedRes, delClosedRes] = await Promise.all([
+      schedule(closedCase.id, '11:00-12:00', firstDate),
+      request(app).delete('/api/jobs/' + closedCase.jobId).set(auth(hr)),
+    ]);
+    expect(delClosedRes.status).toBe(200);
+    expect([201, 404]).toContain(reschedRes.status);
+    expect(await InterviewModel.countDocuments({ job_id: closedCase.jobId, status: 'SCHEDULED' })).toBe(0);
+  });
+
+  it('P1-B: Đặt lịch và từ chối doanh nghiệp đồng thời (OPEN & CLOSED) không để lại lịch SCHEDULED, giữ nguyên DRAFT', async () => {
+    const admin = await tracker.loginAsAdmin();
+    const owner = await tracker.registerAccount({ prefix: 'p1b', role: 'HR' });
+    const company = await tracker.createVerifiedCompanyForHr(owner.token, admin.token, { prefix: 'p1b' });
+    const draftJob = await tracker.createJob(owner.token, { status: 'DRAFT', deadline: day(90) });
+    const verify = (verified_status: string) =>
+      request(app)
+        .patch('/api/companies/' + company._id + '/verify')
+        .set({ Authorization: 'Bearer ' + admin.token })
+        .send({ verified_status });
+
+    for (let i = 0; i < 20; i += 1) {
+      if (i > 0) await verify('VERIFIED').expect(200);
+      const { id, jobId } = await apply(owner, candidate);
+      // Một nửa số vòng thử trên tin CLOSED chưa gỡ (vẫn xử lý hồ sơ cũ)
+      if (i % 2 === 1) {
+        await request(app).patch('/api/jobs/' + jobId).set(auth(owner)).send({ status: 'CLOSED' }).expect(200);
+      }
+      const date = day(70 + i);
+      const [bookRes, rejRes] = await Promise.all([
+        schedule(id, '14:00-15:00', date, owner),
+        verify('REJECTED'),
+      ]);
+      expect(rejRes.status).toBe(200);
+      expect([201, 403]).toContain(bookRes.status);
+      expect(await InterviewModel.countDocuments({ company_id: company._id, status: 'SCHEDULED' })).toBe(0);
+      expect((await JobModel.findById(draftJob._id).lean())?.status).toBe('DRAFT');
+
+      // Ứng viên vẫn đặt được cùng ca ở doanh nghiệp khác (otherHr)
+      const otherApp = await apply(otherHr, candidate);
+      const otherIv = await schedule(otherApp.id, '14:00-15:00', date, otherHr).expect(201);
+      await request(app)
+        .patch('/api/interviews/' + otherIv.body.data.interview._id + '/status')
+        .set(auth(otherHr))
+        .send({ status: 'CANCELLED' })
+        .expect(200);
+    }
+  });
+
+  it('P2-K: verifyRelationships phát hiện lịch SCHEDULED mồ côi trên tin đã gỡ', async () => {
+    const { id, jobId } = await apply(hr, candidate);
+    const created = await schedule(id, '15:00-16:00', day(110)).expect(201);
+    const ivId = created.body.data.interview._id as string;
+    const db = InterviewModel.db.db!;
+    // Giả lập lịch mồ côi bằng cách đánh dấu archived_at trực tiếp qua collection gốc
+    await db.collection('jobs').updateOne({ _id: new Types.ObjectId(jobId) }, { $set: { archived_at: new Date() } });
+    try {
+      const issues = await verifyRelationships(db);
+      expect(issues['interviews.scheduled_on_archived_job']).toBeGreaterThanOrEqual(1);
+    } finally {
+      await db.collection('jobs').updateOne({ _id: new Types.ObjectId(jobId) }, { $set: { archived_at: null } });
+      await InterviewModel.updateOne({ _id: ivId }, { $set: { status: 'CANCELLED' } });
+    }
   });
 });

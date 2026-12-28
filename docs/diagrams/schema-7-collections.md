@@ -143,7 +143,7 @@ erDiagram
 
 ## 2. Chỉ mục và ràng buộc
 
-Sau năm [migration](../../backend/migrations/), bảy collection có **23 chỉ mục do dự án tạo**. Con số này gồm 9 chỉ mục duy nhất và 14 chỉ mục phục vụ truy vấn, ngoài các chỉ mục `_id` tự động. Ký hiệu `FK` trong sơ đồ diễn tả tham chiếu bằng `ObjectId`. Backend kiểm tra liên kết khi ghi và `db:verify` đối chiếu lại chúng.
+Sau sáu [migration](../../backend/migrations/) (`v1–v6`), bảy collection có **24 chỉ mục do dự án tạo**. Con số này gồm 9 chỉ mục duy nhất/PUQ và 15 chỉ mục phục vụ truy vấn (bao gồm `idx_jobs_skills_norm_status_created` ở v6), ngoài các chỉ mục `_id` tự động. Ký hiệu `FK` trong sơ đồ diễn tả tham chiếu bằng `ObjectId`. Backend kiểm tra liên kết khi ghi và `db:verify` đối chiếu lại chúng cùng validator `$expr` liên trường.
 
 ### 2.1. Chín chỉ mục duy nhất
 

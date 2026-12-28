@@ -710,6 +710,8 @@ paths:
       responses:
         '200':
           description: Thành công
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -785,6 +787,8 @@ paths:
       responses:
         '200':
           description: Thành công
+        '400':
+          $ref: '#/components/responses/BadRequest'
     post:
       tags: [Companies]
       summary: Đăng ký hồ sơ doanh nghiệp mới (HR)
@@ -1444,6 +1448,8 @@ paths:
       responses:
         '200':
           description: Thành công
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

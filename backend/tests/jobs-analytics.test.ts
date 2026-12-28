@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import request from 'supertest';
 import app from '../src/app';
 import { connectDatabase, disconnectDatabase, getReportConnection } from '../src/config/db';
@@ -180,21 +181,28 @@ describe('Hạn nộp, chỉ tiêu, tìm kiếm và thống kê', () => {
     const symbolRes = await search('!!!@@@###');
     expect(symbolRes.body.data.results.total).toBe(0);
 
-    // Lọc skill không phân biệt hoa thường khớp "MongoDB"
-    const skillRes = await request(app)
-      .get('/api/jobs/search')
-      .query({ q: tag, skill: 'mongodb' })
-      .expect(200);
-    expect(skillRes.body.data.results.total).toBe(1);
+    // Lọc skill không phân biệt hoa thường khớp "MongoDB" và chỉ phát ĐÚNG 1 truy vấn aggregate (không còn distinct)
+    const jobMethods: string[] = [];
+    mongoose.set('debug', (coll: string, method: string) => {
+      if (coll === 'jobs') jobMethods.push(method);
+    });
+    try {
+      const skillRes = await request(app)
+        .get('/api/jobs/search')
+        .query({ q: tag, skill: 'mongodb' })
+        .expect(200);
+      expect(skillRes.body.data.results.total).toBe(1);
+      expect(jobMethods).toEqual(['aggregate']);
+    } finally {
+      mongoose.set('debug', false);
+    }
 
-    // Kiểm chứng explain() dùng IXSCAN trên idx_jobs_skills_status_created
-    const pipeline = buildSearchJobsPipeline(
-      { status: 'OPEN', skill: 'mongodb', page: 1, limit: 10 },
-      { resolvedSkillGroups: [['MongoDB']] }
-    );
+    // Kiểm chứng explain() dùng IXSCAN trên idx_jobs_skills_norm_status_created
+    const pipeline = buildSearchJobsPipeline({ status: 'OPEN', skill: 'mongodb', page: 1, limit: 10 });
     const explain = (await JobModel.aggregate(pipeline).explain('executionStats')) as Record<string, unknown>;
     const explainJson = JSON.stringify(explain);
     expect(explainJson).toContain('IXSCAN');
+    expect(explainJson).toContain('idx_jobs_skills_norm_status_created');
     expect(explainJson).not.toContain('"stage":"COLLSCAN"');
   });
 

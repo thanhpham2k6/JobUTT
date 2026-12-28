@@ -18,7 +18,7 @@ if (!appDb.getUser('jobutt_app_rw')) {
   print('[init-users] Created user jobutt_app_rw (readWrite on ' + DB_NAME + ')');
 }
 
-// ---------- 2. Custom role: chỉ được find trên 2 view chính, migration analytics cấp thêm 2 view phụ ----------
+// ---------- 2. Custom role: chỉ được find trên 4 Read-only Views báo cáo ----------
 if (!appDb.getRole('readJobuttViewsOnly')) {
   appDb.createRole({
     role: 'readJobuttViewsOnly',
@@ -31,10 +31,18 @@ if (!appDb.getRole('readJobuttViewsOnly')) {
         resource: { db: DB_NAME, collection: 'v_hot_skills_stats' },
         actions: ['find'],
       },
+      {
+        resource: { db: DB_NAME, collection: 'v_report_jobs' },
+        actions: ['find'],
+      },
+      {
+        resource: { db: DB_NAME, collection: 'v_report_interviews' },
+        actions: ['find'],
+      },
     ],
     roles: [],
   });
-  print('[init-users] Created role readJobuttViewsOnly (find on 2 views)');
+  print('[init-users] Created role readJobuttViewsOnly (find on 4 views)');
 }
 
 // ---------- 3. Tài khoản báo cáo: chỉ đọc view, không ghi, không đọc bảng gốc ----------

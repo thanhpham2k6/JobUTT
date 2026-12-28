@@ -12,7 +12,7 @@ npm --prefix frontend run build
 npm --prefix backend run test:isolated
 ```
 
-Runner tạo MongoDB 7.0 rs0 riêng với cổng loopback ngẫu nhiên, sinh tài khoản thử, chạy 5 migration, seed, kiểm định, Jest, hai bộ thử tải rồi đối chiếu và dừng container. Docker cần lấy được image `mongo:7.0`. Jest trực tiếp và stress chỉ chạy trên `jobutt_test` hoặc `jobutt_test_*` cục bộ.
+Runner tạo MongoDB 7.0 rs0 riêng với cổng loopback ngẫu nhiên, sinh tài khoản thử, chạy 6 migration (`v1–v6`), seed, kiểm định (`24` chỉ mục, `4` view), Jest (`8` suites / `47` tests), hai bộ thử tải rồi đối chiếu và dừng container. Chạy thêm `npm --prefix backend run test:postman` để chạy tuần tự 57 request Newman (114 assertions). Docker cần lấy được image `mongo:7.0`. Jest trực tiếp và stress chỉ chạy trên `jobutt_test` hoặc `jobutt_test_*` cục bộ.
 
 Để kiểm tra cả trình duyệt, cài Chromium bằng `npx playwright install chromium` từ thư mục `frontend` hoặc đặt `$env:PLAYWRIGHT_CHANNEL='chrome'` trong PowerShell khi máy có Chrome. Chạy từ gốc dự án.
 

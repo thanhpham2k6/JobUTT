@@ -38,6 +38,9 @@ jobs:
       - name: Run frontend mocked E2E
         working-directory: frontend
         run: npm run test:e2e
+      - name: Run Postman / Newman contract suite (isolated)
+        working-directory: backend
+        run: npm run test:postman
       - name: Run isolated fullstack verification (Jest + Stress + Browser E2E)
         working-directory: backend
         run: npm run test:fullstack
